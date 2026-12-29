@@ -83,4 +83,20 @@ class AprsSendTest {
         assertEquals("33.7501/-118.2802 tonight", weatherQuery(33.75012, -118.28021, "tonight"))
         assertEquals(listOf("current", "today", "tonight", "tomorrow"), WEATHER_WHEN)
     }
+
+    @Test fun positionNeverShowsSixtyMinutes() {
+        assertEquals("!3800.00N/12200.00W[x", positionInfo(37.99995, -121.99995, "x"))
+        assertEquals("!0000.00N/00000.00E[x", positionInfo(0.0, 0.0, "x"))
+        assertEquals("!9000.00S/18000.00W[x", positionInfo(-90.0, -180.0, "x"))
+    }
+
+    @Test fun phoneTypographyBecomesPlainText() {
+        assertEquals("I'm \"here\" - ok...", plainAprs("I\u2019m \u201Chere\u201D \u2013 ok\u2026"))
+        assertEquals("caf\u00e9", plainAprs("caf\u00e9")) // not guessed at: messageProblem says so
+        assertEquals("Can't send emoji or accented letters", messageProblem("W8AK", "caf\u00e9"))
+        assertEquals("Can't send emoji or accented letters", messageProblem("W8AK", "ok \uD83D\uDC4D"))
+    }
+
+    @Test fun beaconCommentKeepsOnlyWhatAprsCarries() =
+        assertEquals("!0000.00N/00000.00E[I'm at caf", beaconInfo(0.0, 0.0, "I\u2019m at caf\u00e9 \uD83D\uDC4D"))
 }

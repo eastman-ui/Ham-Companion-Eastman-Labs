@@ -97,6 +97,9 @@ object HamColors {
     /** Faint topo contour lines behind screens. */
     var contours by mutableStateOf(true)
 
+    /** Colours for what we draw on the map itself: the map is dark in every theme, so the light themes borrow Night's. */
+    val onMap get() = if (palette.light) PALETTES.first() else palette
+
     val Background get() = palette.background
     val Panel get() = palette.panel
     val Raised get() = palette.raised // selected chip / nav pill

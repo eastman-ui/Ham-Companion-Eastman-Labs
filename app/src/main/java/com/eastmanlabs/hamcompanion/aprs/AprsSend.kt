@@ -20,20 +20,31 @@ fun weatherQuery(lat: Double, lon: Double, whenWord: String? = null) =
 
 fun messageInfo(to: String, text: String, id: String) = ":${to.uppercase().padEnd(9)}:$text{$id"
 
+/** [text] with the curly quotes, long dashes and "…" phone keyboards put in turned into the plain characters APRS carries. */
+fun plainAprs(text: String): String = buildString {
+    for (c in text) when (c) {
+        '\u2018', '\u2019' -> append('\''); '\u201C', '\u201D' -> append('"')
+        '\u2013', '\u2014' -> append('-'); '\u2026' -> append("..."); '\u00A0' -> append(' ')
+        else -> append(c)
+    }
+}
+
 /** Why this message can't be sent, or null. */
 fun messageProblem(to: String, text: String): String? = when {
     !CALL.matches(to.trim().uppercase()) -> "Not a callsign"
     text.isBlank() -> "Message is empty"
     text.length > 67 -> "67 characters max"
     text.any { it in "|~{" } -> "Can't contain | ~ {"
+    text.any { it.code !in 32..126 } -> "Can't send emoji or accented letters"
     else -> null
 }
 
 /** Uncompressed position, "person" symbol (/[), with a short comment. */
 fun positionInfo(lat: Double, lon: Double, comment: String): String {
     fun dm(v: Double, degDigits: Int): String {
-        val d = abs(v).toInt(); val m = (abs(v) - d) * 60
-        return "%0${degDigits}d%05.2f".format(Locale.US, d, m)
+        // Rounded before it's split, so 59.997 minutes becomes the next degree and never "60.00".
+        val hundredths = Math.round(abs(v) * 6000); val m = hundredths % 6000
+        return "%0${degDigits}d%02d.%02d".format(Locale.US, hundredths / 6000, m / 100, m % 100)
     }
     return "!${dm(lat, 2)}${if (lat >= 0) "N" else "S"}/${dm(lon, 3)}${if (lon >= 0) "E" else "W"}[$comment"
 }

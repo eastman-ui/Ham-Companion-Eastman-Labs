@@ -63,7 +63,7 @@ internal fun sceneJson(name: String, ground: GroundPath, sight: SightPath, other
     }
     return JSONObject().put("name", name).put("style", MAP_STYLE_URL).put("exaggeration", EXAGGERATION).put("points", points)
         .put("stations", JSONArray(others.map { JSONArray(listOf(it.lon, it.lat, it.callsign ?: freqLabel(it.outputMhz), hexColor(kindColor(it.kind)))) }))
-        .put("colors", JSONArray(Clearance.entries.map { hexColor(clearanceColor(it)) })).toString()
+        .put("colors", JSONArray(Clearance.entries.map { hexColor(clearanceColor(it, HamColors.onMap)) })).toString()
 }
 
 private fun hexColor(c: Color) = String.format("#%06X", c.toArgb() and 0xFFFFFF)
