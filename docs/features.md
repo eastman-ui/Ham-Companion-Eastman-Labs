@@ -2,7 +2,7 @@
 
 A tour of the app, tab by tab. There are five tabs along the bottom, and the switch at the top of a tab changes between its pages. **Settings** is the gear at the top right.
 
-Some pictures still show the older layout with eight tabs. The pictures use Denver as the location and made-up callsigns for people. For what works with your radio, see [Radios and firmware](radios.md).
+Most pictures use Denver as the location and made-up callsigns for people. For what works with your radio, see [Radios and firmware](radios.md).
 
 | Tab | Pages |
 |---|---|
@@ -207,6 +207,7 @@ finds where they were from:
 ## Settings
 
 <p>
+  <img src="images/settings.jpg" width="230" alt="Settings page, opened with the gear">
   <img src="images/appearance.jpg" width="230" alt="Themes, accent colors and map icons">
   <img src="images/my-repeaters.jpg" width="230" alt="Adding your own repeaters">
 </p>
