@@ -91,6 +91,14 @@ Ham Companion talks to the Winlink system using its published B2F protocol. It i
 or endorsed by the Winlink Development Team or the Amateur Radio Safety Foundation. Winlink is a
 trademark of ARSFI.
 
+### SDR receiver
+The driver for receivers plugged into the phone is rewritten in Kotlin, with changes, from [Web RTL-SDR](https://github.com/jtarrio/webrtlsdr).
+Copyright 2024 Jacobo Tarrio Barreiro, Copyright 2013 Google Inc. Apache License 2.0: [Apache-2.0.txt](docs/third-party/Apache-2.0.txt).
+
+The SDR receiver page follows the rtl_tcp network protocol of [rtl-sdr](https://github.com/osmocom/rtl-sdr) and starts the separate
+[SDR driver](https://github.com/signalwareltd/rtl_tcp_andro-) app. None of their code is included. Parts of its layout were inspired by [Mayhem Mobile](https://github.com/RocketGod-git/mayhem-mobile);
+none of its code or images are included.
+
 ## Data
 
 | Data | Source |

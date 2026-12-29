@@ -22,6 +22,7 @@
 - **Winlink email:** by radio through a nearby gateway, or by internet.
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8:** run Hiram's JS8 screen from the phone.
+- **SDR receiver (experimental):** listen with an RTL-SDR USB receiver, plugged in or on your network. **Not yet tested with a real SDR receiver.**
 - **Trips, callsign lookup, contact log with a map and ADIF export, HF conditions and ATAK sharing.**
 - **Move to a new phone:** your settings, contacts, presets and own repeaters in one file.
 

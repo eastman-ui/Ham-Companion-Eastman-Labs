@@ -80,6 +80,30 @@ import a CSV. DMR, YSF and NXDN channels are left out, and the app tells you whi
 **My repeaters** (in **More**): add repeaters the public lists are missing. Type them in, scan a photo or screenshot, or import a CHIRP CSV. Drop
 a pin on the map to set the location.
 
+### SDR receiver (experimental)
+
+<p>
+  <img src="images/sdr.jpg" width="230" alt="SDR page tuned to a weather channel, with signals in the picture (simulated receiver)">
+</p>
+
+**Radio → SDR** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
+
+> **Experimental: not yet tested with a real SDR receiver.** So far it has only run with a simulated one, so parts of it may not work.
+> If you try it, please [tell us how it went](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues), with your receiver's name and your phone.
+
+- **Plugged into the phone:** needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free
+  [SDR driver](https://play.google.com/store/apps/details?id=marto.rtl_tcp_andro) app.
+- **On your network:** connects to a Raspberry Pi or computer running `rtl_tcp -a 0.0.0.0`. rtl_tcp has no password, so only use it on
+  your own network. It sends about 1 GB every 8 minutes, so use Wi-Fi.
+- **FM, AM and broadcast FM,** from 24 to 1,766 MHz on most receivers, with squelch and gain.
+- **Tune** by tapping the top or bottom of a digit, sliding the picture sideways, tapping a signal, or typing a frequency. Band buttons go back
+  to where you last were in each band.
+- **Picture of the signals** 240 kHz to each side. The strongest are labeled, with the station's name when the app knows it.
+- **Stations** lists your saved frequencies, NOAA weather channels, and airports and FM repeaters within 50 miles. **Scan** goes round a list
+  and stops where it hears something.
+
+Listening stops when you close the page or leave the app.
+
 ## JS8
 
 Runs the JS8 screen of an RT-950 Pro on [Hiram](radios.md#hiram) from the phone. It shows decoded text, and lets you change band, send, answer

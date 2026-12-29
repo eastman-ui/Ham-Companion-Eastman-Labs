@@ -80,6 +80,8 @@ fun RadioScreen(
 ) {
     val myPresets by prog.presets.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
+    var sdr by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (sdr) com.eastmanlabs.hamcompanion.sdr.SdrDialog(queries, location) { sdr = false }
     val rows by vm.items.collectAsStateWithLifecycle()
     val selected by prog.selectedStaged.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -119,7 +121,7 @@ fun RadioScreen(
     val keys = rows.map { r -> val n = seen.merge(r.channel.station.id, 1, Int::plus)!!; "${r.channel.station.id}#$n" }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         item {
-            com.eastmanlabs.hamcompanion.ui.LargeTitle("Radio") { TextButton(onClick = { adding = true }) { Text("+ Add channels", color = HamColors.AccentText, fontWeight = FontWeight.SemiBold) } }
+            com.eastmanlabs.hamcompanion.ui.LargeTitle("Radio") { TextButton(onClick = { sdr = true }) { Text("SDR") }; TextButton(onClick = { adding = true }) { Text("+ Add channels", color = HamColors.AccentText, fontWeight = FontWeight.SemiBold) } }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionLabel("To add · ${rows.size}", Modifier.weight(1f), top = 0.dp)
                 InfoButton("To add", "Stations waiting to go on the radio. Add them from the map or + Add channels.\n\n" +
