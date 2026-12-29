@@ -80,14 +80,16 @@ import a CSV. DMR, YSF and NXDN channels are left out, and the app tells you whi
 **My repeaters** (in **More**): add repeaters the public lists are missing. Type them in, scan a photo or screenshot, or import a CHIRP CSV. Drop
 a pin on the map to set the location.
 
-### SDR receiver
+### SDR receiver (experimental)
 
 <p>
   <img src="images/sdr.jpg" width="230" alt="SDR page tuned to a weather channel, with signals in the picture (simulated receiver)">
 </p>
 
 **Radio → SDR** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
-**This is new and has only been tested with a simulated receiver.**
+
+> **Experimental: not yet tested with a real SDR receiver.** So far it has only run with a simulated one, so parts of it may not work.
+> If you try it, please [tell us how it went](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues), with your receiver's name and your phone.
 
 - **Plugged into the phone:** needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free
   [SDR driver](https://play.google.com/store/apps/details?id=marto.rtl_tcp_andro) app.
