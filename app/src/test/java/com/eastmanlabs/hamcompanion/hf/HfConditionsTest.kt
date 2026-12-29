@@ -54,4 +54,11 @@ class HfConditionsTest {
         val s = parseSolar("""<solar><solardata><calculatedconditions><band name="30m-20m" time="day">Good</band><band name="30m-20m" time="night">Fair</band></calculatedconditions></solardata></solar>""")
         assertEquals(listOf(BandCondition("30m-20m", "Good", "Fair")), s.bands)
     }
+
+    @Test fun spellsOutShortenedWords() {
+        assertEquals("unsettled", geomagText("UNSETTLD"))
+        assertEquals("very quiet", geomagText("VR QUIET"))
+        assertEquals("minor storm", geomagText("MIN STRM"))
+        assertEquals("quiet", geomagText("QUIET"))
+    }
 }
