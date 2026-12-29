@@ -18,8 +18,8 @@ android {
         applicationId = "com.eastmanlabs.hamcompanion"
         minSdk = 33
         targetSdk = 37
-        versionCode = 77
-        versionName = "0.9.67"
+        versionCode = 78
+        versionName = "0.9.68"
         // Galaxy S23 FE is arm64; dropping other ABIs cuts MapLibre's native libraries from the APK.
         ndk { abiFilters += "arm64-v8a" }
     }
