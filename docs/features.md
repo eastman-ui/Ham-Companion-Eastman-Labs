@@ -125,7 +125,14 @@ list is sorted closest first. You need a Winlink account and your password, save
 </p>
 
 Search US ham and GMRS licenses on the phone, with no internet. Log a contact with the time, place and frequency filled in,
-and pick the mode. Export the log from **⋯** as ADIF, the format most logging programs read, or as a CSV.
+pick the mode, and add the signal reports you sent and received (5-5, 599 or -12). Export the log from **⋯** as ADIF, the format most logging programs read, or as a CSV.
+
+**Contact map:** tap **Map** above the log to see your contacts, with lines from where you were and the distance to each. The app
+finds where they were from:
+
+1. a grid square you type, or a pin you drop
+2. their park (POTA) or summit (SOTA) number, which needs internet
+3. otherwise the town on their license, shown as a hollow dot. Logging programs don't get this one, because it's only a guess
 
 ## More
 

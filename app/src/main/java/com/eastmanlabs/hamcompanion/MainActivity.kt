@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
                             stagingVm.add(it)
                             android.widget.Toast.makeText(ctx, "Added ${it.callsign ?: "gateway"} to Radio list", android.widget.Toast.LENGTH_SHORT).show()
                         }
-                        Tab.Lookup -> LookupScreen(callsigns, callLog) {
+                        Tab.Lookup -> LookupScreen(callsigns, callLog, db.stations()::townSpot) {
                             if (aprsPrefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950) programVm.lastKnownMhz.value
                             else com.eastmanlabs.hamcompanion.radio.Radio.link(ctx).takeIf { it.connectionState.value == com.eastmanlabs.hamcompanion.radio.LinkState.Connected }
                                 ?.currentRxMhz()

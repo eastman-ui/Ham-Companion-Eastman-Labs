@@ -87,6 +87,17 @@ abstract class StationDao : StationQueries {
         stations.chunked(500).forEach { insertAll(it) }
     }
 
+    @Query("SELECT * FROM station WHERE city LIKE :town || '%' AND (lat != 0 OR lon != 0) AND source != 'mine'")
+    protected abstract suspend fun inTown(town: String): List<Station>
+
+    /** Roughly where a US town like "Long Beach, CA" is: the middle of the stations listed there, or null if there are none. Works offline. */
+    open suspend fun townSpot(town: String): Pair<Double, Double>? {
+        // "Newton, CO" must not also take "Newton, Connecticut".
+        val there = inTown(town).filter { s -> s.city!!.length == town.length || !s.city[town.length].isLetter() }
+        if (there.isEmpty()) return null
+        return there.map { it.lat }.sorted()[there.size / 2] to there.map { it.lon }.sorted()[there.size / 2]
+    }
+
     /** Winlink rows saved before the 1200-baud-only filter (no marker note). */
     @Query("SELECT COUNT(*) FROM station WHERE source = 'winlink' AND (notes IS NULL OR notes NOT LIKE 'Packet 1200 baud%')")
     abstract suspend fun oldWinlinkRows(): Int

@@ -103,7 +103,7 @@ private enum class MorePage(val title: String) {
 }
 
 internal const val ABOUT_CREDITS =
-    "Repeater data: HearHam. Winlink gateways: Winlink (via Pat snapshot). Callsigns: FCC ULS. Airports: FAA NASR (public domain). " +
+    "Repeater data: HearHam. Winlink gateways: Winlink (via Pat snapshot). Callsigns: FCC ULS. Airports: FAA NASR (public domain). Parks: Parks on the Air (pota.app). Summits: Summits on the Air (sota.org.uk). " +
     "HF conditions: N0NBH (hamqsl.com), NOAA SWPC, KC2G / GIRO ionosondes. " +
     "DMR talkgroups: RadioID.net. Packet BBS hubs: TPRFN network map by K1AJD (tprfn.k1ajd.net). Packet nodes: WW2BSA Nationwide AX.25 Packet Directory. " +
         "Map: OpenFreeMap / OpenStreetMap contributors. 3D view: MapLibre GL JS (BSD-3-Clause). " +

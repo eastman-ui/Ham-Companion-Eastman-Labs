@@ -96,6 +96,7 @@ trademark of ARSFI.
 | Data | Source |
 | --- | --- |
 | Repeaters | [HearHam](https://hearham.com/) |
+| Parks and summits (looked up when you log one) | [Parks on the Air](https://pota.app/), [Summits on the Air](https://www.sota.org.uk/) |
 | DMR repeaters and talkgroups | [RadioID.net](https://radioid.net/) |
 | Winlink gateways | [Winlink](https://winlink.org/), through Pat's published copy |
 | Packet hubs | [TPRFN network map](https://tprfn.k1ajd.net/) by K1AJD |

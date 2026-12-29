@@ -22,7 +22,7 @@
 - **Winlink email:** by radio through a nearby gateway, or by internet.
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8:** run Hiram's JS8 screen from the phone.
-- **Trips, callsign lookup, contact log with ADIF export, HF conditions and ATAK sharing.**
+- **Trips, callsign lookup, contact log with a map and ADIF export, HF conditions and ATAK sharing.**
 - **Move to a new phone:** your settings, contacts, presets and own repeaters in one file.
 
 See every feature, with pictures, in the **[feature guide](docs/features.md)**.
@@ -89,6 +89,8 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Trip routes | OSRM demo server | Start and end points |
 | Ground heights | Terrain Tiles on AWS | The area you're checking |
 | Weather radar | Iowa State University (IEM) | The area you're viewing |
+| Park and summit lookup | Parks on the Air, Summits on the Air | The park or summit number you logged |
+| Contact log places | Your phone's place lookup, usually Google | The town on a contact's license, and your location when you log |
 | Station data updates | HearHam, RadioID.net, Pat's gateway list, TPRFN, WW2BSA (Google My Maps), FAA, FCC | That you downloaded them |
 | HF conditions | hamqsl.com, NOAA, KC2G | That you downloaded them |
 | APRS by internet | APRS-IS | Your callsign, the area you're listening to, and what you send |
@@ -128,7 +130,8 @@ Ham Companion is built on other people's work. The main ones:
   **[HRL firmware](https://github.com/BubsGarage/hrl-firmware)** (Hamer Radio Labs): the firmware that makes the extra features possible
 - **[MapLibre](https://maplibre.org/)**, **[OpenFreeMap](https://openfreemap.org/)** and
   **[OpenStreetMap](https://www.openstreetmap.org/copyright)** contributors: the map
-- **[HearHam](https://hearham.com/)**, **[RadioID.net](https://radioid.net/)**, the FCC, the FAA and others: the data
+- **[HearHam](https://hearham.com/)**, **[RadioID.net](https://radioid.net/)**, the FCC, the FAA, **[Parks on the Air](https://pota.app/)**,
+  **[Summits on the Air](https://www.sota.org.uk/)** and others: the data
 
 The complete list, with licenses, is in **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)**.
 
