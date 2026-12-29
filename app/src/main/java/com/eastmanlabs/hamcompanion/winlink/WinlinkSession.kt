@@ -1,3 +1,5 @@
+// The mail exchange is adapted from PocketPacket WinlinkEngine.java (MIT, Copyright (c) 2026 Bub's Garage,
+// https://github.com/BubsGarage/PocketPacket). See THIRD-PARTY-NOTICES.md.
 package com.eastmanlabs.hamcompanion.winlink
 
 import com.eastmanlabs.hamcompanion.radio.Radio

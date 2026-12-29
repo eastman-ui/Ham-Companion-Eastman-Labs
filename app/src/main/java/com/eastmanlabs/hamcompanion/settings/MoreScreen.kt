@@ -109,6 +109,7 @@ internal const val ABOUT_CREDITS =
         "Ground heights: Terrain Tiles by Mapzen, with U.S. 3DEP, global GMTED2010 and SRTM data courtesy of the U.S. Geological Survey, ETOPO1 from " +
         "the U.S. National Oceanic and Atmospheric Administration, Canada data under the Open Government Licence – Canada, and Mexico data from INEGI, Continental relief, 2016. Imported topo maps: T.REX Arms Map Server. " +
         "Photo text reading: Google ML Kit, on this phone. Radio protocol: benlink (Apache-2.0), HTCommander (Apache-2.0), PocketRepeater (MIT, Bub's Garage). " +
+        "Packet and Winlink engine: PocketPacket (MIT, Bub's Garage), from wl2k-go (MIT, LA5NTA). ATAK sharing: APRS2TAK (MIT, Bub's Garage). " +
         "RT-950 Pro programming (original firmware and Ferrite): Blue950 (MIT, Manny Gonzalez), protocol by VK3NWG and 2E0NBS (MIT). " +
         "Ferrite firmware: ferritefw.dev; slot tuning and Hybrid mode follow its published link protocol."
 

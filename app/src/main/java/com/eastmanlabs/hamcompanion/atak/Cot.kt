@@ -1,3 +1,5 @@
+// Marker format, APRS icon paths and XML escaping ported to Kotlin with changes from APRS2TAK 539724204b3e (MIT, Copyright (c) 2026 BubsGarage,
+// https://github.com/BubsGarage/APRS2TAK). See THIRD-PARTY-NOTICES.md.
 package com.eastmanlabs.hamcompanion.atak
 
 import com.eastmanlabs.hamcompanion.aprs.HeardStation
