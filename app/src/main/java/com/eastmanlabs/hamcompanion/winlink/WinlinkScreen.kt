@@ -113,9 +113,12 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     val via = if (hiram) "internet" else pickedVia
     var chosenId by remember { mutableStateOf<String?>(null) }
     var reading by remember { mutableStateOf<WlMail?>(null) }
-    var compose by remember { mutableStateOf<Compose?>(null) }
+    val compose by OpenDraft.current
+    var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
+    /** Does [then], which closes the message being written; asks first if that would lose something. */
+    fun leave(then: () -> Unit) { if (OpenDraft.changed) leaving = then else { OpenDraft.close(); then() } }
     val quick by com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.collectAsState()
-    LaunchedEffect(quick) { quick?.let { compose = Compose(to = com.eastmanlabs.hamcompanion.ui.winlinkAddress(it)); reading = null; com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.value = null } }
+    LaunchedEffect(quick) { quick?.let { call -> com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.value = null; leave { OpenDraft.open(Compose(to = com.eastmanlabs.hamcompanion.ui.winlinkAddress(call))); reading = null } } }
     var confirm by remember { mutableStateOf<ConnectTarget?>(null) }
     var checkInbox by remember { mutableStateOf(false) }
     var echoTest by remember { mutableStateOf(false) }
@@ -126,7 +129,11 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     // Past recipients and senders, then base calls of stations heard on APRS (Winlink addresses a callsign without SSID).
     val candidates = (sent + outbox).map { it.to } + inbox.map { it.from } + heard.map { it.call.substringBefore('-') }
     val chosen = gateways.firstOrNull { it.station.id == chosenId } ?: gateways.firstOrNull()
-    fun showLog() { page = Page.Log; reading = null; compose = null }
+    fun showLog() = leave { page = Page.Log; reading = null }
+    fun home() = leave { page = Page.Home; reading = null }
+    androidx.activity.compose.BackHandler(page != Page.Home || compose != null || reading != null) {
+        if (compose == null && reading != null) reading = null else home() // from a message, back to its list
+    }
 
     LaunchedEffect(Unit) { migrateDrafts(DraftStore(File(ctx.filesDir, "winlink/drafts.json")), mail, myCall) }
     LaunchedEffect(here, heard.size) {
@@ -161,10 +168,10 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
             LargeTitle(if (page == Page.Home || compose != null || reading != null) "Winlink" else when (page) {
                 Page.List -> BOXES[box].replaceFirstChar { it.uppercase() }; Page.Log -> "Session log"; else -> "Winlink" }) {
                 if (page != Page.Home || compose != null || reading != null)
-                    TextButton(onClick = { page = Page.Home; compose = null; reading = null }) { Text("Done") }
+                    TextButton(onClick = ::home) { Text("Done") }
                 else {
                     IconButton(onClick = ::showLog) { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = "Session log", tint = HamColors.Accent) }
-                    IconButton(onClick = { reading = null; compose = Compose() }) { Icon(Icons.Filled.Edit, contentDescription = "New message", tint = HamColors.Accent) }
+                    IconButton(onClick = { reading = null; OpenDraft.open(Compose()) }) { Icon(Icons.Filled.Edit, contentDescription = "New message", tint = HamColors.Accent) }
                 }
             }
             if (myCall.isBlank()) AlertCard(com.eastmanlabs.hamcompanion.aprs.NO_CALLSIGN)
@@ -174,7 +181,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
         val lists = listOf(inbox, outbox, sent)
         when {
             c != null -> item {
-                ComposeMail(c, candidates, onCancel = { compose = null }) { done ->
+                ComposeMail(c, { OpenDraft.current.value = it }, candidates, onCancel = { leave {} }) { done ->
                     // The message is stored with its sender: keep it open until there is one.
                     if (myCall.isBlank()) {
                         android.widget.Toast.makeText(ctx, com.eastmanlabs.hamcompanion.aprs.NO_CALLSIGN, android.widget.Toast.LENGTH_LONG).show()
@@ -184,14 +191,14 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                         done.replaces?.let { mail.delete(it, "outbox") }
                         mail.insert(composeOutbox(myCall, done.to.trim(), done.subject.trim(), done.body))
                     }
-                    compose = null; box = 1
+                    OpenDraft.close(); box = 1
                 }
             }
             r != null -> item {
                 ReadMail(r, onBack = { reading = null },
                     onDelete = if (r.folder == "outbox" && !running) ({ scope.launch { mail.delete(r.mid, "outbox") }; reading = null }) else null,
                     onAprs = onAprs,
-                ) { reading = null; compose = replyTo(r) }
+                ) { reading = null; OpenDraft.open(replyTo(r)) }
             }
             page == Page.Log -> item { WinlinkLog(log) }
             page == Page.List -> {
@@ -199,7 +206,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 if (list.isEmpty()) item { Text(emptyText(box), color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp)) }
                 items(list, key = { it.mid }) { m ->
                     MailRow(m, onOpen = { reading = m; if (!m.read) scope.launch { mail.markRead(m.mid) } },
-                        onEdit = if (box == 1 && !running) ({ compose = Compose(m.to, m.subject, m.body, m.mid) }) else null,
+                        onEdit = if (box == 1 && !running) ({ OpenDraft.open(Compose(m.to, m.subject, m.body, m.mid)) }) else null,
                         onDelete = if (box == 1 && !running) ({ scope.launch { mail.delete(m.mid, "outbox") } }) else null)
                 }
             }
@@ -216,7 +223,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                             first = i == 0,
                             leading = if (m.folder == "inbox" && !m.read) ({ Box(Modifier.size(8.dp).clip(CircleShape).background(HamColors.Accent)) }) else null,
                             trailing = if (m.folder == "outbox" && !running) ({ MoreMenu(listOf(
-                                "Edit" to { compose = Compose(m.to, m.subject, m.body, m.mid) },
+                                "Edit" to { OpenDraft.open(Compose(m.to, m.subject, m.body, m.mid)) },
                                 "Delete" to { scope.launch { mail.delete(m.mid, "outbox") } })) }) else null,
                             onClick = { reading = m; if (!m.read) scope.launch { mail.markRead(m.mid) } })
                     }
@@ -266,6 +273,15 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
         }
     }
 
+    leaving?.let { then ->
+        AlertDialog(
+            onDismissRequest = { leaving = null },
+            title = { Text("Discard this message?") },
+            text = { Text("It isn't saved. To keep it, go back and tap Save to outbox.") },
+            confirmButton = { TextButton(onClick = { leaving = null; OpenDraft.close(); then() }) { Text("Discard") } },
+            dismissButton = { TextButton(onClick = { leaving = null }) { Text("Keep writing") } },
+        )
+    }
     if (echoTest) AlertDialog(
         onDismissRequest = { echoTest = false },
         title = { Text("Winlink echo test") },
@@ -280,7 +296,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     if (checkInbox) AlertDialog(onDismissRequest = { checkInbox = false }, title = { Text("Check Winlink inbox") },
         text = { Text("Connect to the CMS and receive waiting mail. Outbox messages will stay queued.") },
         confirmButton = { Button(onClick = {
-            checkInbox = false; Winlink.checkInbox(ctx); page = Page.Log; reading = null; compose = null
+            checkInbox = false; Winlink.checkInbox(ctx); page = Page.Log; reading = null
         }) { Text("Check inbox") } },
         dismissButton = { TextButton(onClick = { checkInbox = false }) { Text("Cancel") } })
     confirm?.let { target ->
@@ -301,7 +317,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
             },
             confirmButton = {
                 Button(enabled = p.canConnect && !running && (target !is ConnectTarget.Gateway || tuneDone), onClick = {
-                    val plan = tune; confirm = null; Winlink.connect(ctx, target, plan); page = Page.Log; reading = null; compose = null
+                    val plan = tune; confirm = null; Winlink.connect(ctx, target, plan); page = Page.Log; reading = null
                 }) { Text(if (target is ConnectTarget.Gateway) "Key up and connect" else "Connect") }
             },
             dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } })

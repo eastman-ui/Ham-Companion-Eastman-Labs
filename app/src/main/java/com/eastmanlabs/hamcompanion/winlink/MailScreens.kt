@@ -41,6 +41,16 @@ private val WHEN = SimpleDateFormat("MMM d HH:mm", Locale.US)
 /** Draft being written; [replaces] = outbox MID being edited (deleted when the new version is saved). */
 data class Compose(val to: String = "", val subject: String = "", val body: String = "", val replaces: String? = null)
 
+/** The message being written. Kept here, not in the screen, so switching tabs doesn't lose it. */
+object OpenDraft {
+    private val start = mutableStateOf<Compose?>(null)
+    val current = mutableStateOf<Compose?>(null)
+    fun open(c: Compose) { start.value = c; current.value = c }
+    fun close() { start.value = null; current.value = null }
+    /** Something was typed that closing would lose. */
+    val changed: Boolean get() = current.value != start.value
+}
+
 fun replyTo(m: WlMail) = Compose(m.from, if (m.subject.startsWith("Re:", true)) m.subject else "Re: ${m.subject}",
     "\n\n--- ${m.from} wrote:\n" + m.body.lines().joinToString("\n") { "> $it" })
 
@@ -102,12 +112,11 @@ fun ReadMail(m: WlMail, onBack: () -> Unit, onDelete: (() -> Unit)? = null, onAp
 
 /** Compose form; [onSave] puts it in the outbox (sent at the next connect). */
 @Composable
-fun ComposeMail(start: Compose, candidates: List<String>, onCancel: () -> Unit, onSave: (Compose) -> Unit) {
-    var c by remember(start) { mutableStateOf(start) }
-    SectionLabel(if (start.replaces != null) "Edit message" else "New message")
-    ToField(c.to, { c = c.copy(to = it) }, candidates, "To (callsign or email)", Modifier.fillMaxWidth())
-    OutlinedTextField(c.subject, { c = c.copy(subject = it) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Subject") })
-    OutlinedTextField(c.body, { c = c.copy(body = it) }, Modifier.fillMaxWidth(), minLines = 5, label = { Text("Message") })
+fun ComposeMail(c: Compose, onChange: (Compose) -> Unit, candidates: List<String>, onCancel: () -> Unit, onSave: (Compose) -> Unit) {
+    SectionLabel(if (c.replaces != null) "Edit message" else "New message")
+    ToField(c.to, { onChange(c.copy(to = it)) }, candidates, "To (callsign or email)", Modifier.fillMaxWidth())
+    OutlinedTextField(c.subject, { onChange(c.copy(subject = it)) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Subject") })
+    OutlinedTextField(c.body, { onChange(c.copy(body = it)) }, Modifier.fillMaxWidth(), minLines = 5, label = { Text("Message") })
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = onCancel) { Text("Cancel") }
         Button(enabled = c.to.isNotBlank() && (c.subject.isNotBlank() || c.body.isNotBlank()), modifier = Modifier.weight(1f),

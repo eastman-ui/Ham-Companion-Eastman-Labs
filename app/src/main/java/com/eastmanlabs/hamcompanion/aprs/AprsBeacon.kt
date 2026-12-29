@@ -36,7 +36,7 @@ private const val DEFAULT_COMMENT = "Ham Companion"
 
 fun beaconDue(lastAt: Long, minutes: Int, now: Long) = minutes > 0 && now - lastAt >= minutes * 60_000L
 
-fun beaconInfo(lat: Double, lon: Double, comment: String) = positionInfo(lat, lon, comment.trim().ifEmpty { DEFAULT_COMMENT })
+fun beaconInfo(lat: Double, lon: Double, comment: String) = positionInfo(lat, lon, plainAprs(comment).filter { it.code in 32..126 }.trim().ifEmpty { DEFAULT_COMMENT })
 
 /** Sends one position beacon now; returns an error to show, or null when the radio accepted it. */
 suspend fun beaconOnce(ctx: Context, prefs: ListenPrefs, here: Pair<Double, Double>): String? {
@@ -66,7 +66,7 @@ fun BeaconDialog(prefs: ListenPrefs, onDismiss: () -> Unit) {
         title = { Text("Beacon") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(comment, { comment = it.take(40); prefs.beaconComment = comment }, Modifier.fillMaxWidth(),
+                OutlinedTextField(comment, { comment = plainAprs(it).take(40); prefs.beaconComment = comment }, Modifier.fillMaxWidth(),
                     singleLine = true, label = { Text("Comment") })
                 Text(packet ?: if (!prefs.hasCallsign) NO_CALLSIGN else "Position unknown — open the Map tab first.", fontSize = 12.sp,
                     color = if (packet != null) HamColors.Text else HamColors.Amber)

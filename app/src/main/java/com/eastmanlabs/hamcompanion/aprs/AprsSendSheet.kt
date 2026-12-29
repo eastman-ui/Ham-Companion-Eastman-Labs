@@ -141,10 +141,9 @@ fun AprsSendSheet(dao: AprsDao, prefs: ListenPrefs, replyTo: String?) {
         // Suggestions: people you've messaged, then who messaged you, then stations heard most recently.
         com.eastmanlabs.hamcompanion.ui.ToField(to, { to = it.uppercase().trim() },
             sent.map { it.to } + inbox.map { it.from } + heard.map { it.call }, "To (callsign)", Modifier.fillMaxWidth())
-        OutlinedTextField(text, { text = it.take(67) }, Modifier.fillMaxWidth(), label = { Text("Message") },
+        OutlinedTextField(text, { text = plainAprs(it).take(67) }, Modifier.fillMaxWidth(), label = { Text("Message") },
             supportingText = { Text("${text.length}/67") })
         val problem = messageProblem(to, text)
-            ?: if (text.any { it.code !in 32..126 }) "Use printable ASCII" else null
         val routeReady = prefs.hasCallsign && (!viaInternet || configured)
         Button(enabled = problem == null && routeReady && !sending, modifier = Modifier.fillMaxWidth(), onClick = {
             val id = log.nextId()
