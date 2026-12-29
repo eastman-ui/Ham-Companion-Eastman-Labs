@@ -315,7 +315,7 @@ fun MapScreen(
                     IconButton(onClick = { air.selected = null }, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 }
             } else (st.nearby.firstOrNull { it.station.id == selectedId }
-                ?: (trip?.second.orEmpty() + listOfNotNull(focused)).firstOrNull { it.id == selectedId }
+                ?: (trip?.second.orEmpty() + listOfNotNull(focused) + st.stacked.values.flatten()).firstOrNull { it.id == selectedId }
                     ?.let { nearest(listOf(it), st.myLat, st.myLon, 1).first() })?.let { n ->
                 // Not modal: the map stays pannable and the card only closes with its close button.
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.End) {
@@ -330,7 +330,8 @@ fun MapScreen(
                             onChoice = { coverChoice = it; coverPrefs.save(cover.station, it); heights.set(cover.station, it.feet) }, onBack = vm::closeCoverage) }
                         else StationCard(n, airportFrequencies(st.nearby.map { it.station }, n.station.callsign),
                             onMessage = { via, call -> vm.clearFocus(); onMessage(via, call) }, onAdd = { onAddToStaging(it); vm.clearFocus() },
-                            onSight = { vm.lineOfSight(n.station) }, onCoverage = { vm.showCoverage(n.station) })
+                            onSight = { vm.lineOfSight(n.station) }, onCoverage = { vm.showCoverage(n.station) },
+                            sameSpot = st.sharingSpot(n.station), onOpen = { vm.selectedId.value = it.id })
                         IconButton(onClick = vm::clearFocus, modifier = Modifier.align(Alignment.TopEnd)) {
                             Icon(Icons.Filled.Close, contentDescription = "Close")
                         }
@@ -727,13 +728,16 @@ private suspend fun MapView.awaitIdle() = suspendCancellableCoroutine<Unit> { c 
 @Composable
 internal fun StationCard(
     n: Nearby, airport: List<Station>, onMessage: (via: String, call: String) -> Unit, onAdd: (Station) -> Unit, onSight: () -> Unit, onCoverage: () -> Unit,
+    sameSpot: List<Station> = emptyList(), onOpen: (Station) -> Unit = {},
 ) {
     val s = n.station
     // Airports and DMR repeaters have an add button on each of their channels instead.
     val single = s.kind != StationKind.Airport && s.kind != StationKind.Dmr
     val addable = single && s.kind !in APRS_KINDS && com.eastmanlabs.hamcompanion.station.bandOf(s.outputMhz) != com.eastmanlabs.hamcompanion.station.Band.Hf
     Column {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { StationDetail(n, airport, onAdd) }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(remember(s.id) { androidx.compose.foundation.ScrollState(0) })) {
+            StationDetail(n, airport, onAdd) { SameSpot(sameSpot, onOpen) }
+        }
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (addable) Button(onClick = { onAdd(s) }) { Text("+ Radio", maxLines = 1) }
             else if (single) s.callsign?.let { call ->
@@ -748,25 +752,43 @@ internal fun StationCard(
     }
 }
 
+/** The other stations drawn under the same dot; tapping one opens it. */
+@Composable
+private fun SameSpot(others: List<Station>, onOpen: (Station) -> Unit) {
+    if (others.isEmpty()) return
+    var all by remember(others) { mutableStateOf(false) }
+    Text("Also at this spot", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+    (if (all) others else others.take(SAME_SPOT_SHOWN)).forEach { o ->
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { onOpen(o) }, verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(freqLabel(o.outputMhz), color = kindColor(o.kind), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(listOfNotNull(o.callsign, offsetLabel(o), o.mode).joinToString(" · "), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }
+    }
+    if (!all && others.size > SAME_SPOT_SHOWN) androidx.compose.material3.TextButton(onClick = { all = true }) { Text("Show all ${others.size}") }
+}
+private const val SAME_SPOT_SHOWN = 3
+
 /** Everything we know about one station. */
 @Composable
-private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) -> Unit) {
+private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) -> Unit, sameSpot: @Composable () -> Unit) {
     val s = n.station
     val aprs = s.kind in APRS_KINDS
     val kind = kindLabel(s.kind)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
         Text(kind.uppercase(), color = HamColors.Secondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
         if (s.kind == StationKind.Airport) { AirportDetail(n, airport.ifEmpty { listOf(s) }, onAdd); return@Column }
-        if (s.kind == StationKind.Dmr) { DmrDetail(n, onAdd); return@Column }
+        if (s.kind == StationKind.Dmr) { sameSpot(); DmrDetail(n, onAdd); return@Column }
         Row(Modifier.padding(end = 40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (aprs) s.callsign ?: "?" else freqLabel(s.outputMhz), fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 color = kindColor(s.kind), maxLines = 1, modifier = Modifier.alignByBaseline())
             if (!aprs) s.callsign?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline()) }
         }
         if (!aprs) Text(listOfNotNull(offsetLabel(s).ifEmpty { "simplex" }, toneLabel(s.txTone),
-            "receive ${toneLabel(s.rxTone)}".takeIf { s.rxTone != Tone.None && s.rxTone != s.txTone }, s.mode).joinToString(" · "), fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+            receiveToneLabel(s), s.mode).joinToString(" · "), fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
         listOfNotNull(distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, s.city).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp) }
         if (!s.hasLocation) Text("Not on the map: the directory has no real position for it", color = HamColors.Secondary, fontSize = 12.sp)
+        sameSpot()
         Text("Data: ${if (s.source == com.eastmanlabs.hamcompanion.station.MY_SOURCE) "added by you" else s.source} · ${s.asOf}", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
         s.notes?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = HamColors.Text) }
     }

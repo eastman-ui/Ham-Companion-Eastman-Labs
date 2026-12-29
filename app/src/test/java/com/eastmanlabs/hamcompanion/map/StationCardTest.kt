@@ -29,6 +29,18 @@ class StationCardTest {
         assertEquals(listOf("add", "sight", "coverage"), done)
     }
 
+    @Test fun othersAtTheSameSpotCanBeOpened() {
+        val opened = mutableListOf<String>()
+        val s = rpt("K6CHE", 1286.3)
+        val others = listOf(224.5, 449.78, 927.1, 1282.6).map { rpt("K6CHE", it) }
+        rule.setContent { StationCard(Nearby(s, 3.0, "N"), emptyList(), { _, _ -> }, {}, {}, {}, others) { opened += freqLabel(it.outputMhz) } }
+        rule.onNodeWithText("449.780 MHz").performClick()
+        rule.onNodeWithText("1282.600 MHz").assertDoesNotExist()
+        rule.onNodeWithText("Show all 4").performClick()
+        rule.onNodeWithText("1282.600 MHz").performClick()
+        assertEquals(listOf("449.780 MHz", "1282.600 MHz"), opened)
+    }
+
     @Test fun heardStationOffersMessages() {
         val sent = mutableListOf<String>()
         val s = rpt("W1XYZ-9", 144.39).copy(kind = StationKind.AprsHeard)
