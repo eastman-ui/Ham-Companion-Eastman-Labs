@@ -120,7 +120,8 @@ private const val ABOUT = "Listens with a USB receiver (RTL-SDR), such as a NooE
     "• On the network: a Raspberry Pi or computer running rtl_tcp -a 0.0.0.0. rtl_tcp has no password, so only use it on your own network. " +
     "It sends about 1 GB every 8 minutes, so use Wi-Fi.\n\n" +
     "Tuning: tap the top or bottom of a digit, slide the picture sideways, or tap a signal.\n\n" +
-    "Packets, such as APRS, are decoded on any FM channel.\n\n" +
+    "Packets, such as APRS, are decoded on any FM channel. FT8 shows the stations it hears, with their distance.\n\n" +
+    "SSB is upper sideband, which hams use for voice on 10 m and up.\n\n" +
     "Listening stops when you close this page or leave the app."
 
 /** "162.55", "118.3 MHz" or "162550" (kHz) as Hz. */
@@ -257,6 +258,7 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
             color = if (radio.hearing && !radio.muted) HamColors.Green else HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
     }
     if (radio.mode == SdrMode.Fm && (radio.packets.isNotEmpty() || band == SdrBand.Aprs)) Packets(radio)
+    if (isFt8(radio.hz, radio.mode)) Ft8Panel(radio, me)
     SignalView(radio, known)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf(-SPAN_HZ, 0, SPAN_HZ).forEach { Text(mhzText(radio.hz + it), color = HamColors.Secondary, fontSize = 11.sp) }
@@ -278,7 +280,7 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
         }
     }
     Segmented(SdrMode.entries.map { it.label }, radio.mode.ordinal, { radio.pickMode(SdrMode.entries[it]) }, Modifier.padding(vertical = 8.dp))
-    if (radio.mode != SdrMode.Broadcast) {
+    if (radio.mode.squelched) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Squelch", color = HamColors.Text, fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
             Segmented(SQUELCH.map { if (it == 0f) "Off" else "${it.roundToInt()} dB" }, SQUELCH.indices.minBy { kotlin.math.abs(SQUELCH[it] - radio.squelch) }, { radio.pickSquelch(SQUELCH[it]) }, Modifier.weight(1f))
@@ -356,7 +358,7 @@ private fun Meter(radio: SdrRadio) {
     Canvas(Modifier.fillMaxWidth().height(12.dp).semantics { contentDescription = "Signal strength" }) {
         val n = 40; val w = size.width / n; val lit = radio.signalDb.coerceIn(0f, 40f)
         for (i in 0 until n) drawRect(if (i < lit) on else off, Offset(i * w, 2.dp.toPx()), Size(w - 1.5.dp.toPx(), size.height - 4.dp.toPx()))
-        if (radio.squelch > 0 && radio.mode != SdrMode.Broadcast) drawRect(mark, Offset(radio.squelch * w - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
+        if (radio.squelch > 0 && radio.mode.squelched) drawRect(mark, Offset(radio.squelch * w - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
     }
 }
 
@@ -374,7 +376,7 @@ private fun SignalView(radio: SdrRadio, known: List<SdrSpot>) {
         .semantics { contentDescription = "Signals near this frequency. Tap one to tune to it, or slide sideways to tune." }
         .pointerInput(radio) { detectTapGestures { p ->
             val x = p.x / size.width; val near = radio.waterfall.signalNear(x, radio.mode.widthHz)
-            radio.tune(tapped(radio.hz, if (near == null) x else (0.5 + near / (2 * SPAN_HZ)).toFloat(), stepAt(radio.hz, radio.mode)), radio.mode)
+            radio.tune(tapped(radio.hz, if (near == null) x else (0.5 + (near - radio.mode.middleHz) / (2 * SPAN_HZ)).toFloat(), stepAt(radio.hz, radio.mode)), radio.mode)
         } }
         .pointerInput(radio) {
             var from = 0L; var moved = 0f
@@ -390,7 +392,7 @@ private fun SignalView(radio: SdrRadio, known: List<SdrSpot>) {
         scale(1f, -1f, Offset(0f, top / 2)) { drawImage(bitmap.asImageBitmap(), IntOffset.Zero, IntSize(WATERFALL_WIDTH, WATERFALL_ROWS), IntOffset.Zero, IntSize(size.width.toInt(), top.toInt())) }
         drawRect(panel, Offset(0f, top), Size(size.width, size.height - top))
         val half = size.width * radio.mode.widthHz / (4f * SPAN_HZ)
-        drawRect(mark.copy(alpha = 0.12f), Offset(size.width / 2 - half, 0f), Size(2 * half, size.height))
+        drawRect(mark.copy(alpha = 0.12f), Offset(size.width * (0.5f + radio.mode.middleHz / (2f * SPAN_HZ)) - half, 0f), Size(2 * half, size.height))
         fun y(db: Float) = size.height - (db.coerceIn(0f, 45f) / 45f) * (size.height - top)
         radio.waterfall.trace(trace)
         val path = Path().apply { moveTo(0f, size.height); trace.forEachIndexed { i, db -> lineTo((i + 0.5f) * px, y(db)) }; lineTo(size.width, size.height); close() }

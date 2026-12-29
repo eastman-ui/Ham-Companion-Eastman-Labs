@@ -105,8 +105,10 @@ internal fun contactMapSummary(entries: List<CallLogEntry>): String {
 
 private fun point(p: Pair<Double, Double>) = Point.fromLngLat(p.second, p.first)
 
+/** [follow] off frames the contacts only once, for a list that keeps growing while the user looks around. */
 @Composable
-private fun ContactMapView(contacts: List<CallLogEntry>, onTap: (String?) -> Unit) {
+internal fun ContactMapView(contacts: List<CallLogEntry>, onTap: (String?) -> Unit, follow: Boolean = true) {
+    var framed by remember { mutableStateOf(false) }
     val mapView = rememberMapView()
     val tap by rememberUpdatedState(onTap)
     var ready by remember { mutableStateOf<Pair<MapLibreMap, Style>?>(null) }
@@ -149,6 +151,8 @@ private fun ContactMapView(contacts: List<CallLogEntry>, onTap: (String?) -> Uni
         set("mine", paths.map { it.first }.distinct().map { Feature.fromGeometry(point(it)) })
         set("lines", paths.filter { it.first != it.second }.map { (a, b) -> Feature.fromGeometry(LineString.fromLngLats(greatCircle(a, b).map(::point))) })
         val spots = (paths.map { it.first } + contacts.map { it.theirSpot!! }).distinct().map { LatLng(it.first, it.second) }
+        if (framed && !follow) return@LaunchedEffect
+        framed = contacts.isNotEmpty()
         when {
             spots.size > 1 -> m.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(spots).build(), (56 * mapView.resources.displayMetrics.density).toInt()))
             spots.size == 1 -> m.moveCamera(CameraUpdateFactory.newLatLngZoom(spots[0], 8.0))

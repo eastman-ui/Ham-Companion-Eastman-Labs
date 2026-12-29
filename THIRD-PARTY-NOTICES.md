@@ -95,6 +95,10 @@ trademark of ARSFI.
 The driver for receivers plugged into the phone is rewritten in Kotlin, with changes, from [Web RTL-SDR](https://github.com/jtarrio/webrtlsdr).
 Copyright 2024 Jacobo Tarrio Barreiro, Copyright 2013 Google Inc. Apache License 2.0: [Apache-2.0.txt](docs/third-party/Apache-2.0.txt).
 
+FT8 decoding is rewritten in Kotlin, with changes, from [ft8_lib](https://github.com/kgoba/ft8_lib).
+Copyright (c) 2018 Kārlis Goba. MIT License: [ft8_lib-MIT.txt](docs/third-party/ft8_lib-MIT.txt). FT8 was designed by Joe Taylor, K1JT, Steve Franke, K9AN, and
+the [WSJT-X](https://wsjt.sourceforge.io/) team; none of WSJT-X's code is included.
+
 The SDR receiver page follows the rtl_tcp network protocol of [rtl-sdr](https://github.com/osmocom/rtl-sdr) and starts the separate
 [SDR driver](https://github.com/signalwareltd/rtl_tcp_andro-) app. None of their code is included. Parts of its layout were inspired by [Mayhem Mobile](https://github.com/RocketGod-git/mayhem-mobile);
 none of its code or images are included.

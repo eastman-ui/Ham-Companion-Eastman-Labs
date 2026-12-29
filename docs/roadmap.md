@@ -31,6 +31,8 @@ These are in the app but haven't been proven on the air. Reports from real radio
 
 - **Test it with real receivers.** So far it has only been tried with a simulated one.
 - **Hear weaker aircraft** by sampling faster, once the 1090 MHz decoder has been tried with real receivers.
+- **JS8 decoding** from the receiver, once FT8 has been tried on the air. JS8Call's code is GPL, so it would need writing from its published protocol.
+- **Lower bands (20 m, 40 m)** through an upconverter, by letting you enter how far it moves the frequency.
 
 ## BTECH UV-Pro
 

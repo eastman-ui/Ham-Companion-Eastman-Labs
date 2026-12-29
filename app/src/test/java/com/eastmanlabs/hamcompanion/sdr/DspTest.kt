@@ -63,6 +63,15 @@ class DspTest {
         assertTrue("clean tone, was ${toneOver(x, 1000)}", toneOver(x, 1000) > 20); assertTrue(x.maxOf { abs(it) } in 0.3f..0.95f)
     }
 
+    @Test fun hearsTheUpperSidebandOnly() {
+        val r = SdrReceiver().apply { mode = SdrMode.Ssb }; val sky = FakeSky(); val raw = ArrayList<Float>()
+        r.sideband = { x, n -> for (i in 0 until n) raw += x[i] }
+        val x = r.hear(10) { sky.block(0.001, Triple(1_000, 0.05, am { 0.0 }), Triple(-700, 0.05, am { 0.0 }), Triple(4_000, 0.05, am { 0.0 })) }
+        assertTrue("clean tone, was ${toneOver(x, 1000)}", toneOver(x, 1000) > 30); assertTrue("steady loudness", x.maxOf { abs(it) } in 0.4f..0.6f)
+        assertTrue("no lower sideband", toneOver(x, 700) < -40); assertEquals(18 * SDR_BLOCK / 32, raw.size)
+        val b = r.process(sky.block(0.02, Triple(1_500, 0.05, am { 0.0 }))); assertTrue("was ${b.signalDb}", b.signalDb > 15)
+    }
+
     @Test fun hearsBroadcastFm() {
         val r = SdrReceiver().apply { mode = SdrMode.Broadcast }; val sky = FakeSky()
         val x = r.hear(10) { sky.block(0.02, Triple(0, 0.3, fm(tone(1000, 60_000.0)))) }
@@ -103,5 +112,7 @@ class DspTest {
 
     @Test fun picksTheUsualMode() {
         assertEquals(SdrMode.Broadcast, modeFor(101_100_000)); assertEquals(SdrMode.Am, modeFor(118_300_000)); assertEquals(SdrMode.Fm, modeFor(162_550_000)); assertEquals(SdrMode.Fm, modeFor(146_520_000))
+        for (hz in listOf(28_074_000L, 28_400_000L, 50_313_000L, 144_174_000L)) assertEquals(SdrMode.Ssb, modeFor(hz))
+        assertEquals(SdrMode.Fm, modeFor(APRS_HZ)); assertEquals(SdrBand.Ft8, SdrBand.at(50_313_000)); assertEquals(SdrBand.SixMeters, SdrBand.at(50_125_000)); assertEquals(SdrBand.Aprs, SdrBand.at(APRS_HZ))
     }
 }

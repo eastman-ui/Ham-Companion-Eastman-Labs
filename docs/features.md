@@ -86,6 +86,8 @@ a pin on the map to set the location.
 
 <p>
   <img src="images/sdr.jpg" width="230" alt="SDR page tuned to a weather channel, with signals in the picture (simulated receiver)">
+  <img src="images/ft8.jpg" width="230" alt="FT8 stations heard, with their distance and signal strength (simulated receiver, example callsigns)">
+  <img src="images/ft8-map.jpg" width="230" alt="FT8 stations on a map, with lines from your location (simulated receiver, example callsigns)">
 </p>
 
 **Radio → SDR** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
@@ -95,10 +97,13 @@ a pin on the map to set the location.
   [SDR driver](https://play.google.com/store/apps/details?id=marto.rtl_tcp_andro) app.
 - **On your network:** connects to a Raspberry Pi or computer running `rtl_tcp -a 0.0.0.0`. rtl_tcp has no password, so only use it on
   your own network. It sends about 1 GB every 8 minutes, so use Wi-Fi.
-- **FM, AM and broadcast FM,** from 24 to 1,766 MHz on most receivers, with squelch and gain.
+- **FM, AM, SSB (upper sideband) and broadcast FM,** from 24 to 1,766 MHz on most receivers, with squelch and gain.
 - **Tune** by tapping the top or bottom of a digit, sliding the picture sideways, tapping a signal, or typing a frequency. Band buttons go back
   to where you last were in each band.
 - **Picture of the signals** 240 kHz to each side. The strongest are labeled, with the station's name when the app knows it.
+- **FT8:** tap the FT8 button to decode stations on 10 m, or switch to 12 m, 6 m or 2 m. After each 15-second turn it shows who was heard, how
+  strong, their grid square and distance, and **All stations and map** draws them on a map. It only listens. It needs an antenna that works on
+  the band, and the phone's clock right to about a second. 20 m and 40 m are below what most RTL-SDR receivers can tune.
 - **Stations** lists your saved frequencies, NOAA weather channels, and airports and FM repeaters within 50 miles. **Scan** goes round a list
   and stops where it hears something.
 
