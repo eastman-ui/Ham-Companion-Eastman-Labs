@@ -2,6 +2,7 @@ package com.eastmanlabs.hamcompanion.sdr
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -153,5 +154,33 @@ class SdrRadioTest {
         assertEquals("40621d", a.list(52.3 to 4.8).single().hex); assertEquals(SdrLink.On, a.link); assertTrue(a.messages >= 2)
         a.start(null, 0) { RtlUsb.open(d) }; until("again") { a.link == SdrLink.On }; assertEquals("let go first", 1, d.closed)
         d.dead = true; until("unplugged") { a.error != null }; assertEquals(SdrLink.Off, a.link); a.stop()
+    }
+
+    /** Sends the same packet over and over on [APRS_HZ]. */
+    private fun aprsDongle(): FakeDongle {
+        val f = com.eastmanlabs.hamcompanion.aprs.encodeAx25(com.eastmanlabs.hamcompanion.aprs.RawPacket("N0CALL-9", "APRS", emptyList(), "!3944.10N/10459.40W>Hi", com.eastmanlabs.hamcompanion.aprs.Via.RF))
+        val x = packetSound(listOf(f)); val sky = FakeSky(); val l = List(x.size / 1024 + 2) { sky.block(0.02, Triple(0, 0.2, "fm" to { t: Double -> 2500.0 * (x.getOrNull((t * AUDIO_RATE).toInt()) ?: 0f) })) }
+        val n = AtomicInteger(); return FakeDongle().apply { next = { l[n.getAndIncrement() % l.size] } }
+    }
+
+    @Test fun packetsShowOnThePage() {
+        val d = aprsDongle(); val got = CopyOnWriteArrayList<Long>()
+        val r = SdrRadio(prefs, { object : SdrSound { override fun play(audio: FloatArray) {}; override fun close() {} } }, onPacket = { _, hz -> got += hz })
+        assertNull(r.pickBand(SdrBand.Aprs)); assertEquals(SdrBand.Aprs, SdrBand.at(r.hz)); r.connectUsb { RtlUsb.open(d) }
+        until("packets") { r.packets.size > 1 }; r.stop()
+        assertEquals("N0CALL-9", r.packets[0].from); assertEquals("!3944.10N/10459.40W>Hi", r.packets[0].text); assertEquals(APRS_HZ, got[0])
+        until("let go") { d.closed == 1 && SdrTurn.pages.value == 0 }
+    }
+
+    @Test fun aprsListeningGivesWayToAPageAndStops() = kotlinx.coroutines.runBlocking {
+        val d = aprsDongle(); val heard = AtomicInteger(); val on = AtomicInteger()
+        val job = launch(kotlinx.coroutines.Dispatchers.Default) { listenForPackets({ RtlUsb.open(d) }, 0, null, { on.incrementAndGet() }) { heard.incrementAndGet() } }
+        until("a packet") { heard.get() > 0 }; assertEquals(1, on.get())
+        val page = aprsDongle(); val a = AirReceiver(); a.start(null, 0) { assertEquals("APRS let go first", 1, d.closed); RtlUsb.open(page) }
+        until("page has it") { a.link == SdrLink.On }; job.join(); assertNull(a.error); a.stop(); until("page done") { SdrTurn.pages.value == 0 }
+        val e = aprsDongle(); val again = launch(kotlinx.coroutines.Dispatchers.Default) { listenForPackets({ RtlUsb.open(e) }, 0, null, {}) { heard.incrementAndGet() } }
+        val n = heard.get(); until("hears again") { heard.get() > n }; again.cancel(); again.join(); assertEquals("cancelling lets go", 1, e.closed)
+        val f = aprsDongle().apply { dead = true }
+        assertTrue(runCatching { listenForPackets({ RtlUsb.open(f) }, 0, null, {}) {} }.exceptionOrNull() is java.io.IOException)
     }
 }

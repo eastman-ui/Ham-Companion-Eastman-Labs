@@ -26,11 +26,20 @@ import com.eastmanlabs.hamcompanion.MainActivity
 import com.eastmanlabs.hamcompanion.radio.LinkState
 import com.eastmanlabs.hamcompanion.radio.Radio
 import com.eastmanlabs.hamcompanion.radio.whenRadioIdle
+import com.eastmanlabs.hamcompanion.sdr.SdrTurn
+import com.eastmanlabs.hamcompanion.sdr.aprsSource
+import com.eastmanlabs.hamcompanion.sdr.listenForPackets
+import com.eastmanlabs.hamcompanion.sdr.networkReceiver
+import com.eastmanlabs.hamcompanion.sdr.problem
+import com.eastmanlabs.hamcompanion.sdr.receiverGain
+import com.eastmanlabs.hamcompanion.sdr.receiverPpm
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,8 +47,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /** What the APRS tab shows about the two sources. */
 data class ListenStatus(
@@ -47,6 +59,9 @@ data class ListenStatus(
     val internet: LinkState = LinkState.Off,
     val radioConnectedAt: Long = 0,
     val lastFrameAt: Long? = null,
+    val sdr: LinkState = LinkState.Off,
+    /** Packets the SDR receiver has heard since it was turned on. */
+    val sdrHeard: Int = 0,
 )
 
 /**
@@ -57,6 +72,8 @@ class AprsService : Service() {
     companion object {
         /** Why radio listening stopped by itself (e.g. the RT-950 has a PIN); outlives the service so the APRS tab can show it. */
         val radioProblem = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+        /** The same for the SDR receiver. */
+        val sdrProblem = MutableStateFlow<String?>(null)
         private const val CH_LISTEN = "listening"
         private const val CH_MESSAGES = "messages"
         private const val CH_MESSAGES_QUIET = "messages_quiet"
@@ -74,7 +91,7 @@ class AprsService : Service() {
         fun sync(context: Context) {
             val p = ListenPrefs(context)
             val i = Intent(context, AprsService::class.java)
-            if (ListenPolicy.shouldRunService(p.radioOn, p.internetOn)) ContextCompat.startForegroundService(context, i)
+            if (ListenPolicy.shouldRunService(p.radioOn, p.internetOn, p.sdrOn)) ContextCompat.startForegroundService(context, i)
             else context.stopService(i)
         }
     }
@@ -88,6 +105,8 @@ class AprsService : Service() {
     private var radioKey: String? = null
     private var radioJob: Job? = null
     private var isJob: Job? = null
+    private var sdrJob: Job? = null
+    private var sdrFrom: Boolean? = null
     private var isCall: String? = null
     @Volatile private var center: Pair<Double, Double>? = null
 
@@ -104,7 +123,7 @@ class AprsService : Service() {
         super.onCreate()
         prefs = ListenPrefs(this)
         db = AprsDb.get(this)
-        repo = AprsRepository(db.aprs(), { prefs.callsign }, aprsCall = { prefs.aprsCall })
+        repo = AprsRepository.of(this)
         createChannels()
         startForeground(NOTIF_ID, listeningNotification(0), foregroundTypes())
         screenOn.value = getSystemService(PowerManager::class.java).isInteractive
@@ -115,10 +134,10 @@ class AprsService : Service() {
             // Follows the radio picked on the Radio tab.
             val radioState = prefs.changes.onStart { emit(Unit) }.flatMapLatest { Radio.aprsLink(this@AprsService).connectionState }
             combine(radioState, isClient.state) { r, i -> r to i }.collect { (r, i) ->
-                _status.value = _status.value.copy(
+                _status.update { it.copy(
                     radio = r, internet = i,
-                    radioConnectedAt = if (r == LinkState.Connected && _status.value.radio != LinkState.Connected) System.currentTimeMillis() else _status.value.radioConnectedAt,
-                )
+                    radioConnectedAt = if (r == LinkState.Connected && it.radio != LinkState.Connected) System.currentTimeMillis() else it.radioConnectedAt,
+                ) }
             }
         }
         scope.launch { combine(prefs.changes.onStart { emit(Unit) }, screenOn) { _, _ -> }.collect { reconcile() } }
@@ -144,7 +163,7 @@ class AprsService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            prefs.radioOn = false; prefs.internetOn = false
+            prefs.radioOn = false; prefs.internetOn = false; prefs.sdrOn = false
             stopSelf()
         }
         // Not sticky: Android 14+ blocks restarting this kind of service from the background; listening resumes when the app opens.
@@ -183,7 +202,11 @@ class AprsService : Service() {
             } else scope.launch { isClient.setFilter(filter()) } // radius may have changed
         } else { isJob?.cancel(); isJob = null }
 
-        if (!ListenPolicy.shouldRunService(prefs.radioOn, prefs.internetOn)) stopSelf()
+        if (sdrJob?.isActive == true && sdrFrom != prefs.sdrNetwork) { sdrJob?.cancel(); sdrJob = null }
+        if (prefs.sdrOn) { if (sdrJob?.isActive != true) { sdrFrom = prefs.sdrNetwork; sdrJob = scope.launch { sdrLoop(prefs.sdrNetwork) } } }
+        else { sdrJob?.cancel(); sdrJob = null }
+
+        if (!ListenPolicy.shouldRunService(prefs.radioOn, prefs.internetOn, prefs.sdrOn)) stopSelf()
     }
 
     @SuppressLint("MissingPermission")
@@ -203,7 +226,7 @@ class AprsService : Service() {
                         radio.frames.collect { f ->
                             // The Radio tab is switching groups (retuning): these frames aren't from the APRS channel.
                             if (Radio.busy.value != null) return@collect
-                            _status.value = _status.value.copy(lastFrameAt = System.currentTimeMillis())
+                            _status.update { it.copy(lastFrameAt = System.currentTimeMillis()) }
                             decodeAx25(f)?.let { repo.ingest(it) }
                         }
                     }
@@ -221,6 +244,38 @@ class AprsService : Service() {
             }
             delay(radioRetryMs(attempt++, prefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini, screenOn.value))
         }
+    }
+
+    /** Listens with the SDR receiver. Steps aside while a page uses it. */
+    private suspend fun sdrLoop(network: Boolean) {
+        fun show(l: LinkState, heard: Int? = null) = _status.update { it.copy(sdr = l, sdrHeard = heard ?: it.sdrHeard) }
+        var attempt = 0
+        try {
+            sdrProblem.value = null; show(LinkState.Connecting, 0)
+            while (true) {
+                SdrTurn.pages.first { it == 0 }
+                try {
+                    val open = aprsSource(this, network) ?: throw IOException(if (network) "Set the network receiver's address on the SDR page first." else "Plug in the receiver, then tap SDR.")
+                    staysAwake { listenForPackets(open, receiverPpm(this), receiverGain(this), { attempt = 0; sdrProblem.value = null; show(LinkState.Connected) }) { f ->
+                        decodeAx25(f)?.let { p -> _status.update { it.copy(sdrHeard = it.sdrHeard + 1) }; scope.launch { repo.ingest(p) } }
+                    } }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                    val why = problem(e, networkReceiver(this))
+                    // Android asks again after each time a receiver is plugged in, which only the app's own screen can do.
+                    if (!network) { prefs.sdrOn = false; sdrProblem.value = why; return }
+                    sdrProblem.value = "$why Still trying."
+                    show(LinkState.Connecting); delay(RADIO_BACKOFF[minOf(attempt++, RADIO_BACKOFF.lastIndex)])
+                }
+                show(LinkState.Connecting)
+            }
+        } finally { show(LinkState.Off) }
+    }
+
+    /** Android would stop the phone, and the receiver with it, soon after the screen goes off. */
+    private suspend fun staysAwake(block: suspend () -> Unit) = coroutineScope {
+        val lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HamCompanion:sdr").apply { setReferenceCounted(false) }
+        val renew = launch { while (true) { lock.acquire(10 * 60_000L); delay(5 * 60_000L) } }
+        try { block() } finally { withContext(NonCancellable) { renew.cancelAndJoin(); lock.release() } }
     }
 
     private fun filter(): String {

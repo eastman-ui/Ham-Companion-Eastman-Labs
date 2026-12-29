@@ -129,6 +129,11 @@ and call CQ.
 - **Quick fills** for texting a phone and for Winlink by APRS.
 - **SSID:** give each phone or radio its own number in **More → APRS**.
 
+**With an RTL-SDR receiver (experimental):** tap **SDR** to hear APRS on 144.390 MHz without tying up a radio. The button shows when a receiver is
+plugged in or the SDR page has a network receiver's address. It keeps listening with the screen off, which uses more battery, and pauses
+while the SDR page or the map's aircraft use the receiver. It only receives; sending still needs a radio or the internet.
+**Experimental: not yet tested with a real SDR receiver**, only with simulated signals.
+
 Sending by internet needs an APRS-IS passcode for your callsign. You enter it once, on your phone.
 
 ## Packet terminal

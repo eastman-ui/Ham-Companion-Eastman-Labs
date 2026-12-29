@@ -4,7 +4,7 @@ private const val QUIET_MS = 10 * 60_000L
 
 /** The listening rules, kept apart from the service so they can be tested. */
 object ListenPolicy {
-    fun shouldRunService(radioOn: Boolean, internetOn: Boolean) = radioOn || internetOn
+    fun shouldRunService(radioOn: Boolean, internetOn: Boolean, sdrOn: Boolean = false) = radioOn || internetOn || sdrOn
 
     /** Default: the internet feed pauses while the screen is off; the radio keeps listening. */
     fun internetActive(internetOn: Boolean, screenOn: Boolean, keepScreenOff: Boolean) = internetOn && (screenOn || keepScreenOff)

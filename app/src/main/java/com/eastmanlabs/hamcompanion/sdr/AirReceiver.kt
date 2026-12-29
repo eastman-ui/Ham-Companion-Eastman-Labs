@@ -29,8 +29,8 @@ class AirReceiver(private val clock: () -> Long = System::currentTimeMillis) {
         worker = thread(name = "aircraft") {
             try {
                 before?.join(5_000)
-                open().use { r ->
-                    synchronized(this) { if (run != me) return@thread; source = r }
+                SdrTurn.page { open().use { r ->
+                    synchronized(this) { if (run != me) return@use; source = r }
                     r.sampleRate(ADSB_RATE); r.correction(ppm); r.frequency(ADSB_HZ)
                     // Messages are short bursts, too short for automatic gain to follow.
                     r.gain((r.tuner.gains - 1).takeIf { it > 0 })
@@ -38,7 +38,7 @@ class AirReceiver(private val clock: () -> Long = System::currentTimeMillis) {
                     synchronized(this) { if (run == me) { since = clock(); link = SdrLink.On } }
                     val block = ByteArray(2 * SDR_BLOCK)
                     while (run == me) { r.read(block); adsb.process(block) }
-                }
+                } }
             } catch (e: Exception) { synchronized(this) { if (run == me) error = problem(e, at) } }
             finally { synchronized(this) { if (run == me) { source = null; link = SdrLink.Off; since = null } } }
         }

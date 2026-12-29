@@ -31,7 +31,6 @@ These are in the app but haven't been proven on the air. Reports from real radio
 
 - **Test it with real SDR receivers.** Not done yet: it has only run with a simulated one. It stays marked experimental until it has worked with a real one.
 - **Hear weaker aircraft** by sampling faster, once the 1090 MHz decoder has been tried with real receivers.
-- **Decode APRS** without tying up a radio.
 
 ## BTECH UV-Pro
 

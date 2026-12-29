@@ -27,6 +27,9 @@ class ListenPrefs(context: Context) {
 
     var radioOn: Boolean get() = p.getBoolean("radioOn", false); set(v) = p.edit { putBoolean("radioOn", v) }
     var internetOn: Boolean get() = p.getBoolean("internetOn", false); set(v) = p.edit { putBoolean("internetOn", v) }
+    /** Listening with an RTL-SDR receiver, plugged in or ([sdrNetwork]) the network one from the SDR page. */
+    var sdrOn: Boolean get() = p.getBoolean("sdrOn", false); set(v) = p.edit { putBoolean("sdrOn", v) }
+    var sdrNetwork: Boolean get() = p.getBoolean("sdrNetwork", false); set(v) = p.edit { putBoolean("sdrNetwork", v) }
     var keepInternetScreenOff: Boolean get() = p.getBoolean("keepInternetScreenOff", false); set(v) = p.edit { putBoolean("keepInternetScreenOff", v) }
     /** Your DMR radio ID (radioid.net), for RadioFoundry codeplug export. 0 = not set. */
     var dmrId: Int get() = p.getInt("dmr_id", 0); set(v) = p.edit { putInt("dmr_id", v) }

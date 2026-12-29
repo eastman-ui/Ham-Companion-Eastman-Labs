@@ -100,6 +100,10 @@ class SdrReceiver {
     @Volatile var mode = SdrMode.Fm
     /** How far above the noise a signal must be to be heard; 0 lets everything through. */
     @Volatile var squelchDb = 0f
+    /** Off saves work when nobody is looking; the signal strength is then 0. */
+    var picture = true
+    /** Gets the plain sound of an FM channel whatever the squelch, and how many samples there are. */
+    var plain: ((FloatArray, Int) -> Unit)? = null
 
     private val re = FloatArray(SDR_BLOCK); private val im = FloatArray(SDR_BLOCK)
     private val wideTaps = lowPass(64, 128.0 / 1024)
@@ -125,7 +129,7 @@ class SdrReceiver {
         for (i in 0 until SDR_BLOCK) { re[i] = ((iq[2 * i].toInt() and 255) - 127.4f) / 128f; im[i] = ((iq[2 * i + 1].toInt() and 255) - 127.4f) / 128f }
         val m = mode
         val line = FloatArray(SPAN_BINS)
-        val signal = picture(m, line)
+        val signal = if (picture) picture(m, line) else 0f
         // Move the wanted signal from a quarter of the sample rate to zero.
         for (i in 0 until SDR_BLOCK) when (i and 3) {
             1 -> { val t = re[i]; re[i] = im[i]; im[i] = -t }
@@ -147,6 +151,7 @@ class SdrReceiver {
             channelRe.run(c, q, c); channelIm.run(d, q, d)
             if (m == SdrMode.Fm) {
                 phaseSteps(c, d, q, 1 / 0.98f)
+                plain?.invoke(c, q)
                 // Two-way radios boost high tones when sending, so cut them back; level kept at 1 kHz.
                 val k = 1 - exp(-2 * PI * 300 / AUDIO_RATE).toFloat()
                 for (i in 0 until q) { soft += k * (c[i] - soft); audio[i] = rumble(soft * 3.4f) * 0.7f }
