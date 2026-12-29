@@ -18,7 +18,8 @@ A tour of the app, tab by tab. The pictures use Denver as the location and made-
 </p>
 
 Shows repeaters, GMRS, DMR, Winlink gateways, packet BBSes and nodes, APRS stations and airports. Tap one for its
-frequency, offset, tone and distance, and **+ Radio** to add it to your channel list.
+frequency, offset, tone and distance, and **+ Radio** to add it to your channel list. When several share one dot, the card lists
+the others under **Also at this spot**: tap one to switch to it.
 
 - **Filters** (☰): choose station types and bands.
 - **Search:** by callsign, town or frequency. It shows "x of n" and steps through the matches.
