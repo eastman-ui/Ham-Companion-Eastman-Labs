@@ -29,6 +29,9 @@ the others under **Also at this spot**: tap one to switch to it.
   speed, heading and distance. Needs internet. adsb.lol allows about 500 updates a day for each internet connection, so tap the
   timer to choose how often it updates, from 5 seconds to 2 minutes, and see how long that will last. It only updates while the
   map is open. Not for flying or keeping clear of aircraft: some planes don't show, and positions can be late or wrong.
+- **Aircraft from your own receiver (experimental):** with an RTL-SDR you can hear planes yourself on 1090 MHz, with no internet or daily limit. Turn on
+  Aircraft, tap the button beside the count and choose **My receiver**. It listens only while the map is open. An antenna made for 1090 MHz,
+  up high or by a window, hears much farther. **Experimental: not yet tested with a real SDR receiver**, only with simulated signals.
 - **Offline maps:** save an area in **More → Maps**, or import a topo map from the free T.REX Map Server.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
 
@@ -102,7 +105,7 @@ a pin on the map to set the location.
 - **Stations** lists your saved frequencies, NOAA weather channels, and airports and FM repeaters within 50 miles. **Scan** goes round a list
   and stops where it hears something.
 
-Listening stops when you close the page or leave the app.
+Listening stops when you close the page or leave the app. The same receiver can also [show aircraft on the map](#map).
 
 ## JS8
 

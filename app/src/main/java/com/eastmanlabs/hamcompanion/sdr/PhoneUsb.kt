@@ -17,8 +17,8 @@ import java.util.concurrent.TimeoutException
 
 private const val TIMEOUT_MS = 500
 private const val CHUNK = 16_384
-/** Waiting requests: an eighth of a second, so a busy phone loses nothing. */
-private const val CHUNKS = 16
+/** Waiting requests: an eighth of a second or more, so a busy phone loses nothing. */
+private const val CHUNKS = 32
 
 /** The receiver plugged into this phone, if there is one. */
 internal fun pluggedReceiver(ctx: Context): UsbDevice? =

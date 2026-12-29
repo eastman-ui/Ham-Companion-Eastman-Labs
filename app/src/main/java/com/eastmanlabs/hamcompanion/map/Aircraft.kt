@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SettingsInputAntenna
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +40,8 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.VectorPainter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -49,7 +53,15 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.eastmanlabs.hamcompanion.geo.bearingCompass
 import com.eastmanlabs.hamcompanion.geo.compassOf
 import com.eastmanlabs.hamcompanion.geo.distanceMiles
+import com.eastmanlabs.hamcompanion.sdr.AirFrom
+import com.eastmanlabs.hamcompanion.sdr.AirReceiver
+import com.eastmanlabs.hamcompanion.sdr.SdrLink
+import com.eastmanlabs.hamcompanion.sdr.UNTESTED
+import com.eastmanlabs.hamcompanion.sdr.networkReceiver
+import com.eastmanlabs.hamcompanion.sdr.startAircraft
 import com.eastmanlabs.hamcompanion.station.USER_AGENT
+import com.eastmanlabs.hamcompanion.ui.GroupLabel
+import com.eastmanlabs.hamcompanion.ui.Tag
 import com.eastmanlabs.hamcompanion.ui.InfoButton
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
@@ -161,6 +173,12 @@ class AircraftState(private val clock: () -> Long = System::currentTimeMillis, p
     private var have: AirView? = null
 
     fun touch() { now = clock() }
+
+    /** Starts over, for when aircraft come from somewhere else. What is known about the allowance stays. */
+    fun reset() { aircraft = emptyList(); updatedAt = null; failed = false; have = null; selected = null }
+
+    /** What the user's own receiver hears now. */
+    fun heard(l: List<Aircraft>) { aircraft = l; updatedAt = clock(); touch() }
     val shown: Aircraft? get() = selected?.let { s -> aircraft.firstOrNull { it.hex == s } }
 
     /** The last answer holds everything [v] shows (or as much of it as can be asked for). */
@@ -208,6 +226,70 @@ fun AircraftUpdates(air: AircraftState, every: Int) {
     LaunchedEffect(air, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { air.touch(); delay(1_000) } } }
 }
 
+/** Keeps [air] showing what [receiver] hears, only while the map is on screen. [again] restarts it. */
+@Composable
+fun AircraftListening(air: AircraftState, receiver: AirReceiver, from: AirFrom, plugged: String?, again: Int, me: () -> Pair<Double, Double>?) {
+    val ctx = LocalContext.current; val lifecycle = LocalLifecycleOwner.current.lifecycle; val view = LocalView.current
+    val where by rememberUpdatedState(me)
+    LaunchedEffect(air, receiver, from, plugged, again, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val stop = startAircraft(ctx, receiver, from)
+            view.keepScreenOn = true
+            try { while (true) { air.heard(receiver.list(where())); delay(2_000) } } finally { stop(); view.keepScreenOn = false }
+        }
+    }
+}
+
+/** The bar's first line while listening with the user's own receiver, and whether it's a warning. */
+internal fun listeningStatus(count: Int, messages: Long, link: SdrLink, error: String?, ready: Boolean, heardFor: Long): Pair<String, Boolean> = when {
+    error != null -> error to true
+    link == SdrLink.Connecting -> "Starting your receiver…" to false
+    link == SdrLink.Off -> (if (ready) "Waiting for your receiver…" else "Plug in your receiver.") to !ready
+    messages == 0L && heardFor > 15_000 -> "Nothing heard yet. Move the antenna to a window or outside." to true
+    messages == 0L -> "Listening…" to false
+    count == 0 -> "Planes heard, waiting for positions" to false
+    else -> "$count aircraft heard" to false
+}
+
+/** "120 messages · farthest 82 mi" */
+internal fun listeningDetail(messages: Long, planes: List<Aircraft>, me: Pair<Double, Double>?): String =
+    listOfNotNull(String.format(Locale.US, "%,d messages", messages), me?.let { (la, lo) -> planes.maxOfOrNull { distanceMiles(la, lo, it.lat, it.lon) }?.let { "farthest ${it.roundToInt()} mi" } }).joinToString(" · ")
+
+@Composable
+fun ListeningBar(air: AircraftState, receiver: AirReceiver, from: AirFrom, plugged: String?, me: Pair<Double, Double>?, modifier: Modifier = Modifier, onFrom: (AirFrom) -> Unit, onAgain: () -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    val (text, warn) = listeningStatus(air.aircraft.size, receiver.messages, receiver.link, receiver.error, from == AirFrom.Network || plugged != null, receiver.since?.let { air.now - it } ?: 0)
+    Row(modifier.widthIn(max = 290.dp).background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
+        .padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { picking = true }) { Icon(Icons.Filled.SettingsInputAntenna, contentDescription = "Where aircraft come from", tint = HamColors.Text) }
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
+            if (receiver.link == SdrLink.On) Text(listeningDetail(receiver.messages, air.aircraft, me), color = HamColors.Secondary, fontSize = 11.sp)
+            Text("Your receiver · 1090 MHz · experimental", color = HamColors.Secondary, fontSize = 10.sp)
+        }
+        if (receiver.error != null) TextButton(onClick = onAgain) { Text("Retry") }
+        else InfoButton("Aircraft from your receiver", "$UNTESTED So far it has only run with simulated signals.\n\nPlanes heard straight from the air by your RTL-SDR receiver, with no internet or daily limit. It listens only while the map is open, and can't be used on the SDR page at the same time.\n\n" +
+            "The signals travel in straight lines, so hills and buildings block them. An antenna made for 1090 MHz, up high or by a window, hears much farther. Older planes don't send their position.\n\n" +
+            "Don't use this for flying or to keep clear of aircraft.")
+    }
+    if (picking) AlertDialog(onDismissRequest = { picking = false }, title = { Text("Aircraft") }, text = { AircraftFrom(from) { onFrom(it); picking = false } },
+        confirmButton = { TextButton(onClick = { picking = false }) { Text("Close") } })
+}
+
+/** The choice of where aircraft come from. */
+@Composable
+private fun AircraftFrom(from: AirFrom, onFrom: (AirFrom) -> Unit) = Column {
+    val ctx = LocalContext.current; val network = remember { networkReceiver(ctx) }
+    GroupLabel("Where from")
+    AirFrom.entries.filter { it != AirFrom.Network || network != null || from == it }.forEach { f ->
+        Row(Modifier.fillMaxWidth().clickable { onFrom(f) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = f == from, onClick = { onFrom(f) })
+            Text(if (f == AirFrom.Network && network != null) "${f.label} (${network.host})" else f.label, color = HamColors.Text, modifier = Modifier.weight(1f))
+            if (f != AirFrom.Internet) Tag("Experimental", HamColors.Amber)
+        }
+    }
+}
+
 /** The first line of the bar, and whether it's a warning. */
 internal fun aircraftStatus(count: Int, updatedAt: Long?, failed: Boolean, blockedUntil: Long?, now: Long): Pair<String, Boolean> = when {
     blockedUntil != null && blockedUntil > now -> "Today's updates are used up. More in ${spanText((blockedUntil - now) / 1000)}." to true
@@ -218,12 +300,12 @@ internal fun aircraftStatus(count: Int, updatedAt: Long?, failed: Boolean, block
 
 /** Count, age, how long the updates last, and the button to change how often they come. */
 @Composable
-fun AircraftBar(air: AircraftState, every: Int, modifier: Modifier = Modifier, onRate: (Int) -> Unit) {
+fun AircraftBar(air: AircraftState, every: Int, modifier: Modifier = Modifier, onFrom: (AirFrom) -> Unit, onRate: (Int) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     val (text, warn) = aircraftStatus(air.aircraft.size, air.updatedAt, air.failed, air.blockedUntil, air.now)
     Row(modifier.widthIn(max = 290.dp).background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
         .padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { picking = true }) { Icon(Icons.Filled.Timer, contentDescription = "How often aircraft update", tint = HamColors.Text) }
+        IconButton(onClick = { picking = true }) { Icon(Icons.Filled.Timer, contentDescription = "Where aircraft come from and how often they update", tint = HamColors.Text) }
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
             Text("Every ${spanText(every.toLong())} · ${forecast(air.allowance, every, air.now)}", color = HamColors.Secondary, fontSize = 11.sp)
@@ -232,14 +314,16 @@ fun AircraftBar(air: AircraftState, every: Int, modifier: Modifier = Modifier, o
         InfoButton("Aircraft", "Planes in the air, from volunteers' ADS-B receivers. It needs internet, and shows at most 290 miles around the middle of the map.\n\n" +
             "Not every aircraft sends its position, not every place has a receiver, and positions can be late or wrong. Don't use this for flying or to keep clear of aircraft.")
     }
-    if (picking) AircraftRateDialog(air, every, onDismiss = { picking = false }) { onRate(it); picking = false }
+    if (picking) AircraftRateDialog(air, every, onDismiss = { picking = false }, onFrom = { onFrom(it); picking = false }) { onRate(it); picking = false }
 }
 
 @Composable
-private fun AircraftRateDialog(air: AircraftState, every: Int, onDismiss: () -> Unit, onRate: (Int) -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss, title = { Text("Update aircraft every") },
+private fun AircraftRateDialog(air: AircraftState, every: Int, onDismiss: () -> Unit, onFrom: (AirFrom) -> Unit, onRate: (Int) -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss, title = { Text("Aircraft") },
     text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            AircraftFrom(AirFrom.Internet, onFrom)
+            GroupLabel("Update every")
             AIRCRAFT_RATES.forEach { r ->
                 Row(Modifier.fillMaxWidth().clickable { onRate(r) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = r == every, onClick = { onRate(r) })

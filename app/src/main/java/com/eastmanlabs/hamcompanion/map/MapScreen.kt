@@ -10,6 +10,8 @@ import org.maplibre.android.geometry.LatLngQuad
 import org.maplibre.android.style.sources.ImageSource
 import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
 import org.maplibre.android.style.layers.PropertyFactory.rasterFadeDuration
+import com.eastmanlabs.hamcompanion.sdr.AirFrom
+import com.eastmanlabs.hamcompanion.sdr.pluggedName
 import com.eastmanlabs.hamcompanion.ui.theme.kindColor
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
@@ -108,6 +110,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -207,9 +210,15 @@ fun MapScreen(
     var showAircraft by remember { mutableStateOf(mapPrefs.getBoolean("showAircraft", false)) }
     var aircraftEvery by remember { mutableStateOf(mapPrefs.getInt("aircraftSeconds", AIRCRAFT_RATE)) }
     val air = vm.aircraft.takeIf { showAircraft }
-    air?.let { AircraftUpdates(it, aircraftEvery) }
+    var aircraftFrom by remember { mutableStateOf(AirFrom.entries.firstOrNull { it.name == mapPrefs.getString("aircraftFrom", null) } ?: AirFrom.Internet) }
+    var listenAgain by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val plugged = if (aircraftFrom == AirFrom.Usb) pluggedName() else null
+    val here = st.myLat?.let { a -> st.myLon?.let { a to it } }
+    val pickFrom = { f: AirFrom -> if (f != aircraftFrom) { vm.aircraft.reset(); aircraftFrom = f; mapPrefs.edit { putString("aircraftFrom", f.name) } } }
+    air?.let { if (aircraftFrom == AirFrom.Internet) AircraftUpdates(it, aircraftEvery) else AircraftListening(it, vm.airReceiver, aircraftFrom, plugged, listenAgain) { here } }
     val airBar = @Composable { m: Modifier ->
-        air?.let { AircraftBar(it, aircraftEvery, m) { r -> aircraftEvery = r; mapPrefs.edit().putInt("aircraftSeconds", r).apply() } }
+        if (air != null && aircraftFrom != AirFrom.Internet) ListeningBar(air, vm.airReceiver, aircraftFrom, plugged, here, m, pickFrom) { listenAgain++ }
+        else air?.let { AircraftBar(it, aircraftEvery, m, pickFrom) { r -> aircraftEvery = r; mapPrefs.edit().putInt("aircraftSeconds", r).apply() } }
     }
     val sight = vm.sight.collectAsStateWithLifecycle().value?.takeIf { it.station.id == selectedId }
     val heights = remember { SightHeights(mapPrefs) }

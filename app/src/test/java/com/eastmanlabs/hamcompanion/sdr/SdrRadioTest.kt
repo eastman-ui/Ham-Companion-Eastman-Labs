@@ -144,4 +144,14 @@ class SdrRadioTest {
         w.shift(100_000); assertEquals(0.0, w.peaks(SdrMode.Fm.widthHz)[0].first, 2_000.0)
         assertEquals("W1AW", nameAt(146_941_000, listOf(SdrSpot(146_940_000, SdrMode.Fm, "W1AW")))); assertNull(nameAt(146_950_000, listOf(SdrSpot(146_940_000, SdrMode.Fm, "W1AW"))))
     }
+
+    @Test fun aircraftComeFromTheReceiver() {
+        fun hex(h: String) = h.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val iq = FakeSkyAir().samples(SDR_BLOCK, 0.02, listOf(Triple(500.4, hex("8D40621D58C386435CC412692AD6"), 0.3), Triple(9000.7, hex("8D40621D58C382D690C8AC2863A7"), 0.3)))
+        val d = FakeDongle(); d.next = { iq }; val a = AirReceiver()
+        a.start(null, 0) { RtlUsb.open(d) }; until("a plane") { a.list(null).isNotEmpty() }
+        assertEquals("40621d", a.list(52.3 to 4.8).single().hex); assertEquals(SdrLink.On, a.link); assertTrue(a.messages >= 2)
+        a.start(null, 0) { RtlUsb.open(d) }; until("again") { a.link == SdrLink.On }; assertEquals("let go first", 1, d.closed)
+        d.dead = true; until("unplugged") { a.error != null }; assertEquals(SdrLink.Off, a.link); a.stop()
+    }
 }

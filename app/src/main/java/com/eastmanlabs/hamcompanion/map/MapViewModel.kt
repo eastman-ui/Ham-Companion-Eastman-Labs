@@ -159,6 +159,8 @@ class MapViewModel(
     /** Station whose details are open (tapped on the map or list, or sent from another tab). */
     /** Lives here so changing tabs keeps the planes and the request count. */
     val aircraft = AircraftState()
+    /** The user's own receiver, when aircraft come from it. */
+    val airReceiver = com.eastmanlabs.hamcompanion.sdr.AirReceiver()
     val selectedId = MutableStateFlow<String?>(null)
 
     data class FocusLine(val from: Pair<Double, Double>, val to: Pair<Double, Double>, val label: String)
