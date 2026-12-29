@@ -38,13 +38,15 @@ import com.eastmanlabs.hamcompanion.geo.maidenhead
 import com.eastmanlabs.hamcompanion.ui.InfoButton
 import com.eastmanlabs.hamcompanion.ui.OutlinedButton
 import com.eastmanlabs.hamcompanion.ui.Segmented
+import com.eastmanlabs.hamcompanion.ui.Tag
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val FT8_ABOUT = "FT8 is a digital mode for making contacts with very weak signals. Everyone sends in turns of 15 seconds, and this shows what was heard after each turn.\n\n" +
+private const val FT8_ABOUT = "$UNTESTED So far it has only run with recordings and simulated signals.\n\n" +
+    "FT8 is a digital mode for making contacts with very weak signals. Everyone sends in turns of 15 seconds, and this shows what was heard after each turn.\n\n" +
     "• 10 m is best in daylight. 6 m opens now and then, mostly in summer. Shorter VHF antennas hear little on 10 m: try a long wire or a 10 m antenna, outdoors if you can.\n" +
     "• The phone's clock must be right to about a second. Phones set to automatic time are.\n" +
     "• A cheap receiver may need frequency correction, under Receiver settings.\n\n" +
@@ -83,6 +85,7 @@ internal fun Ft8Panel(radio: SdrRadio, me: Pair<Double, Double>?) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(HamColors.Panel).padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(ft8Status(radio.ft8Turns, radio.ft8Last, radio.ft8.size), color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Tag("Experimental", HamColors.Amber)
             InfoButton("FT8", FT8_ABOUT)
         }
         Segmented(FT8_DIALS.map { it.first }, FT8_DIALS.indexOfFirst { it.second == radio.hz }, { radio.tune(FT8_DIALS[it].second, SdrMode.Ssb) }, Modifier.padding(vertical = 6.dp))
@@ -104,7 +107,10 @@ internal fun Ft8Stations(stations: List<Ft8Station>, me: Pair<Double, Double>?, 
         Column(Modifier.fillMaxSize().background(HamColors.Background).safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("FT8 stations", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = HamColors.Text)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("FT8 stations", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = HamColors.Text)
+                        Tag("Experimental", HamColors.Amber)
+                    }
                     Text(listOfNotNull("${stations.size} heard", far?.let { "farthest ${it.call}, ${it.distanceText()}" }).joinToString(" · "), color = HamColors.Secondary, fontSize = 13.sp)
                 }
                 TextButton(onClick = onDismiss) { Text("Close") }
