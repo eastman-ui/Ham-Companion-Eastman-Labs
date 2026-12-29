@@ -13,7 +13,10 @@ import java.util.Locale
 
 /** One contact: who, when, where the user was, on what frequency. */
 data class CallLogEntry(val id: Long, val call: String, val name: String?, val at: Long, val grid: String?, val place: String?, val mhz: Double?, val note: String,
-    /** One of [LOG_MODES], or null when not given. */ val mode: String? = null)
+    /** One of [LOG_MODES], or null when not given. */ val mode: String? = null,
+    /** Signal reports as typed: what the user gave them, and what they gave the user. */ val sent: String? = null, val received: String? = null,
+    /** Where they were. [gridGuessed]: only the town on their license. */ val theirGrid: String? = null, val gridGuessed: Boolean = false,
+    /** Park or summit number they were at, from [parkNumber], and its name once looked up. */ val park: String? = null, val parkName: String? = null)
 
 /** The call log, a JSON file on the phone only (leaves it only by the user's own exports). */
 class CallLog(private val file: File) {
@@ -33,15 +36,22 @@ class CallLog(private val file: File) {
         if (new.isNotEmpty()) save((new + _entries.value).sortedByDescending { it.at })
     }
     @Synchronized fun update(e: CallLogEntry) = save(_entries.value.map { if (it.id == e.id) e else it })
+    /** Sets a place that was looked up. A grid square the user typed stays. */
+    @Synchronized fun place(id: Long, theirGrid: String, guessed: Boolean, parkName: String? = null) = save(_entries.value.map {
+        if (it.id != id) return@map it
+        val named = it.copy(parkName = parkName ?: it.parkName)
+        if (it.theirSpot == null || it.gridGuessed) named.copy(theirGrid = theirGrid, gridGuessed = guessed) else named
+    })
     @Synchronized fun delete(id: Long) = save(_entries.value.filter { it.id != id })
 
     fun csv(): String {
         val d = SimpleDateFormat("yyyy-MM-dd", Locale.US); val t = SimpleDateFormat("HH:mm", Locale.US)
         val rows = _entries.value.map { e ->
             listOf(e.call, e.name.orEmpty(), d.format(Date(e.at)), t.format(Date(e.at)), e.grid.orEmpty(), e.place.orEmpty(),
-                e.mhz?.let { "%.4f".format(Locale.US, it) }.orEmpty(), e.mode.orEmpty(), e.note).joinToString(",") { q(it) }
+                e.mhz?.let { "%.4f".format(Locale.US, it) }.orEmpty(), e.mode.orEmpty(), e.sent.orEmpty(), e.received.orEmpty(), e.park.orEmpty(), e.theirGrid.orEmpty(),
+                e.miles?.let { "%.0f".format(Locale.US, it) }.orEmpty(), e.note).joinToString(",") { q(it) }
         }
-        return (listOf("call,name,date,time,grid,place,mhz,mode,note") + rows).joinToString("\n")
+        return (listOf("call,name,date,time,grid,place,mhz,mode,sent,received,park_summit,their_grid,miles,note") + rows).joinToString("\n")
     }
 
     private fun q(v: String) = if (v.any { it == ',' || it == '"' || it == '\n' }) "\"" + v.replace("\"", "\"\"") + "\"" else v
@@ -61,6 +71,8 @@ class CallLog(private val file: File) {
 internal fun callLogJson(list: List<CallLogEntry>) = JSONArray(list.map { e ->
     JSONObject().put("id", e.id).put("call", e.call).put("name", e.name).put("at", e.at).put("grid", e.grid).put("place", e.place)
         .put("mhz", e.mhz).put("note", e.note).put("mode", e.mode)
+        .put("sent", e.sent).put("received", e.received).put("theirGrid", e.theirGrid).put("gridGuessed", e.gridGuessed)
+        .put("park", e.park).put("parkName", e.parkName)
 })
 
 /** Throws JSONException when a contact can't be read. */
@@ -68,6 +80,8 @@ internal fun callLogFromJson(a: JSONArray): List<CallLogEntry> {
     fun JSONObject.optStr(k: String) = if (isNull(k)) null else optString(k)
     return (0 until a.length()).map { a.getJSONObject(it) }.map { o ->
         CallLogEntry(o.getLong("id"), o.getString("call"), o.optStr("name"), o.getLong("at"), o.optStr("grid"), o.optStr("place"),
-            if (o.isNull("mhz")) null else o.getDouble("mhz"), o.optString("note"), o.optStr("mode"))
+            if (o.isNull("mhz")) null else o.getDouble("mhz"), o.optString("note"), o.optStr("mode"),
+            o.optStr("sent"), o.optStr("received"), o.optStr("theirGrid"), o.optBoolean("gridGuessed"),
+            o.optStr("park"), o.optStr("parkName"))
     }
 }

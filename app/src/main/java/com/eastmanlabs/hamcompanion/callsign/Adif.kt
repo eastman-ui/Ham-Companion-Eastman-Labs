@@ -39,6 +39,11 @@ fun adif(entries: List<CallLogEntry>, myCall: String): String = buildString {
         append(field("BAND", e.mhz?.let { f -> BANDS.firstOrNull { f in it.first }?.second }))
         append(field("FREQ", e.mhz?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }))
         append(field("MODE", mode?.first)).append(field("SUBMODE", mode?.second)).append(field("NAME", e.name))
+        append(field("RST_SENT", reportDigits(e.sent))).append(field("RST_RCVD", reportDigits(e.received)))
+        append(field("GRIDSQUARE", e.theirGrid?.takeIf { !e.gridGuessed && e.theirSpot != null }))
+        e.park?.let { p ->
+            if (isSummit(p)) append(field("SOTA_REF", p)) else append(field("SIG", "POTA")).append(field("SIG_INFO", p)).append(field("POTA_REF", p))
+        }
         append(field("STATION_CALLSIGN", myCall)).append(field("MY_GRIDSQUARE", e.grid)).append(field("MY_CITY", e.place?.substringBefore(",")))
         append(field("COMMENT", e.note)).append("<EOR>\n")
     }

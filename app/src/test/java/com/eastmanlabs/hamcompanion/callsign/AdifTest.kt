@@ -36,6 +36,13 @@ class AdifTest {
         assertFalse("GMRS has no ham band", "BAND" in one(e(mhz = 462.55)))
     }
 
+    @Test fun reportsAndTheirGrid() {
+        val f = one(e().copy(sent = "5-5", received = "3-1", theirGrid = "FN31pr"))
+        assertEquals("55", f["RST_SENT"]); assertEquals("31", f["RST_RCVD"]); assertEquals("FN31pr", f["GRIDSQUARE"])
+        assertFalse("a town from the license isn't where they were", "GRIDSQUARE" in one(e().copy(theirGrid = "FN31pr", gridGuessed = true)))
+        assertEquals("-12", one(e().copy(sent = "-12"))["RST_SENT"])
+    }
+
     @Test fun digitalModesUseTheParentMode() {
         assertEquals("MFSK" to "JS8", one(e(mode = "JS8")).let { it["MODE"] to it["SUBMODE"] })
         assertEquals("DIGITALVOICE" to "DMR", one(e(mode = "DMR")).let { it["MODE"] to it["SUBMODE"] })

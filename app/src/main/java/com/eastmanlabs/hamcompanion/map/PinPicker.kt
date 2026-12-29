@@ -106,16 +106,12 @@ private fun pinBitmap(glyph: VectorPainter, density: Density) = ImageBitmap((44 
     }
 }.asAndroidBitmap()
 
-@SuppressLint("MissingPermission") // checked with hasLocation
+/** A map that starts, stops and is thrown away with the screen it's on. */
 @Composable
-private fun PinMapView(pin: Spot?, start: Spot?, onTap: (Spot) -> Unit) {
+internal fun rememberMapView(): MapView {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val tapped by rememberUpdatedState(onTap)
-    val glyph = rememberVectorPainter(Icons.Filled.Place)
-    val density = LocalDensity.current
     val mapView = remember { darkMapView(ctx) }
-    var style by remember { mutableStateOf<Style?>(null) }
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
@@ -129,6 +125,18 @@ private fun PinMapView(pin: Spot?, start: Spot?, onTap: (Spot) -> Unit) {
         lifecycle.addObserver(obs)
         onDispose { lifecycle.removeObserver(obs); mapView.onPause(); mapView.onStop(); mapView.onDestroy() }
     }
+    return mapView
+}
+
+@SuppressLint("MissingPermission") // checked with hasLocation
+@Composable
+private fun PinMapView(pin: Spot?, start: Spot?, onTap: (Spot) -> Unit) {
+    val ctx = LocalContext.current
+    val tapped by rememberUpdatedState(onTap)
+    val glyph = rememberVectorPainter(Icons.Filled.Place)
+    val density = LocalDensity.current
+    val mapView = rememberMapView()
+    var style by remember { mutableStateOf<Style?>(null) }
     LaunchedEffect(mapView) {
         mapView.getMapAsync { m: MapLibreMap ->
             val from = start ?: DEFAULT_SPOT

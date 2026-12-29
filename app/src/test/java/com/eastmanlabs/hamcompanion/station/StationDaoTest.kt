@@ -37,6 +37,13 @@ class StationDaoTest {
     @Test fun searchByCallsignPrefix() = runTest { dao.replaceSource("test", listOf(ni6bb, toledo)); assertEquals(listOf("NI6BB"), dao.search("ni6").map { it.callsign }) }
     @Test fun searchByFrequency() = runTest { dao.replaceSource("test", listOf(ni6bb, toledo)); assertEquals(listOf("NI6BB"), dao.search("146.88").map { it.callsign }) }
     @Test fun searchByCity() = runTest { dao.replaceSource("test", listOf(ni6bb, toledo)); assertEquals(listOf("NI6BB"), dao.search("san pedro").map { it.callsign }) }
+    @Test fun townSpotIsTheMiddleOfItsStations() = runTest {
+        dao.replaceSource("test", listOf(rpt("A1A", 146.1, lat = 41.6, lon = -72.6, city = "Newton, CT"), rpt("A1B", 146.2, lat = 41.7, lon = -72.7, city = "NEWTON, CT USA"),
+            rpt("A1C", 146.3, lat = 45.0, lon = -72.8, city = "Newton, CT"), rpt("A1D", 146.4, lat = 39.0, lon = -105.0, city = "Newton, Connecticut"),
+            rpt("A1E", 146.5, lat = 0.0, lon = 0.0, city = "Newton, CT")))
+        assertEquals(41.7 to -72.7, dao.townSpot("NEWTON, CT"))
+        assertEquals(null, dao.townSpot("Newton, CO")); assertEquals(null, dao.townSpot("Nowhere, CT"))
+    }
     @Test fun replaceOnlyTouchesOwnSource() = runTest {
         dao.replaceSource("test", listOf(ni6bb))
         dao.replaceSource("other", listOf(toledo.copy(source = "other")))
