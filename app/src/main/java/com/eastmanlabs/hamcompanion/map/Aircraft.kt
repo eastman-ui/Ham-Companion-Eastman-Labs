@@ -1,0 +1,291 @@
+package com.eastmanlabs.hamcompanion.map
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.VectorPainter
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.eastmanlabs.hamcompanion.geo.bearingCompass
+import com.eastmanlabs.hamcompanion.geo.compassOf
+import com.eastmanlabs.hamcompanion.geo.distanceMiles
+import com.eastmanlabs.hamcompanion.station.USER_AGENT
+import com.eastmanlabs.hamcompanion.ui.InfoButton
+import com.eastmanlabs.hamcompanion.ui.TextButton
+import com.eastmanlabs.hamcompanion.ui.theme.HamColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+// Live aircraft positions from adsb.lol, a volunteer receiver network. Open data (ODbL 1.0), no key. The daily limit is per internet address.
+private const val MILES_PER_NM = 1.15078
+private const val MOST_NM = 250
+/** Requests a day without a key, until the server says otherwise. */
+internal const val USUAL_LIMIT = 500
+/** Shortest wait between requests when the map is moved to somewhere not fetched yet. */
+private const val MOVE_GAP_MS = 3_000L
+private const val SETTLE_MS = 500L
+private const val RETRY_MS = 15_000L
+/** Positions older than this are left out: the plane has long moved on. */
+private const val STALE_S = 60.0
+
+/** Seconds between updates the user can pick. */
+val AIRCRAFT_RATES = listOf(5, 10, 15, 30, 60, 120)
+const val AIRCRAFT_RATE = 15
+
+/** One aircraft in the air. [heardAt] is when it last sent its position. */
+data class Aircraft(
+    val hex: String, val flight: String?, val tail: String?, val type: String?, val lat: Double, val lon: Double,
+    val altitudeFt: Int?, val knots: Double?, val track: Double?, val climbFpm: Int?, val squawk: String?, val heardAt: Long,
+) {
+    val name: String get() = flight ?: tail ?: hex.uppercase()
+}
+
+/** Aircraft in adsb.lol's answer, leaving out those on the ground or without a recent position. */
+internal fun parseAircraft(json: String, now: Long): List<Aircraft> {
+    val a = JSONObject(json).getJSONArray("ac")
+    return (0 until a.length()).map(a::getJSONObject).mapNotNull { o ->
+        fun num(k: String) = o.optDouble(k).takeUnless { it.isNaN() }
+        fun text(k: String) = o.optString(k).trim().ifEmpty { null }
+        val lat = num("lat"); val lon = num("lon"); val age = num("seen_pos") ?: 0.0
+        if (lat == null || lon == null || age > STALE_S || o.optString("alt_baro") == "ground") return@mapNotNull null
+        Aircraft(o.getString("hex"), text("flight"), text("r"), text("t"), lat, lon, (num("alt_baro") ?: num("alt_geom"))?.roundToInt(), num("gs"), num("track"),
+            num("baro_rate")?.roundToInt(), text("squawk"), now - (age * 1000).toLong())
+    }
+}
+
+/** How many requests are left and when the count starts over, as the server last said. */
+data class Allowance(val limit: Int, val left: Int, val resetsAt: Long)
+
+internal fun parseAllowance(limit: String?, left: String?, reset: String?, now: Long): Allowance? {
+    val l = limit?.substringBefore(',')?.trim()?.toIntOrNull() ?: return null
+    return Allowance(l, left?.trim()?.toIntOrNull() ?: return null, now + (reset?.trim()?.toLongOrNull() ?: return null) * 1000)
+}
+
+/** "45 s", "41 min", "2 h 5 min" */
+internal fun spanText(seconds: Long): String = when {
+    seconds < 60 -> "$seconds s"
+    seconds < 3600 -> "${seconds / 60} min"
+    else -> "${seconds / 3600} h" + (seconds % 3600 / 60).let { if (it == 0L) "" else " $it min" }
+}
+
+/** How long updates every [every] seconds last: seconds until the allowance is used up, or null if it starts over before that. */
+internal fun lastsFor(a: Allowance?, every: Int, now: Long): Long? {
+    if (a == null || now >= a.resetsAt) return ((a?.limit ?: USUAL_LIMIT).toLong() * every).takeIf { it < 86_400 }
+    return (a.left.toLong() * every).takeIf { it < (a.resetsAt - now) / 1000 }
+}
+
+internal fun forecast(a: Allowance?, every: Int, now: Long): String = lastsFor(a, every, now)?.let { "lasts about ${spanText(it)}" } ?: "enough until it resets"
+
+/** What the map shows: its middle, and how far the corners are. */
+data class AirView(val lat: Double, val lon: Double, val miles: Double)
+
+/** A request that was turned down because the day's requests are used up. */
+class NoRequestsLeft(val until: Long) : IOException("No requests left")
+
+data class AirAnswer(val aircraft: List<Aircraft>, val allowance: Allowance?)
+
+private fun fetchAircraft(lat: Double, lon: Double, nm: Int): AirAnswer {
+    val c = URL(String.format(Locale.US, "https://api.adsb.lol/v2/point/%.2f/%.2f/%d", lat, lon, nm)).openConnection() as HttpURLConnection
+    c.setRequestProperty("User-Agent", USER_AGENT); c.connectTimeout = 10_000; c.readTimeout = 10_000
+    try {
+        val code = c.responseCode; val now = System.currentTimeMillis()
+        val a = parseAllowance(c.getHeaderField("x-ratelimit-limit"), c.getHeaderField("x-ratelimit-remaining"), c.getHeaderField("x-ratelimit-reset"), now)
+        if (code == 429) throw NoRequestsLeft(c.getHeaderField("Retry-After")?.toLongOrNull()?.let { now + it * 1000 } ?: a?.resetsAt ?: (now + 3_600_000))
+        if (code != 200) throw IOException("HTTP $code")
+        return AirAnswer(parseAircraft(c.inputStream.bufferedReader().use { it.readText() }, now), a)
+    } finally { c.disconnect() }
+}
+
+/** The aircraft layer. Lives with the map's view model, so changing tabs doesn't use up requests. */
+@Stable
+class AircraftState(private val clock: () -> Long = System::currentTimeMillis, private val fetch: (Double, Double, Int) -> AirAnswer = ::fetchAircraft) {
+    var now by mutableLongStateOf(clock()); private set
+    var aircraft by mutableStateOf<List<Aircraft>>(emptyList()); private set
+    var updatedAt by mutableStateOf<Long?>(null); private set
+    var failed by mutableStateOf(false); private set
+    var allowance by mutableStateOf<Allowance?>(null); private set
+    /** Requests are used up until then. */
+    var blockedUntil by mutableStateOf<Long?>(null); private set
+    var view by mutableStateOf<AirView?>(null)
+    var selected by mutableStateOf<String?>(null)
+    private var askedAt = 0L
+    /** Middle and radius of the last answer. */
+    private var have: AirView? = null
+
+    fun touch() { now = clock() }
+    val shown: Aircraft? get() = selected?.let { s -> aircraft.firstOrNull { it.hex == s } }
+
+    /** The last answer holds everything [v] shows (or as much of it as can be asked for). */
+    private fun covers(v: AirView): Boolean {
+        val h = have ?: return false
+        return distanceMiles(h.lat, h.lon, v.lat, v.lon) + minOf(v.miles, MOST_NM * MILES_PER_NM * 0.7) <= h.miles
+    }
+
+    /** How long to wait before the next request, updating every [every] seconds. */
+    fun waitMs(v: AirView, every: Int): Long {
+        val t = clock()
+        blockedUntil?.let { if (it > t) return it - t }
+        val since = t - askedAt
+        return when {
+            failed -> maxOf(RETRY_MS, every * 1000L) - since
+            covers(v) -> every * 1000L - since
+            else -> maxOf(MOVE_GAP_MS - since, SETTLE_MS)
+        }.coerceAtLeast(0)
+    }
+
+    suspend fun update(v: AirView) {
+        askedAt = clock()
+        // A bit more than the screen, so small moves of the map don't need another request.
+        val nm = ceil(v.miles * 1.3 / MILES_PER_NM).toInt().coerceIn(5, MOST_NM)
+        try {
+            val r = withContext(Dispatchers.IO) { fetch(v.lat, v.lon, nm) }
+            aircraft = r.aircraft; allowance = r.allowance ?: allowance; have = v.copy(miles = nm * MILES_PER_NM)
+            failed = false; blockedUntil = null; updatedAt = clock()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: NoRequestsLeft) { blockedUntil = e.until; aircraft = emptyList() } catch (e: Exception) { failed = true }
+        // Never leave planes standing where they were minutes ago.
+        if (failed && clock() - (updatedAt ?: 0) > 120_000L) aircraft = emptyList()
+        touch()
+    }
+}
+
+/** Keeps [air] current every [every] seconds, only while the map is on screen. */
+@Composable
+fun AircraftUpdates(air: AircraftState, every: Int) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val view = air.view
+    LaunchedEffect(air, lifecycle, view, every) {
+        view ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { delay(air.waitMs(view, every)); air.update(view) } }
+    }
+    LaunchedEffect(air, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { air.touch(); delay(1_000) } } }
+}
+
+/** The first line of the bar, and whether it's a warning. */
+internal fun aircraftStatus(count: Int, updatedAt: Long?, failed: Boolean, blockedUntil: Long?, now: Long): Pair<String, Boolean> = when {
+    blockedUntil != null && blockedUntil > now -> "Today's updates are used up. More in ${spanText((blockedUntil - now) / 1000)}." to true
+    failed -> "Can't get aircraft. Check internet." to true
+    updatedAt == null -> "Loading aircraft…" to false
+    else -> "$count aircraft nearby · ${spanText(((now - updatedAt) / 1000).coerceAtLeast(0))} ago" to false
+}
+
+/** Count, age, how long the updates last, and the button to change how often they come. */
+@Composable
+fun AircraftBar(air: AircraftState, every: Int, modifier: Modifier = Modifier, onRate: (Int) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    val (text, warn) = aircraftStatus(air.aircraft.size, air.updatedAt, air.failed, air.blockedUntil, air.now)
+    Row(modifier.widthIn(max = 290.dp).background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
+        .padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { picking = true }) { Icon(Icons.Filled.Timer, contentDescription = "How often aircraft update", tint = HamColors.Text) }
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
+            Text("Every ${spanText(every.toLong())} · ${forecast(air.allowance, every, air.now)}", color = HamColors.Secondary, fontSize = 11.sp)
+            Text("adsb.lol contributors · ODbL", color = HamColors.Secondary, fontSize = 10.sp)
+        }
+        InfoButton("Aircraft", "Planes in the air, from volunteers' ADS-B receivers. It needs internet, and shows at most 290 miles around the middle of the map.\n\n" +
+            "Not every aircraft sends its position, not every place has a receiver, and positions can be late or wrong. Don't use this for flying or to keep clear of aircraft.")
+    }
+    if (picking) AircraftRateDialog(air, every, onDismiss = { picking = false }) { onRate(it); picking = false }
+}
+
+@Composable
+private fun AircraftRateDialog(air: AircraftState, every: Int, onDismiss: () -> Unit, onRate: (Int) -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss, title = { Text("Update aircraft every") },
+    text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            AIRCRAFT_RATES.forEach { r ->
+                Row(Modifier.fillMaxWidth().clickable { onRate(r) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = r == every, onClick = { onRate(r) })
+                    Text(spanText(r.toLong()), Modifier.weight(1f), color = HamColors.Text)
+                    Text(forecast(air.allowance, r, air.now), color = HamColors.Secondary, fontSize = 13.sp)
+                }
+            }
+            Text(allowanceText(air.allowance, air.now) + " Only time with the map open counts. Moving the map a long way uses extra updates.",
+                color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+    },
+    confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+)
+
+/** Where the forecast comes from. */
+internal fun allowanceText(a: Allowance?, now: Long): String =
+    if (a == null || now >= a.resetsAt) "adsb.lol gives each internet connection about ${a?.limit ?: USUAL_LIMIT} updates a day, shared by every phone on it."
+    else "adsb.lol says this internet connection has ${a.left} of ${a.limit} updates left. The count starts over in ${spanText((a.resetsAt - now) / 1000)}. Every phone on the connection shares it."
+
+/** What the card says under the name. */
+internal fun aircraftLines(a: Aircraft, me: Pair<Double, Double>?, now: Long): List<String> = listOfNotNull(
+    listOfNotNull(a.tail?.takeIf { it != a.name }, a.type).joinToString(" · ").ifEmpty { null },
+    listOfNotNull(a.altitudeFt?.let { String.format(Locale.US, "%,d ft", it) }, a.climbFpm?.let { if (it > 200) "climbing" else if (it < -200) "descending" else null },
+        a.knots?.let { String.format(Locale.US, "%d kt (%d mph)", it.roundToInt(), (it * MILES_PER_NM).roundToInt()) }, a.track?.let { "heading ${compassOf(it)}" }).joinToString(" · ").ifEmpty { null },
+    me?.let { (la, lo) -> "${distanceLabel(distanceMiles(la, lo, a.lat, a.lon), bearingCompass(la, lo, a.lat, a.lon))} of you" },
+    when (a.squawk) { "7700" -> "Squawking 7700, emergency"; "7600" -> "Squawking 7600, radio failure"; "7500" -> "Squawking 7500, hijack"; else -> null },
+    "Position ${spanText(((now - a.heardAt) / 1000).coerceAtLeast(0))} old",
+)
+
+@Composable
+internal fun AircraftCard(a: Aircraft, me: Pair<Double, Double>?, now: Long) = Column(Modifier.padding(start = 16.dp, end = 48.dp, bottom = 14.dp)) {
+    Text(a.name, color = HamColors.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+    aircraftLines(a, me, now).forEach { Text(it, color = if (it.startsWith("Squawking")) HamColors.Red else HamColors.Secondary, fontSize = 13.sp) }
+}
+
+/** The plane drawn on the map, pointing up, with a dark edge so it shows on any background. */
+internal fun planeBitmap(glyph: VectorPainter, fill: Color, edge: Color, density: Density): Bitmap {
+    val px = (26 * density.density).toInt(); val rim = 1.5f * density.density
+    val img = ImageBitmap(px, px)
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat())) {
+        inset(rim) {
+            with(glyph) {
+                for (x in -1..1) for (y in -1..1) translate(x * rim, y * rim) { draw(size, colorFilter = ColorFilter.tint(edge)) }
+                draw(size, colorFilter = ColorFilter.tint(fill))
+            }
+        }
+    }
+    return img.asAndroidBitmap()
+}

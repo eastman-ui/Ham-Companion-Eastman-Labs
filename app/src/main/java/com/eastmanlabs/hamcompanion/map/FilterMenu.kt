@@ -38,13 +38,14 @@ private val TYPES = listOf(
 
 /**
  * ☰ button that opens the map filters: a checkbox per station type (with its map icon, so it doubles as the legend),
- * per band, then Weather radar, Topo, Shaded hills and Clear trip when they apply. Stays open while ticking; tap outside to close.
+ * per band, then Weather radar, Aircraft, Topo, Shaded hills and Clear trip when they apply. Stays open while ticking; tap outside to close.
  */
 @Composable
 fun FilterMenuButton(
     available: Set<StationKind>, kinds: Set<StationKind>, bands: Set<Band>,
     onKinds: (Set<StationKind>) -> Unit, onBand: (Band) -> Unit,
-    topo: Boolean? = null, onTopo: () -> Unit = {}, hills: Boolean? = null, onHills: () -> Unit = {}, radar: Boolean? = null, onRadar: () -> Unit = {}, onClearTrip: (() -> Unit)? = null,
+    topo: Boolean? = null, onTopo: () -> Unit = {}, hills: Boolean? = null, onHills: () -> Unit = {}, radar: Boolean? = null, onRadar: () -> Unit = {},
+    aircraft: Boolean? = null, onAircraft: () -> Unit = {}, onClearTrip: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -60,10 +61,11 @@ fun FilterMenuButton(
             HorizontalDivider(color = HamColors.Border)
             Heading("Bands")
             Band.entries.forEach { b -> CheckItem(b.label, b in bands) { onBand(b) } }
-            if (radar != null || topo != null || hills != null || onClearTrip != null) {
+            if (radar != null || aircraft != null || topo != null || hills != null || onClearTrip != null) {
                 HorizontalDivider(color = HamColors.Border)
                 Heading("Map")
                 radar?.let { CheckItem("Weather radar", it, onToggle = onRadar) }
+                aircraft?.let { CheckItem("Aircraft", it, onToggle = onAircraft) }
                 topo?.let { CheckItem("Topo map", it, onToggle = onTopo) }
                 hills?.let { CheckItem("Shaded hills", it, onToggle = onHills) }
                 onClearTrip?.let { DropdownMenuItem(text = { Text("Clear trip") }, onClick = { it(); open = false }) }

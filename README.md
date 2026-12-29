@@ -13,7 +13,7 @@
 ## What it does
 
 - **Map:** repeaters, GMRS, DMR, Winlink gateways, packet nodes and airports near you, with filters, line of sight,
-  coverage, a 3D view, weather radar and offline maps, including topo maps from the free T.REX Map Server.
+  coverage, a 3D view, weather radar, live aircraft and offline maps, including topo maps from the free T.REX Map Server.
 - **Your own repeaters:** add ones the public lists are missing, in **More → My repeaters**. Take a photo of a listing, use a
   screenshot, type it in, or import a CSV or JSON list. They show on the map with the rest.
 - **Radio programming:** read your radio over Bluetooth, add channels from the map, and write them back. Every write is
@@ -89,6 +89,7 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Trip routes | OSRM demo server | Start and end points |
 | Ground heights | Terrain Tiles on AWS | The area you're checking |
 | Weather radar | Iowa State University (IEM) | The area you're viewing |
+| Aircraft | adsb.lol | The area you're viewing, while the layer is on |
 | Park and summit lookup | Parks on the Air, Summits on the Air | The park or summit number you logged |
 | Contact log places | Your phone's place lookup, usually Google | The town on a contact's license, and your location when you log |
 | Station data updates | HearHam, RadioID.net, Pat's gateway list, TPRFN, WW2BSA (Google My Maps), FAA, FCC | That you downloaded them |

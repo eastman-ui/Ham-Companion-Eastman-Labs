@@ -147,6 +147,8 @@ class MapViewModel(
     fun clearTrip() { _trip.value = null }
 
     /** Station whose details are open (tapped on the map or list, or sent from another tab). */
+    /** Lives here so changing tabs keeps the planes and the request count. */
+    val aircraft = AircraftState()
     val selectedId = MutableStateFlow<String?>(null)
 
     data class FocusLine(val from: Pair<Double, Double>, val to: Pair<Double, Double>, val label: String)
