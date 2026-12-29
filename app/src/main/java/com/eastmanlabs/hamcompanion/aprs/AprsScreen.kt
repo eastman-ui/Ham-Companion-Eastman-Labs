@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
 
 /** What the SDR receiver is doing, and that hearing APRS with it is still experimental. */
 @Composable
-internal fun SdrLine(text: String) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun SdrLine(text: String) = Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(text, color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
     com.eastmanlabs.hamcompanion.ui.Tag("Experimental", HamColors.Amber)
     com.eastmanlabs.hamcompanion.ui.InfoButton("APRS from your SDR receiver", "${com.eastmanlabs.hamcompanion.sdr.UNTESTED} So far it has only run with simulated signals.\n\n" +
@@ -173,7 +173,7 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
         }
         if (hasSdr && !hiram) com.eastmanlabs.hamcompanion.ui.PrimaryButton("Send message", onClick = { sendTo = "" }, Modifier.fillMaxWidth())
         LaunchedEffect(sdrProblem) { sdrOn = prefs.sdrOn }
-        if (hasSdr) SdrLine(if (sdrOn && status.sdr == LinkState.Connected) "SDR on 144.390 MHz · ${status.sdrHeard} packet${if (status.sdrHeard == 1) "" else "s"} heard" else "SDR receiver")
+        if (hasSdr) SdrLine(if (sdrOn && status.sdr == LinkState.Connected) "SDR on 144.390 · ${status.sdrHeard} packet${if (status.sdrHeard == 1) "" else "s"}" else "SDR receiver")
         sdrProblem?.let { Notice(it, HamColors.Amber) { AprsService.sdrProblem.value = null } }
         Spacer(Modifier.height(6.dp))
         if (!prefs.hasCallsign) Notice("Set your callsign in More → APRS. Sending and Internet listening wait for it.", HamColors.Amber, null)
