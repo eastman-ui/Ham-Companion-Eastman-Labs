@@ -52,6 +52,18 @@ class MapViewModelTest {
         assertEquals(listOf("NI6BB", "K6CHE"), v.state.value.nearby.map { it.station.callsign })
         assertNotNull(v.state.value.nearby[0].miles)
     }
+    @Test fun findsStationsSharingASpot() {
+        val low = rpt("K6CHE", 449.78, lat = 33.8); val high = rpt("K6CHE", 1286.3, lat = 33.8)
+        val st = vm(high, low, ni6bb).state.value
+        assertEquals(listOf(449.78), st.sharingSpot(high).map { it.outputMhz })
+        assertEquals(listOf(1286.3), st.sharingSpot(low).map { it.outputMhz })
+        assertTrue(st.sharingSpot(ni6bb).isEmpty())
+    }
+    @Test fun hiddenBandsAreNotOfferedAtTheSameSpot() {
+        val low = rpt("K6CHE", 449.78, lat = 33.8); val high = rpt("K6CHE", 1286.3, lat = 33.8)
+        val v = vm(high, low); v.toggleBand(com.eastmanlabs.hamcompanion.station.bandOf(1286.3))
+        assertTrue(v.state.value.sharingSpot(low).isEmpty())
+    }
     @Test fun toggleRemovesKind() {
         val v = vm(ni6bb, gmrs); v.toggle(StationKind.Repeater)
         assertEquals(listOf("WRAB123"), v.state.value.nearby.map { it.station.callsign })

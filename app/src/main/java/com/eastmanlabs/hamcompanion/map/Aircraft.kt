@@ -57,10 +57,12 @@ import com.eastmanlabs.hamcompanion.geo.distanceMiles
 import com.eastmanlabs.hamcompanion.sdr.AirFrom
 import com.eastmanlabs.hamcompanion.sdr.AirReceiver
 import com.eastmanlabs.hamcompanion.sdr.SdrLink
+import com.eastmanlabs.hamcompanion.sdr.UNTESTED
 import com.eastmanlabs.hamcompanion.sdr.networkReceiver
 import com.eastmanlabs.hamcompanion.sdr.startAircraft
 import com.eastmanlabs.hamcompanion.station.USER_AGENT
 import com.eastmanlabs.hamcompanion.ui.GroupLabel
+import com.eastmanlabs.hamcompanion.ui.Tag
 import com.eastmanlabs.hamcompanion.ui.InfoButton
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
@@ -264,10 +266,10 @@ fun ListeningBar(air: AircraftState, receiver: AirReceiver, from: AirFrom, plugg
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
             if (receiver.link == SdrLink.On) Text(listeningDetail(receiver.messages, air.aircraft, me), color = HamColors.Secondary, fontSize = 11.sp)
-            Text("Your receiver · 1090 MHz", color = HamColors.Secondary, fontSize = 10.sp)
+            Text("Your receiver · 1090 MHz · experimental", color = HamColors.Secondary, fontSize = 10.sp)
         }
         if (receiver.error != null) TextButton(onClick = onAgain) { Text("Retry") }
-        else InfoButton("Aircraft from your receiver", "Planes heard straight from the air by your RTL-SDR receiver, with no internet or daily limit. It listens only while the map is open, and can't be used in Listen → Receiver at the same time.\n\n" +
+        else InfoButton("Aircraft from your receiver", "$UNTESTED So far it has only run with simulated signals.\n\nPlanes heard straight from the air by your RTL-SDR receiver, with no internet or daily limit. It listens only while the map is open, and can't be used in Listen → Receiver at the same time.\n\n" +
             "The signals travel in straight lines, so hills and buildings block them. An antenna made for 1090 MHz, up high or by a window, hears much farther. Older planes don't send their position.\n\n" +
             "Don't use this for flying or to keep clear of aircraft.")
     }
@@ -283,7 +285,8 @@ private fun AircraftFrom(from: AirFrom, onFrom: (AirFrom) -> Unit) = Column {
     AirFrom.entries.filter { it != AirFrom.Network || network != null || from == it }.forEach { f ->
         Row(Modifier.fillMaxWidth().clickable { onFrom(f) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected = f == from, onClick = { onFrom(f) })
-            Text(if (f == AirFrom.Network && network != null) "${f.label} (${network.host})" else f.label, color = HamColors.Text)
+            Text(if (f == AirFrom.Network && network != null) "${f.label} (${network.host})" else f.label, color = HamColors.Text, modifier = Modifier.weight(1f))
+            if (f != AirFrom.Internet) Tag("Experimental", HamColors.Amber)
         }
     }
 }

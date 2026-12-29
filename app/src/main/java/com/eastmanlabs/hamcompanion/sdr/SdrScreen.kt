@@ -110,13 +110,19 @@ import com.eastmanlabs.hamcompanion.ui.LargeTitle
 import com.eastmanlabs.hamcompanion.ui.OutlinedButton
 import com.eastmanlabs.hamcompanion.ui.PrimaryButton
 import com.eastmanlabs.hamcompanion.ui.Segmented
+import com.eastmanlabs.hamcompanion.ui.Tag
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-private const val ABOUT = "Listens with a USB receiver (RTL-SDR), such as a NooElec NESDR. It can't transmit.\n\n" +
+/** Shown until the receiver tools have worked with real hardware. */
+internal const val UNTESTED = "Experimental: not yet tested with a real SDR receiver."
+private const val REPORT_URL = "https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues"
+
+private const val ABOUT = "$UNTESTED So far it has only run with a simulated one, so parts of it may not work.\n\n" +
+    "Listens with a USB receiver (RTL-SDR), such as a NooElec NESDR. It can't transmit.\n\n" +
     "• Plugged into this phone: needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free \"SDR driver\" app.\n" +
     "• On the network: a Raspberry Pi or computer running rtl_tcp -a 0.0.0.0. rtl_tcp has no password, so only use it on your own network. " +
     "It sends about 1 GB every 8 minutes, so use Wi-Fi.\n\n" +
@@ -161,6 +167,7 @@ internal fun ReceiverPage(
     DisposableEffect(radio.link) { view.keepScreenOn = radio.link == SdrLink.On; onDispose { view.keepScreenOn = false } }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         LargeTitle("Receiver") {
+            Tag("Experimental", HamColors.Amber)
             InfoButton("Receiver", ABOUT)
             if (radio.link == SdrLink.On) TextButton(onClick = onStop) { Text("Stop") }
         }
@@ -182,6 +189,11 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) ->
         else radio.error = r.data?.getStringExtra("detailed_exception_message")?.let { "The SDR driver says: ${it.take(200)}" } ?: "The SDR driver didn't start. Check that the receiver is plugged in."
     }
     val idle = radio.link == SdrLink.Off
+    Text(UNTESTED, color = HamColors.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+    TextButton(onClick = {
+        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPORT_URL))) }
+        catch (_: ActivityNotFoundException) { radio.error = "Couldn't open a browser. Reports go to $REPORT_URL" }
+    }) { Text("Tried it? Tell us how it went") }
     radio.error?.let { Text(it, color = HamColors.Amber, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp)) }
     GroupLabel("Plugged into this phone")
     Text(plugged?.let { "Found $it" } ?: "Plug in the receiver with a USB-C adapter.", color = if (plugged != null) HamColors.Green else HamColors.Secondary, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))

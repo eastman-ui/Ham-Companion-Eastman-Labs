@@ -27,9 +27,9 @@ These are in the app but haven't been proven on the air. Reports from real radio
   default height, and trees would still be missing, so results would stay estimates.
 - **Satellite passes:** when FM satellites come over, with the frequencies ready to add to a radio.
 
-## SDR receiver
+## SDR receiver (experimental)
 
-- **Test it with real receivers.** So far it has only been tried with a simulated one.
+- **Test it with real SDR receivers.** Not done yet: it has only run with a simulated one. It stays marked experimental until it has worked with a real one.
 - **Hear weaker aircraft** by sampling faster, once the 1090 MHz decoder has been tried with real receivers.
 - **JS8 decoding** from the receiver, once FT8 has been tried on the air. JS8Call's code is GPL, so it would need writing from its published protocol.
 - **Lower bands (20 m, 40 m)** through an upconverter, by letting you enter how far it moves the frequency.

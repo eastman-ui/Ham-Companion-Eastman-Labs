@@ -9,7 +9,7 @@ Some pictures still show the older layout with eight tabs. The pictures use Denv
 | **Map** | [Map](#map) · [Trip](#trip) |
 | **Messages** | [APRS](#aprs) · [Winlink](#winlink) · [Packet](#packet-terminal), or [JS8](#js8) with the RT-950 Pro |
 | **Radio** | [Radio](#radio) |
-| **Listen** | [Receiver](#receiver) · [HF conditions](#hf-conditions) |
+| **Listen** | [Receiver](#receiver-experimental) · [HF conditions](#hf-conditions) |
 | **Log** | [Lookup](#lookup) · [Contacts](#contacts) |
 | Gear | [Settings](#settings) |
 
@@ -26,7 +26,8 @@ Some pictures still show the older layout with eight tabs. The pictures use Denv
 </p>
 
 Shows repeaters, GMRS, DMR, Winlink gateways, packet BBSes and nodes, APRS stations and airports. Tap one for its
-frequency, offset, tone and distance, and **+ Radio** to add it to your channel list.
+frequency, offset, tone and distance, and **+ Radio** to add it to your channel list. When several share one dot, the card lists
+the others under **Also at this spot**: tap one to switch to it.
 
 - **Filters** (☰): choose station types and bands.
 - **Search:** by callsign, town or frequency. It shows "x of n" and steps through the matches.
@@ -36,9 +37,9 @@ frequency, offset, tone and distance, and **+ Radio** to add it to your channel 
   speed, heading and distance. Needs internet. adsb.lol allows about 500 updates a day for each internet connection, so tap the
   timer to choose how often it updates, from 5 seconds to 2 minutes, and see how long that will last. It only updates while the
   map is open. Not for flying or keeping clear of aircraft: some planes don't show, and positions can be late or wrong.
-- **Aircraft from your own receiver:** with an RTL-SDR you can hear planes yourself on 1090 MHz, with no internet or daily limit. Turn on
+- **Aircraft from your own receiver (experimental):** with an RTL-SDR you can hear planes yourself on 1090 MHz, with no internet or daily limit. Turn on
   Aircraft, tap the button beside the count and choose **My receiver**. It listens only while the map is open. An antenna made for 1090 MHz,
-  up high or by a window, hears much farther. **This is new and has only been tested with simulated signals.**
+  up high or by a window, hears much farther. **Experimental: not yet tested with a real SDR receiver**, only with simulated signals.
 - **Offline maps:** save an area in **Settings → Maps**, or import a topo map from the free T.REX Map Server.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
 
@@ -79,10 +80,10 @@ look and which bands to include, then send the picks to your radio.
 - **Quick fills** for texting a phone and for Winlink by APRS.
 - **SSID:** give each phone or radio its own number in **Settings → APRS**.
 
-**With an RTL-SDR receiver:** tap **SDR** to hear APRS on 144.390 MHz without tying up a radio. The button shows when a receiver is
+**With an RTL-SDR receiver (experimental):** tap **SDR** to hear APRS on 144.390 MHz without tying up a radio. The button shows when a receiver is
 plugged in or the Receiver page has a network receiver's address. It keeps listening with the screen off, which uses more battery, and pauses
-while the Receiver page or the map's aircraft use the receiver. It only receives; sending still needs a radio or the internet. **This is new and
-has only been tested with simulated signals.**
+while the Receiver page or the map's aircraft use the receiver. It only receives; sending still needs a radio or the internet.
+**Experimental: not yet tested with a real SDR receiver**, only with simulated signals.
 
 Sending by internet needs an APRS-IS passcode for your callsign. You enter it once, on your phone.
 
@@ -139,7 +140,7 @@ import a CSV. DMR, YSF and NXDN channels are left out, and the app tells you whi
 **My repeaters** (in **Settings**): add repeaters the public lists are missing. Type them in, scan a photo or screenshot, or import a CHIRP CSV. Drop
 a pin on the map to set the location.
 
-## Receiver
+## Receiver (experimental)
 
 <p>
   <img src="images/sdr.jpg" width="230" alt="Receiver page tuned to a weather channel, with signals in the picture (simulated receiver)">
@@ -148,7 +149,9 @@ a pin on the map to set the location.
 </p>
 
 **Listen → Receiver** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
-**This is new and has only been tested with a simulated receiver.**
+
+> **Experimental: not yet tested with a real SDR receiver.** So far it has only run with a simulated one, so parts of it may not work.
+> If you try it, please [tell us how it went](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues), with your receiver's name and your phone.
 
 - **Plugged into the phone:** needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free
   [SDR driver](https://play.google.com/store/apps/details?id=marto.rtl_tcp_andro) app.
@@ -158,9 +161,10 @@ a pin on the map to set the location.
 - **Tune** by tapping the top or bottom of a digit, sliding the picture sideways, tapping a signal, or typing a frequency. Band buttons go back
   to where you last were in each band.
 - **Picture of the signals** 240 kHz to each side. The strongest are labeled, with the station's name when the app knows it.
-- **FT8:** tap the FT8 button to decode stations on 10 m, or switch to 12 m, 6 m or 2 m. After each 15-second turn it shows who was heard, how
+- **FT8 (experimental):** tap the FT8 button to decode stations on 10 m, or switch to 12 m, 6 m or 2 m. After each 15-second turn it shows who was heard, how
   strong, their grid square and distance, and **All stations and map** draws them on a map. It only listens. It needs an antenna that works on
   the band, and the phone's clock right to about a second. 20 m and 40 m are below what most RTL-SDR receivers can tune.
+  **Not yet tested with a real SDR receiver**, only with simulated signals.
 - **Stations** lists your saved frequencies, NOAA weather channels, and airports and FM repeaters within 50 miles. **Scan** goes round a list
   and stops where it hears something.
 

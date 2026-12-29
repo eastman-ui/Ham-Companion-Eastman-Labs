@@ -50,7 +50,7 @@ class AirReceiver(private val clock: () -> Long = System::currentTimeMillis) {
 /** Where aircraft come from. */
 enum class AirFrom(val label: String) { Internet("Internet (adsb.lol)"), Usb("My receiver, plugged in"), Network("My receiver on the network") }
 
-/** The network receiver used on the SDR page, if any. */
+/** The network receiver used on the Receiver page, if any. */
 internal fun networkReceiver(ctx: Context): SdrAddress? = ctx.getSharedPreferences("sdr", Context.MODE_PRIVATE).getString("host", "").orEmpty().let(::parseSdrAddress)
 internal fun receiverPpm(ctx: Context): Int = ctx.getSharedPreferences("sdr", Context.MODE_PRIVATE).getInt("ppm", 0)
 

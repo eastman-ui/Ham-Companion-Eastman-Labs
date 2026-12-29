@@ -191,7 +191,7 @@ These need only the phone, and internet for some of them:
 - Winlink by internet. This needs your own Winlink account
 - callsign lookup, contact log and HF conditions
 
-With a USB receiver (RTL-SDR) you can also listen: see [Receiver](features.md#receiver).
+With a USB receiver (RTL-SDR) you can also listen: see [Receiver](features.md#receiver-experimental). It's experimental, and not yet tested with a real SDR receiver.
 
 ## Channel limits
 
