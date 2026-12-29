@@ -26,7 +26,6 @@ import com.eastmanlabs.hamcompanion.geo.nearest
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.size
-import android.graphics.RectF
 import com.eastmanlabs.hamcompanion.station.Tone
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
@@ -492,11 +491,13 @@ private fun StationMap(
             m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build()
             m.addOnMapClickListener { p ->
                 val pt = m.projection.toScreenLocation(p)
-                val area = RectF(pt.x - 24, pt.y - 24, pt.x + 24, pt.y + 24)
-                val plane = m.queryRenderedFeatures(area, "aircraft").firstOrNull()?.getStringProperty("hex")
+                val plane = m.dotNear(pt, 24f, "aircraft")?.getStringProperty("hex")
                 vm.aircraft.selected = plane
                 if (plane != null) { vm.clearFocus(); return@addOnMapClickListener true }
-                val hit = m.queryRenderedFeatures(area, "trip-dots", "station-dots").firstOrNull()
+                val hit = m.dotNear(pt, 24f, "trip-dots", "station-dots") { dot ->
+                    val by = if (dot.hasNonNullValueForProperty("aside") && dot.getBooleanProperty("aside")) ASIDE_DP * mapView.resources.displayMetrics.density else 0f
+                    android.graphics.PointF(by, -by)
+                }
                 hit?.getStringProperty("id")?.let { vm.selectedId.value = it; true } ?: run { vm.tapped.value = p.latitude to p.longitude; false }
             }
             m.addOnCameraIdleListener {

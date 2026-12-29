@@ -38,6 +38,7 @@ import com.eastmanlabs.hamcompanion.ui.Group
 import com.eastmanlabs.hamcompanion.ui.GroupRow
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
+import com.eastmanlabs.hamcompanion.map.dotNear
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -118,7 +119,7 @@ internal fun ContactMapView(contacts: List<CallLogEntry>, onTap: (String?) -> Un
             m.cameraPosition = CameraPosition.Builder().target(LatLng(DEFAULT_SPOT.first, DEFAULT_SPOT.second)).zoom(DEFAULT_ZOOM).build()
             m.addOnMapClickListener { p ->
                 val at = m.projection.toScreenLocation(p)
-                tap(m.queryRenderedFeatures(android.graphics.RectF(at.x - 36, at.y - 36, at.x + 36, at.y + 36), "contacts").firstOrNull()?.getStringProperty("grid"))
+                tap(m.dotNear(at, 36f, "contacts")?.getStringProperty("grid"))
                 true
             }
             m.setStyle(Style.Builder().fromUri(MAP_STYLE_URL)) { s ->
