@@ -1,0 +1,195 @@
+package com.eastmanlabs.hamcompanion
+
+import com.eastmanlabs.hamcompanion.winlink.currentRxMhz
+import com.eastmanlabs.hamcompanion.map.asStation
+import kotlinx.coroutines.flow.map
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.eastmanlabs.hamcompanion.callsign.CallsignRepository
+import com.eastmanlabs.hamcompanion.callsign.LookupScreen
+import com.eastmanlabs.hamcompanion.map.MapScreen
+import com.eastmanlabs.hamcompanion.map.OfflineMaps
+import com.eastmanlabs.hamcompanion.settings.MoreScreen
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import com.eastmanlabs.hamcompanion.station.StationRepository
+import com.eastmanlabs.hamcompanion.map.MapViewModel
+import com.eastmanlabs.hamcompanion.aprs.shownBy
+import com.eastmanlabs.hamcompanion.staging.RadioScreen
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onStart
+import com.eastmanlabs.hamcompanion.staging.StagingViewModel
+import com.eastmanlabs.hamcompanion.station.StationDb
+import com.eastmanlabs.hamcompanion.station.AVAILABLE_KINDS
+import com.eastmanlabs.hamcompanion.ui.AppNav
+import com.eastmanlabs.hamcompanion.ui.Placeholder
+import com.eastmanlabs.hamcompanion.ui.Tab
+import com.eastmanlabs.hamcompanion.ui.theme.HamTheme
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.launch
+import org.maplibre.android.MapLibre
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val crashLog = CrashLog(java.io.File(filesDir, "last-crash.txt")).also { it.install() }
+        val lastCrash = crashLog.take()
+        MapLibre.getInstance(this)
+        com.eastmanlabs.hamcompanion.aprs.AprsService.sync(this) // resume listening after a reboot or Stop-less kill
+        com.eastmanlabs.hamcompanion.atak.AtakShare.sync(this)
+        enableEdgeToEdge(SystemBarStyle.dark(0xFF0D1117.toInt()), SystemBarStyle.dark(0xFF0D1117.toInt()))
+        val db = StationDb.get(this)
+        val stationRepo = StationRepository(db.stations(), filesDir)
+        val maps = OfflineMaps(this)
+        val callsigns = CallsignRepository(filesDir)
+        val callLog = com.eastmanlabs.hamcompanion.callsign.CallLog(java.io.File(filesDir, "calllog.json"))
+        // First launch (or an app update with newer FCC data): copy the bundled callsign database into place.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val asOf = runCatching {
+                    java.util.Properties().apply { assets.open("callsigns/callsigns.properties").use { load(it) } }.getProperty("as_of")
+                }.getOrNull()?.let(java.time.LocalDate::parse)
+                callsigns.installBundled(asOf) { assets.open("callsigns/callsigns.sqlite") }
+            }
+        }
+        val imported = com.eastmanlabs.hamcompanion.map.ImportedMaps(filesDir)
+        val importedList = kotlinx.coroutines.flow.MutableStateFlow(imported.list())
+        val seeded = kotlinx.coroutines.flow.MutableStateFlow(false)
+        lifecycleScope.launch {
+            runCatching { stationRepo.seedIfEmpty { assets.open(it) } }
+            seeded.value = true
+        }
+        // Battery and Bluetooth signal, only while the app is on screen.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                try {
+                    com.eastmanlabs.hamcompanion.radio.pollRadioHealth(com.eastmanlabs.hamcompanion.radio.Radio.link(this@MainActivity),
+                        com.eastmanlabs.hamcompanion.radio.Radio.busy, com.eastmanlabs.hamcompanion.radio.Radio.health)
+                } finally { com.eastmanlabs.hamcompanion.radio.Radio.health.value = null }
+            }
+        }
+        com.eastmanlabs.hamcompanion.ui.theme.ThemePrefs(this).load()
+        setContent {
+            HamTheme {
+                val stagingVm = viewModel { StagingViewModel(db.staging()) }
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val aprsDao = remember { com.eastmanlabs.hamcompanion.aprs.AprsDb.get(ctx).aprs() }
+                val aprsPrefs = remember { com.eastmanlabs.hamcompanion.aprs.ListenPrefs(ctx) }
+                val terrain = remember { com.eastmanlabs.hamcompanion.geo.Terrain(java.io.File(ctx.filesDir, "terrain")) }
+                val mapVm = viewModel {
+                    // The APRS tab's All/Radio/Internet choice also filters heard stations on the map.
+                    MapViewModel(db.stations(), AVAILABLE_KINDS,
+                        { s, w, n, e -> aprsDao.inBox(s, w, n, e).filter { it.shownBy(aprsPrefs.heardFilter) } },
+                        kotlinx.coroutines.flow.merge(aprsDao.stationsFlow().map { }, aprsPrefs.changes),
+                        groundPath = terrain::path, groundArea = { lat, lon -> terrain.around(lat, lon) })
+                }
+                val programVm = viewModel {
+                    com.eastmanlabs.hamcompanion.staging.RadioProgramViewModel(
+                        com.eastmanlabs.hamcompanion.radio.Radio.link(ctx), com.eastmanlabs.hamcompanion.radio.RadioFiles(java.io.File(ctx.filesDir, "radio")),
+                        stagingVm, com.eastmanlabs.hamcompanion.radio.Radio.busy, keepLinkOpen = { aprsPrefs.radioOn },
+                        model = kotlinx.coroutines.flow.MutableStateFlow(aprsPrefs.radioModel),
+                        rt950 = { a, askPin ->
+                            val app = ctx.applicationContext
+                            val busy = com.eastmanlabs.hamcompanion.radio.Radio.busy
+                            com.eastmanlabs.hamcompanion.radio.ferrite.Rt950Auto(a, com.eastmanlabs.hamcompanion.radio.ferrite.Rt950Prefs(app),
+                                probeFerrite = { com.eastmanlabs.hamcompanion.radio.ferrite.probeFerrite(com.eastmanlabs.hamcompanion.radio.rt950.Rt950Link(app, a, unlock = false)) },
+                                ferrite = { com.eastmanlabs.hamcompanion.radio.ferrite.FerriteProgrammer(com.eastmanlabs.hamcompanion.radio.rt950.Rt950Link(app, a, unlock = false), a, busy, askPin, restore = com.eastmanlabs.hamcompanion.radio.ferrite.Rt950Prefs(app).aprsRestore) },
+                                stock = { com.eastmanlabs.hamcompanion.radio.rt950.Rt950Programmer(com.eastmanlabs.hamcompanion.radio.rt950.Rt950Link(app, a), a, busy) })
+                        },
+                        mini = { a ->
+                            val app = ctx.applicationContext
+                            com.eastmanlabs.hamcompanion.radio.uv5rmini.MiniProgrammer(
+                                com.eastmanlabs.hamcompanion.radio.uv5rmini.MiniLink(app, a), a, com.eastmanlabs.hamcompanion.radio.Radio.busy)
+                        },
+                        beforeJs8 = { com.eastmanlabs.hamcompanion.radio.Radio.releaseAprsForJs8() },
+                        waitingMessages = com.eastmanlabs.hamcompanion.radio.Radio.waitingMessages,
+                        rt950Ferrite = { aprsPrefs.rt950Address?.let { com.eastmanlabs.hamcompanion.radio.ferrite.Rt950Prefs(ctx.applicationContext).get(it) } == com.eastmanlabs.hamcompanion.radio.ferrite.FW_FERRITE },
+                    )
+                }
+                val aprsVm = viewModel {
+                    com.eastmanlabs.hamcompanion.aprs.AprsViewModel(aprsDao.stationsFlow(), aprsDao.inboxFlow(),
+                        com.eastmanlabs.hamcompanion.aprs.AprsService.status, com.eastmanlabs.hamcompanion.aprs.lastLocation,
+                        filter = aprsPrefs.changes.map { aprsPrefs.heardFilter }.onStart { emit(aprsPrefs.heardFilter) }.distinctUntilChanged())
+                }
+                val tripVm = viewModel {
+                    com.eastmanlabs.hamcompanion.trip.TripViewModel(db.stations(), com.eastmanlabs.hamcompanion.trip.TripStore(java.io.File(ctx.filesDir, "trips")),
+                        here = { mapVm.state.value.let { s -> s.myLat?.let { a -> s.myLon?.let { com.eastmanlabs.hamcompanion.trip.LatLon(a, it) } } } })
+                }
+                var crashText by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(lastCrash) }
+                crashText?.let { text ->
+                    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { crashText = null },
+                        title = { androidx.compose.material3.Text("The app crashed last time") },
+                        text = {
+                            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                                androidx.compose.material3.Text("Copy this and send it to get it fixed.\n\n$text", fontSize = 11.sp)
+                            }
+                        },
+                        confirmButton = { com.eastmanlabs.hamcompanion.ui.TextButton(onClick = {
+                            clip.setText(androidx.compose.ui.text.AnnotatedString(text)); crashText = null }) { androidx.compose.material3.Text("Copy") } },
+                        dismissButton = { com.eastmanlabs.hamcompanion.ui.TextButton(onClick = { crashText = null }) { androidx.compose.material3.Text("Close") } },
+                    )
+                }
+                val isSeeded by seeded.collectAsState()
+                val importedNow by importedList.collectAsState()
+                androidx.compose.runtime.LaunchedEffect(isSeeded) { if (isSeeded) mapVm.refreshAsOf() }
+                var addedToast by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<android.widget.Toast?>(null) }
+                var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(Tab.Map) }
+                // "APRS message" / "Winlink email" buttons: hand the callsign to the owning tab and switch to it.
+                val quickMessage: (String, String) -> Unit = { via, call ->
+                    if (via == "aprs") { com.eastmanlabs.hamcompanion.ui.QuickMessage.aprs.value = call; tab = Tab.Aprs }
+                    else { com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.value = call; tab = Tab.Winlink }
+                }
+                AppNav(tab, { tab = it }) { current ->
+                    when (current) {
+                        Tab.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onAddToStaging = {
+                            stagingVm.add(it)
+                            // One toast at a time: "Add all talkgroups" adds several in a row.
+                            addedToast?.cancel()
+                            addedToast = android.widget.Toast.makeText(ctx, "Added ${com.eastmanlabs.hamcompanion.station.defaultName(it)} to Radio list", android.widget.Toast.LENGTH_SHORT).also { t -> t.show() }
+                        })
+                        Tab.Trip -> com.eastmanlabs.hamcompanion.trip.TripScreen(tripVm, most = programVm.room(programVm.selectedGroup.value).holds,
+                            onShowOnMap = { t, picks -> mapVm.showTrip(t.route.points, picks.map { it.station }); tab = Tab.Map },
+                            onSendToRadio = { picks ->
+                                stagingVm.addAll(picks.map { com.eastmanlabs.hamcompanion.export.Channel(com.eastmanlabs.hamcompanion.station.defaultName(it.station), it.station) })
+                                tab = Tab.Radio
+                                android.widget.Toast.makeText(ctx, "Added ${picks.size} in driving order. Pick a group and tap Fill group.", android.widget.Toast.LENGTH_LONG).show()
+                            })
+                        Tab.Radio -> RadioScreen(stagingVm, programVm, aprsPrefs, db.stations(), mapVm::mapCenter) { mapVm.state.value.let { s -> s.myLat?.let { a -> s.myLon?.let { a to it } } } }
+                        Tab.Js8 -> com.eastmanlabs.hamcompanion.staging.Js8Screen(programVm, aprsPrefs)
+                        Tab.Aprs -> com.eastmanlabs.hamcompanion.aprs.AprsScreen(aprsVm, aprsDao, aprsPrefs, onWinlink = { quickMessage("winlink", it) }) { call, lat, lon ->
+                            lifecycleScope.launch {
+                                val heard = aprsDao.station(call)
+                                val s = heard?.asStation()?.copy(lat = lat, lon = lon)
+                                    ?: com.eastmanlabs.hamcompanion.aprs.HeardStation(call, null, lat, lon, null, null, false, false, false, 0).asStation()
+                                mapVm.focus(s); tab = Tab.Map
+                            }
+                        }
+                        Tab.Winlink -> com.eastmanlabs.hamcompanion.winlink.WinlinkScreen(db.stations(), aprsDao, onShowOnMap = { mapVm.focus(it); tab = Tab.Map }, onAprs = { quickMessage("aprs", it) }) {
+                            stagingVm.add(it)
+                            android.widget.Toast.makeText(ctx, "Added ${it.callsign ?: "gateway"} to Radio list", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        Tab.Lookup -> LookupScreen(callsigns, callLog) {
+                            if (aprsPrefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950) programVm.lastKnownMhz.value
+                            else com.eastmanlabs.hamcompanion.radio.Radio.link(ctx).takeIf { it.connectionState.value == com.eastmanlabs.hamcompanion.radio.LinkState.Connected }
+                                ?.currentRxMhz()
+                        }
+                        Tab.More -> MoreScreen(stationRepo, db.stations(), maps, callsigns, mapVm::currentArea, mapVm::refreshAsOf, imported, { importedList.value = imported.list() }, lifecycleScope)
+                    }
+                }
+            }
+        }
+    }
+}

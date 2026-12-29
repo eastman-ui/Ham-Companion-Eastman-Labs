@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>3D view</title>
+<link rel="stylesheet" href="maplibre-gl.css">
+<style>
+  html, body, #map { margin: 0; height: 100%; background: #101418; font-family: sans-serif; }
+  #note { position: absolute; left: 12px; right: 12px; top: 40%; color: #eee; text-align: center; }
+  #spin { position: absolute; left: 12px; bottom: 14px; padding: 10px 16px; border: 0; border-radius: 10px; background: #26241f; color: #eee; font-size: 15px; }
+  #scale { position: absolute; left: 0; right: 0; top: 8px; text-align: center; color: #cfd6dc; font-size: 12px; text-shadow: 0 0 4px #000; pointer-events: none; }
+  .maplibregl-ctrl-attrib.maplibregl-compact { background: #26241f; color: #cfd6dc; }
+  .maplibregl-ctrl-attrib a { color: #cfd6dc !important; }
+  .maplibregl-ctrl-attrib-button { filter: invert(1); }
+  .end { color: #fff; font-size: 13px; font-weight: 600; text-shadow: 0 0 4px #000, 0 0 4px #000; padding-bottom: 2px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="note">Loading 3D view…</div>
+<div id="scale" hidden>Heights drawn 2× taller</div>
+<button id="spin" hidden>Spin</button>
+<script type="module" src="view.mjs"></script>
+</body>
+</html>

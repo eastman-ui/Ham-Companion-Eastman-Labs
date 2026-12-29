@@ -1,0 +1,56 @@
+No.,Channel Name,Channel Type,RX Frequency[MHz],TX Frequency[MHz],Power,Band Width,Scan List,TX Admit,Emergency System,Squelch Level,APRS Report Type,Forbid TX,APRS Receive,Forbid Talkaround,Auto Scan,Lone Work,Emergency Indicator,Emergency ACK,Analog APRS PTT Mode,Digital APRS PTT Mode,TX Contact,RX Group List,Color Code,Time Slot,Encryption,Encryption ID,APRS Report Channel,Direct Dual Mode,Private Confirm,Short Data Confirm,DMR ID,CTC/DCS Decode,CTC/DCS Encode,Scramble,RX Squelch Mode,Signaling Type,PTT ID,VOX Function,PTT ID Display
+1,L 2M-1 NI6BB,Analog,146.88000,146.28000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,88.5,None,Carrier/CTC,None,OFF,0,0
+2,L 2M-2 K6CHE,Analog,146.14500,146.74500,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,156.7,None,Carrier/CTC,None,OFF,0,0
+3,L 2M-3 WA6LA,Analog,145.38000,144.78000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,100.0,None,Carrier/CTC,None,OFF,0,0
+4,L 70-1 K6PV,Analog,447.12000,442.12000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,100.0,None,Carrier/CTC,None,OFF,0,0
+5,L 70-2 W6TRW,Analog,447.00000,442.00000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,100.0,None,Carrier/CTC,None,OFF,0,0
+6,L 70-3 K6CHE,Analog,449.78000,444.78000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,131.8,None,Carrier/CTC,None,OFF,0,0
+7,L D1 TRW CA,Digital,446.05000,441.05000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,California,None,2,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+8,L D1 TRW LOC,Digital,446.05000,441.05000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Local,None,2,Slot 2,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+9,L D1 TRW ECHO,Digital,446.05000,441.05000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Parrot,None,2,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+10,L D2 K6RH uWAVE,Digital,445.30000,440.30000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Microwave Exp,None,1,Slot 2,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+11,L D3 K6PV PVARC,Digital,447.12000,442.12000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,PVARC,None,1,Slot 2,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+12,M 2M-1 AA6DP,Analog,147.09000,147.69000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+13,M 2M-2 W6KAT,Analog,146.17500,146.77500,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,156.7,None,Carrier/CTC,None,OFF,0,0
+14,M 2M-3 WA6FV,Analog,145.26000,144.66000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,136.5,None,Carrier/CTC,None,OFF,0,0
+15,M 70-1 W6KAT,Analog,445.56000,440.56000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,100.0,None,Carrier/CTC,None,OFF,0,0
+16,M 70-2 WA6FV,Analog,447.32000,442.32000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,94.8,None,Carrier/CTC,None,OFF,0,0
+17,M 70-3 K6KBF,Analog,445.52000,440.52000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,85.4,None,Carrier/CTC,None,OFF,0,0
+18,F 2M-1 W6MEP,Analog,147.24000,147.84000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,67.0,None,Carrier/CTC,None,OFF,0,0
+19,F 2M-2 W6KRW,Analog,146.89500,146.29500,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,136.5,None,Carrier/CTC,None,OFF,0,0
+20,F 2M-3 K6SOA,Analog,147.64500,147.04500,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,110.9,None,Carrier/CTC,None,OFF,0,0
+21,F 70-1 NO6BS,Analog,449.70000,444.70000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,131.8,None,Carrier/CTC,None,OFF,0,0
+22,F 70-2 K6JSI,Analog,448.06000,443.06000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,100.0,None,Carrier/CTC,None,OFF,0,0
+23,F 70-3 WD6ABC,Analog,445.54000,440.54000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+24,F D1 WD6AML CA,Digital,447.90000,442.90000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,California,None,1,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+25,F D1 WD6AML LOC,Digital,447.90000,442.90000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Local,None,1,Slot 2,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+26,F D2 KA6P CA,Digital,449.03750,444.03750,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,California,None,1,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+27,F D3 N6CIZ CA,Digital,449.20000,444.20000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,California,None,7,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+28,CL 2M-1 W8MRC,Analog,147.34500,147.94500,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+29,CL 2M-2 K8SCH,Analog,146.67000,146.07000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+30,CL 2M-3 WB8CRS,Analog,146.88000,146.28000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+31,CL 70-1 K8DV,Analog,443.45000,448.45000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+32,CL 70-2 N8SIM,Analog,444.75000,449.75000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+33,CL 70-3 WD8KPU,Analog,442.77500,447.77500,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,114.8,None,Carrier/CTC,None,OFF,0,0
+34,CL D1 K4TCD OH,Digital,440.60000,445.60000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Ohio,None,1,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+35,CL D1 K4TCD LOC,Digital,440.60000,445.60000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Local,None,1,Slot 2,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+36,CL D1 K4TCD KY,Digital,440.60000,445.60000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Kentucky,None,1,Slot 2,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+37,CL D2 WB8CRS OH,Digital,443.40000,448.40000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Ohio,None,1,Slot 2,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+38,CL D2 WB8CRS LOC,Digital,443.40000,448.40000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Local,None,1,Slot 2,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+39,CM 2M-1 N1DJS,Analog,146.73000,146.13000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,162.2,None,Carrier/CTC,None,OFF,0,0
+40,CM 2M-2 K4CO,Analog,147.03000,147.63000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+41,CM 2M-3 W8BRQ,Analog,145.13000,144.53000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+42,CM 70-1 WC8RA,Analog,442.32500,447.32500,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+43,CM 70-2 K4CO,Analog,444.35000,449.35000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+44,CM 70-3 W8GNT,Analog,444.95000,449.95000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+45,CF 2M-1 W8WRK,Analog,147.00000,147.60000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+46,CF 2M-2 W8BLV,Analog,146.61000,146.01000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,77.0,None,Carrier/CTC,None,OFF,0,0
+47,CF 2M-3 K8DZ,Analog,147.36000,147.96000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,77.0,None,Carrier/CTC,None,OFF,0,0
+48,CF 70-1 WE8N,Analog,442.42500,447.42500,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,77.0,None,Carrier/CTC,None,OFF,0,0
+49,CF 70-2 W8BLV,Analog,444.82500,449.82500,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,77.0,None,Carrier/CTC,None,OFF,0,0
+50,CF 70-3 K8KY,Analog,444.65000,449.65000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,123.0,None,Carrier/CTC,None,OFF,0,0
+51,CF D1 W8CTC OH,Digital,443.07500,448.07500,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Ohio,None,1,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+52,CF D2 N8MFN OH,Digital,442.65000,447.65000,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Ohio,None,1,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+53,CF D3 KD8VLU OH,Digital,442.96250,447.96250,High,12.5KHz,None,Channel Idle,None,3,Digital,0,0,0,0,0,0,0,0,0,Ohio,None,1,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+54,SIMPLEX 2M CALL,Analog,146.52000,146.52000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0
+55,SIMPLEX 70 CALL,Analog,446.00000,446.00000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Radio 1,None,None,None,Carrier/CTC,None,OFF,0,0

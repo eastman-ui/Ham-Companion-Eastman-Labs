@@ -1,0 +1,241 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "35ddc8c62d07f513ef0f663748bfda50",
+    "entities": [
+      {
+        "tableName": "station",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `callsign` TEXT, `outputMhz` REAL NOT NULL, `inputMhz` REAL NOT NULL, `txTone` TEXT NOT NULL, `rxTone` TEXT NOT NULL, `mode` TEXT NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL, `city` TEXT, `notes` TEXT, `source` TEXT NOT NULL, `asOf` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "callsign",
+            "columnName": "callsign",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "outputMhz",
+            "columnName": "outputMhz",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inputMhz",
+            "columnName": "inputMhz",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "txTone",
+            "columnName": "txTone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rxTone",
+            "columnName": "rxTone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lat",
+            "columnName": "lat",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lon",
+            "columnName": "lon",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "city",
+            "columnName": "city",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "asOf",
+            "columnName": "asOf",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_station_lat_lon",
+            "unique": false,
+            "columnNames": [
+              "lat",
+              "lon"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_station_lat_lon` ON `${TABLE_NAME}` (`lat`, `lon`)"
+          },
+          {
+            "name": "index_station_callsign",
+            "unique": false,
+            "columnNames": [
+              "callsign"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_station_callsign` ON `${TABLE_NAME}` (`callsign`)"
+          },
+          {
+            "name": "index_station_source",
+            "unique": false,
+            "columnNames": [
+              "source"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_station_source` ON `${TABLE_NAME}` (`source`)"
+          }
+        ]
+      },
+      {
+        "tableName": "staged",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`position` INTEGER NOT NULL, `name` TEXT NOT NULL, `st_id` TEXT NOT NULL, `st_kind` TEXT NOT NULL, `st_callsign` TEXT, `st_outputMhz` REAL NOT NULL, `st_inputMhz` REAL NOT NULL, `st_txTone` TEXT NOT NULL, `st_rxTone` TEXT NOT NULL, `st_mode` TEXT NOT NULL, `st_lat` REAL NOT NULL, `st_lon` REAL NOT NULL, `st_city` TEXT, `st_notes` TEXT, `st_source` TEXT NOT NULL, `st_asOf` TEXT NOT NULL, PRIMARY KEY(`position`))",
+        "fields": [
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.id",
+            "columnName": "st_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.kind",
+            "columnName": "st_kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.callsign",
+            "columnName": "st_callsign",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "station.outputMhz",
+            "columnName": "st_outputMhz",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.inputMhz",
+            "columnName": "st_inputMhz",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.txTone",
+            "columnName": "st_txTone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.rxTone",
+            "columnName": "st_rxTone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.mode",
+            "columnName": "st_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.lat",
+            "columnName": "st_lat",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.lon",
+            "columnName": "st_lon",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.city",
+            "columnName": "st_city",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "station.notes",
+            "columnName": "st_notes",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "station.source",
+            "columnName": "st_source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station.asOf",
+            "columnName": "st_asOf",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "position"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '35ddc8c62d07f513ef0f663748bfda50')"
+    ]
+  }
+}

@@ -1,0 +1,141 @@
+{
+ "Gateways": [
+  {
+   "Timestamp": "/Date(1796571180000)/",
+   "Callsign": "W8HHF-10",
+   "BaseCallsign": "W8HHF",
+   "Latitude": 41.6390780023968,
+   "Longitude": -83.5326266137664,
+   "HoursSinceStatus": 2,
+   "LastStatus": "Sun, 06 Dec 2026 15:33:00 UTC",
+   "Comments": "Operating from Downtown Toledo, Ohio. 450'AGL",
+   "RequestedMode": "AnyAll",
+   "GatewayChannels": [
+    {
+     "Timestamp": "/Date(1796571180000)/",
+     "SupportedModes": "Packet 1200",
+     "Mode": 0,
+     "Gridsquare": "EN81FP",
+     "Frequency": 145050000,
+     "OperatingHours": "00-23",
+     "Baud": "1200",
+     "RadioRange": "11",
+     "Antenna": "Omni",
+     "ServiceCode": "PUBLIC"
+    }
+   ]
+  },
+  {
+   "Timestamp": "/Date(1796569620000)/",
+   "Callsign": "4X3MGD",
+   "BaseCallsign": "4X3MGD",
+   "Latitude": 32.6124850661976,
+   "Longitude": 35.1348744884222,
+   "HoursSinceStatus": 2,
+   "LastStatus": "Sun, 06 Dec 2026 15:07:00 UTC",
+   "Comments": "",
+   "RequestedMode": "AnyAll",
+   "GatewayChannels": [
+    {
+     "Timestamp": "/Date(1796569620000)/",
+     "SupportedModes": "VARA",
+     "Mode": 50,
+     "Gridsquare": "KM72NO",
+     "Frequency": 7044500,
+     "OperatingHours": "00-23",
+     "Baud": "600",
+     "RadioRange": "15",
+     "Antenna": "Omni",
+     "ServiceCode": "PUBLIC"
+    }
+   ]
+  },
+  {
+   "Timestamp": "/Date(1796577720000)/",
+   "Callsign": "AA0RC",
+   "BaseCallsign": "AA0RC",
+   "Latitude": 39.1957375511554,
+   "Longitude": -91.8643720311475,
+   "HoursSinceStatus": 0,
+   "LastStatus": "Sun, 06 Dec 2026 17:22:00 UTC",
+   "Comments": "",
+   "RequestedMode": "AnyAll",
+   "GatewayChannels": [
+    {
+     "Timestamp": "/Date(1796577720000)/",
+     "SupportedModes": "VARA 2750",
+     "Mode": 54,
+     "Gridsquare": "EM49BE",
+     "Frequency": 3587200,
+     "OperatingHours": "00-23",
+     "Baud": "600",
+     "RadioRange": "15",
+     "Antenna": "Omni",
+     "ServiceCode": "PUBLIC"
+    },
+    {
+     "Timestamp": "/Date(1796577720000)/",
+     "SupportedModes": "VARA 2750",
+     "Mode": 54,
+     "Gridsquare": "EM49BE",
+     "Frequency": 7102500,
+     "OperatingHours": "00-23",
+     "Baud": "600",
+     "RadioRange": "15",
+     "Antenna": "Omni",
+     "ServiceCode": "PUBLIC"
+    },
+    {
+     "Timestamp": "/Date(1796571540000)/",
+     "SupportedModes": "VARA FM WIDE",
+     "Mode": 52,
+     "Gridsquare": "EM49BE",
+     "Frequency": 145030000,
+     "OperatingHours": "00-23",
+     "Baud": "9600",
+     "RadioRange": "11",
+     "Antenna": "Omni",
+     "ServiceCode": "PUBLIC"
+    }
+   ]
+  },
+  {
+   "Timestamp": "/Date(1796571300000)/",
+   "Callsign": "AA3E-10",
+   "BaseCallsign": "AA3E",
+   "Latitude": 40.1380898555842,
+   "Longitude": -75.4684633935627,
+   "HoursSinceStatus": 2,
+   "LastStatus": "Sun, 06 Dec 2026 15:35:00 UTC",
+   "Comments": "",
+   "RequestedMode": "AnyAll",
+   "GatewayChannels": [
+    {
+     "Timestamp": "/Date(1796571300000)/",
+     "SupportedModes": "Packet 1200",
+     "Mode": 0,
+     "Gridsquare": "FN20GD",
+     "Frequency": 145050000,
+     "OperatingHours": "00-23",
+     "Baud": "1200",
+     "RadioRange": "9",
+     "Antenna": "Omni",
+     "ServiceCode": "PUBLIC"
+    },
+    {
+     "Timestamp": "/Date(1796571300000)/",
+     "SupportedModes": "VARA FM",
+     "Mode": 51,
+     "Gridsquare": "FN20GD",
+     "Frequency": 145050000,
+     "OperatingHours": "00-23",
+     "Baud": "1200",
+     "RadioRange": "11",
+     "Antenna": "Omni",
+     "ServiceCode": "PUBLIC"
+    }
+   ]
+  }
+ ],
+ "ResponseStatus": {}
+}

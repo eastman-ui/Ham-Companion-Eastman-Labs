@@ -1,0 +1,156 @@
+# Features
+
+A tour of the app, tab by tab. The pictures use Denver as the location and made-up callsigns for people. For what works with your radio, see [Radios and firmware](radios.md).
+
+[Map](#map) · [Trip](#trip) · [Radio](#radio) · [JS8](#js8) · [APRS](#aprs) · [Packet](#packet-terminal) ·
+[Winlink](#winlink) · [Lookup](#lookup) · [More](#more)
+
+## Map
+
+<p>
+  <img src="images/map.jpg" width="230" alt="Map of Denver with repeaters, Winlink gateways, DMR and packet stations">
+  <img src="images/map-filters.jpg" width="230" alt="Filter menu with station types, bands and map layers">
+  <img src="images/search-1-of-8.jpg" width="230" alt="Search for a callsign, showing 1 of 8 matches and the station details">
+  <img src="images/weather-radar.jpg" width="230" alt="Weather radar drawn over the map">
+</p>
+
+Shows repeaters, GMRS, DMR, Winlink gateways, packet BBSes and nodes, APRS stations and airports. Tap one for its
+frequency, offset, tone and distance, and **+ Radio** to add it to your channel list.
+
+- **Filters** (☰): choose station types and bands.
+- **Search:** by callsign, town or frequency. It shows "x of n" and steps through the matches.
+- **Nearby:** pull up the bottom sheet for a list, closest first.
+- **Weather radar:** animated US radar from Iowa State University. Needs internet.
+- **Offline maps:** save an area in **More → Maps**, or import a topo map from the free T.REX Map Server.
+  [How to add a T.REX map](data.md#add-a-trex-topo-map).
+
+### Line of sight, coverage and 3D
+
+<p>
+  <img src="images/line-of-sight.jpg" width="230" alt="Side view of the ground between you and a repeater, blocked by a mountain">
+  <img src="images/3d-terrain.jpg" width="230" alt="3D terrain with the sight line drawn across it">
+  <img src="images/coverage.jpg" width="230" alt="Estimated coverage of a repeater, shaded by signal strength">
+</p>
+
+Pick a station to see the ground between you and it, and whether hills block the path. Set the antenna heights at both
+ends. **Coverage** colors the area a station should reach, and **3D** shows the terrain with the sight line drawn in.
+These are estimates from ground heights. They don't know about trees or buildings.
+
+## Trip
+
+<p>
+  <img src="images/trip.jpg" width="230" alt="Trip to Grand Junction with bands and distance from the route">
+  <img src="images/trip-on-map.jpg" width="230" alt="The route on the map with repeaters along it">
+</p>
+
+Enter where you're going. The app finds the route, then lists repeaters along it in driving order. Set how far from the road to
+look and which bands to include, then send the picks to your radio.
+
+## Radio
+
+<p>
+  <img src="images/radio-channels.jpg" width="230" alt="Channels read from a radio, in groups">
+  <img src="images/add-channels.jpg" width="230" alt="Adding nearby channels by type, band and distance">
+</p>
+
+1. **Read radio.** A backup is saved.
+2. **Add channels:** from the map, by typing them in, or from a ready-made set.
+3. Tap a channel, then tap the slot it should go in. If the slot is taken, you choose to replace or move what's there.
+4. **Review & write.** The app lists every change, saves a backup, writes, reads back and compares.
+
+<p>
+  <img src="images/channel-sets.jpg" width="230" alt="Ready-made channel sets">
+</p>
+
+**Ready-made sets:** ham calling, NOAA weather, MURS, FRS/GMRS, marine, public safety interop, WWV time signals and airband.
+
+**Your own presets:** save channels or a whole group you read from one radio, and put them on another. You can also
+import a CSV. DMR, YSF and NXDN channels are left out, and the app tells you which.
+
+**Also here:** rename and delete groups, tune the radio, backups, a radio log, and exports for the UV-Pro and DM-32UV.
+
+**My repeaters** (in **More**): add repeaters the public lists are missing. Type them in, scan a photo or screenshot, or import a CHIRP CSV. Drop
+a pin on the map to set the location.
+
+## JS8
+
+Runs the JS8 screen of an RT-950 Pro on [Hiram](radios.md#hiram) from the phone. It shows decoded text, and lets you change band, send, answer
+and call CQ.
+
+> **Send, Answer and CQ transmit** on the radio's next 15-second slot, with no second confirmation.
+
+## APRS
+
+<p>
+  <img src="images/aprs.jpg" width="230" alt="Stations heard on APRS">
+  <img src="images/aprs-send.jpg" width="230" alt="Sending an APRS message, with quick fills">
+  <img src="images/aprs-settings.jpg" width="230" alt="APRS settings: callsign, SSID and listening area">
+</p>
+
+- **Listen** by radio, internet or both. A station heard both ways shows once.
+- **Messages:** an inbox, replies, and a mark when the other station confirms it got yours.
+- **Beacon:** send your position once, or automatically.
+- **Weather requests:** ask WXBOT, WXYO or WXNOW. Replies are spelled out in plain words.
+- **Quick fills** for texting a phone and for Winlink by APRS.
+- **SSID:** give each phone or radio its own number in **More → APRS**.
+
+Sending by internet needs an APRS-IS passcode for your callsign. You enter it once, on your phone.
+
+## Packet terminal
+
+<p>
+  <img src="images/packet-terminal.jpg" width="230" alt="Packet terminal, ready to connect">
+</p>
+
+**APRS → Packet.** Connect to a packet node or BBS, type commands and read replies. It has saved routes, digipeater paths, stations
+heard and raw frames. Opening it only listens. **Connect** transmits. Works with the UV-Pro, and the UV-5R Mini on HRL
+firmware.
+
+## Winlink
+
+<p>
+  <img src="images/winlink.jpg" width="230" alt="Winlink inbox and nearby gateways">
+  <img src="images/winlink-message.jpg" width="230" alt="Reading a Winlink message">
+</p>
+
+Inbox, outbox and sent mail, with secure login. Connect by internet, or by radio through a 1200-baud gateway. The gateway
+list is sorted closest first. You need a Winlink account and your password, saved in **More → Winlink**.
+
+## Lookup
+
+<p>
+  <img src="images/callsign-lookup.jpg" width="230" alt="Looking up W1AW">
+  <img src="images/contact-log.jpg" width="230" alt="Contact log">
+</p>
+
+Search US ham and GMRS licenses on the phone, with no internet. Log a contact with the time, place and frequency filled in,
+and export the log as a CSV.
+
+## More
+
+<p>
+  <img src="images/more-menu.jpg" width="230" alt="The More tab">
+  <img src="images/appearance.jpg" width="230" alt="Themes, accent colors and map icons">
+  <img src="images/hf-conditions.jpg" width="230" alt="HF band conditions and space weather">
+  <img src="images/my-repeaters.jpg" width="230" alt="Adding your own repeaters">
+</p>
+
+<p>
+  <img src="images/offline-maps.jpg" width="230" alt="Saved and imported maps">
+  <img src="images/station-data.jpg" width="230" alt="Where station data comes from and how old it is">
+  <img src="images/callsign-data.jpg" width="230" alt="Callsign data and updates">
+  <img src="images/atak.jpg" width="230" alt="Sharing stations with ATAK">
+</p>
+
+- **Appearance:** 11 themes, five accent colors and four sets of map icons.
+- **HF conditions:** band ratings, Kp, and the maximum usable frequency from the nearest ionosonde.
+- **ATAK:** share APRS stations with ATAK on the same phone. Nothing is transmitted.
+- **Maps, Station data, Callsigns:** offline copies and their dates, with refresh. [How to update them](data.md).
+
+### Themes
+
+![All 11 themes: Night, Forest, Desert, Ocean, Alpine, Night vision, Ranger, Coyote, Wolf Grey, NVIS Green and Sunlight](images/themes.jpg)
+
+Top row: Night, Forest, Desert, Ocean, Alpine, Night vision. Bottom row: Ranger, Coyote, Wolf Grey, NVIS Green, Sunlight.
+
+Night vision uses deep reds only. NVIS Green changes colors only, and doesn't make a phone safe to use with night-vision goggles.

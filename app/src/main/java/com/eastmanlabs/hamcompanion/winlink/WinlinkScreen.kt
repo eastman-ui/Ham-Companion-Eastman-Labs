@@ -1,0 +1,311 @@
+package com.eastmanlabs.hamcompanion.winlink
+
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import com.eastmanlabs.hamcompanion.ui.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.eastmanlabs.hamcompanion.aprs.ListenPrefs
+import kotlinx.coroutines.launch
+import com.eastmanlabs.hamcompanion.ui.InfoButton
+import com.eastmanlabs.hamcompanion.ui.MoreMenu
+import com.eastmanlabs.hamcompanion.ui.PrimaryButton
+import com.eastmanlabs.hamcompanion.ui.Segmented
+import com.eastmanlabs.hamcompanion.ui.GroupRow
+import com.eastmanlabs.hamcompanion.ui.Group
+import com.eastmanlabs.hamcompanion.ui.GroupLabel
+import com.eastmanlabs.hamcompanion.ui.LargeTitle
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eastmanlabs.hamcompanion.aprs.AprsDao
+import com.eastmanlabs.hamcompanion.aprs.GatewayPick
+import com.eastmanlabs.hamcompanion.aprs.lastLocation
+import com.eastmanlabs.hamcompanion.aprs.recommendGateways
+import com.eastmanlabs.hamcompanion.aprs.possibleGateways
+import com.eastmanlabs.hamcompanion.map.freqLabel
+import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.StationKind
+import com.eastmanlabs.hamcompanion.station.StationQueries
+import com.eastmanlabs.hamcompanion.ui.AlertCard
+import com.eastmanlabs.hamcompanion.ui.HamCard
+import com.eastmanlabs.hamcompanion.ui.Tag
+import com.eastmanlabs.hamcompanion.ui.theme.HamColors
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+data class Draft(val to: String, val subject: String, val body: String, val at: Long)
+
+/** Pre-0.9.12 drafts file; only read once to move drafts into the outbox (migrateDrafts). */
+class DraftStore(private val file: File) {
+    fun list(): List<Draft> = runCatching {
+        val a = JSONArray(file.readText())
+        (0 until a.length()).map { a.getJSONObject(it) }.map { Draft(it.getString("to"), it.getString("subject"), it.getString("body"), it.getLong("at")) }
+    }.getOrDefault(emptyList())
+    fun save(list: List<Draft>) {
+        file.parentFile?.mkdirs()
+        file.writeText(JSONArray().also { a -> list.forEach { a.put(JSONObject().put("to", it.to).put("subject", it.subject).put("body", it.body).put("at", it.at)) } }.toString())
+    }
+}
+
+private enum class Page { Home, List, Log }
+private val BOXES = listOf("inbox", "outbox", "sent")
+
+@Composable
+fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) -> Unit = {}, onAprs: (String) -> Unit = {}, onAddToRadio: (Station) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val mail = remember { WinlinkDb.get(ctx).mail() }
+    val session = remember { Winlink.session(ctx) }
+    val log = remember { Winlink.log(ctx) }
+    val prompts = remember { Winlink.prompts(ctx) }
+    val wlPrefs = remember { WinlinkPrefs(ctx) }
+    val listen = remember { ListenPrefs(ctx) }
+    val state by session.state.collectAsStateWithLifecycle()
+    val logLines by log.lines.collectAsStateWithLifecycle()
+    val inbox by mail.folder("inbox").collectAsStateWithLifecycle(emptyList())
+    val outbox by mail.folder("outbox").collectAsStateWithLifecycle(emptyList())
+    val sent by mail.folder("sent").collectAsStateWithLifecycle(emptyList())
+    val here by lastLocation.collectAsStateWithLifecycle()
+    val heard by dao.stationsFlow().collectAsStateWithLifecycle(emptyList())
+    var gateways by remember { mutableStateOf<List<GatewayPick>>(emptyList()) }
+    val possible = remember(here, heard, gateways) {
+        here?.let { (lat, lon) -> possibleGateways(heard, gateways.map { it.station.callsign.orEmpty().uppercase().substringBefore('-') }.toSet(), lat, lon) }.orEmpty()
+    }
+    var page by remember { mutableStateOf(Page.Home) }
+    var box by remember { mutableStateOf(0) }
+    var pickedVia by remember { mutableStateOf(wlPrefs.connectVia) }
+    val hiram = com.eastmanlabs.hamcompanion.radio.ferrite.rememberHiramSelected() // no packet on Hiram: internet only, the saved choice is kept
+    val via = if (hiram) "internet" else pickedVia
+    var chosenId by remember { mutableStateOf<String?>(null) }
+    var reading by remember { mutableStateOf<WlMail?>(null) }
+    var compose by remember { mutableStateOf<Compose?>(null) }
+    val quick by com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.collectAsState()
+    LaunchedEffect(quick) { quick?.let { compose = Compose(to = com.eastmanlabs.hamcompanion.ui.winlinkAddress(it)); reading = null; com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.value = null } }
+    var confirm by remember { mutableStateOf<ConnectTarget?>(null) }
+    var checkInbox by remember { mutableStateOf(false) }
+    var echoTest by remember { mutableStateOf(false) }
+    var tune by remember { mutableStateOf<com.eastmanlabs.hamcompanion.radio.TunePlan?>(null) }
+    var tuneDone by remember { mutableStateOf(false) }
+    val running = state is SessionState.Running
+    val myCall = remember { listen.callsign }
+    // Past recipients and senders, then base calls of stations heard on APRS (Winlink addresses a callsign without SSID).
+    val candidates = (sent + outbox).map { it.to } + inbox.map { it.from } + heard.map { it.call.substringBefore('-') }
+    val chosen = gateways.firstOrNull { it.station.id == chosenId } ?: gateways.firstOrNull()
+    fun showLog() { page = Page.Log; reading = null; compose = null }
+
+    LaunchedEffect(Unit) { migrateDrafts(DraftStore(File(ctx.filesDir, "winlink/drafts.json")), mail, myCall) }
+    LaunchedEffect(here, heard.size) {
+        val (lat, lon) = here ?: return@LaunchedEffect
+        val near = queries.inBox(lat - 1.5, lon - 2.0, lat + 1.5, lon + 2.0, setOf(StationKind.WinlinkGateway), lat, lon, 500)
+        gateways = recommendGateways(near, heard.map { it.call }.toSet(), lat, lon)
+    }
+    // Hiram noticed while a radio connect was waiting for the yes: drop it.
+    LaunchedEffect(hiram) { if (hiram && confirm is ConnectTarget.Gateway) confirm = null }
+    LaunchedEffect(confirm) {
+        tune = null; tuneDone = false
+        val g = confirm as? ConnectTarget.Gateway ?: return@LaunchedEffect
+        if (listen.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950) { tuneDone = true; return@LaunchedEffect } // the app sets it
+        tune = Winlink.planTune(ctx, g.station.outputMhz); tuneDone = true
+    }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        item {
+            when (val st = state) {
+                is SessionState.Running -> HamCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Working with ${st.target}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            logLines.lastOrNull { it.kind == '*' }?.let { Text(it.text, color = HamColors.Secondary, fontSize = 12.sp) }
+                        }
+                        if (page != Page.Log) TextButton(onClick = ::showLog) { Text("Log") }
+                        Button(onClick = { session.stop() }) { Text("Stop") }
+                    }
+                }
+                else -> {}
+            }
+            LargeTitle(if (page == Page.Home || compose != null || reading != null) "Winlink" else when (page) {
+                Page.List -> BOXES[box].replaceFirstChar { it.uppercase() }; Page.Log -> "Session log"; else -> "Winlink" }) {
+                if (page != Page.Home || compose != null || reading != null)
+                    TextButton(onClick = { page = Page.Home; compose = null; reading = null }) { Text("Done") }
+                else {
+                    IconButton(onClick = ::showLog) { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = "Session log", tint = HamColors.Accent) }
+                    IconButton(onClick = { reading = null; compose = Compose() }) { Icon(Icons.Filled.Edit, contentDescription = "New message", tint = HamColors.Accent) }
+                }
+            }
+            if (myCall.isBlank()) AlertCard(com.eastmanlabs.hamcompanion.aprs.NO_CALLSIGN)
+            (state as? SessionState.Done)?.let { if (page == Page.Home) AlertCard(it.summary, color = if (it.ok) HamColors.Green else HamColors.Amber) }
+        }
+        val c = compose; val r = reading
+        val lists = listOf(inbox, outbox, sent)
+        when {
+            c != null -> item {
+                ComposeMail(c, candidates, onCancel = { compose = null }) { done ->
+                    // The message is stored with its sender: keep it open until there is one.
+                    if (myCall.isBlank()) {
+                        android.widget.Toast.makeText(ctx, com.eastmanlabs.hamcompanion.aprs.NO_CALLSIGN, android.widget.Toast.LENGTH_LONG).show()
+                        return@ComposeMail
+                    }
+                    scope.launch {
+                        done.replaces?.let { mail.delete(it, "outbox") }
+                        mail.insert(composeOutbox(myCall, done.to.trim(), done.subject.trim(), done.body))
+                    }
+                    compose = null; box = 1
+                }
+            }
+            r != null -> item {
+                ReadMail(r, onBack = { reading = null },
+                    onDelete = if (r.folder == "outbox" && !running) ({ scope.launch { mail.delete(r.mid, "outbox") }; reading = null }) else null,
+                    onAprs = onAprs,
+                ) { reading = null; compose = replyTo(r) }
+            }
+            page == Page.Log -> item { WinlinkLog(log) }
+            page == Page.List -> {
+                val list = lists[box]
+                if (list.isEmpty()) item { Text(emptyText(box), color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp)) }
+                items(list, key = { it.mid }) { m ->
+                    MailRow(m, onOpen = { reading = m; if (!m.read) scope.launch { mail.markRead(m.mid) } },
+                        onEdit = if (box == 1 && !running) ({ compose = Compose(m.to, m.subject, m.body, m.mid) }) else null,
+                        onDelete = if (box == 1 && !running) ({ scope.launch { mail.delete(m.mid, "outbox") } }) else null)
+                }
+            }
+            else -> item {
+                Segmented(listOf("Inbox ${inbox.count { !it.read }.takeIf { it > 0 } ?: ""}".trim(), "Outbox ${outbox.size.takeIf { it > 0 } ?: ""}".trim(), "Sent"), box, { box = it })
+                Spacer(Modifier.height(8.dp))
+                val list = lists[box]
+                Group {
+                    if (list.isEmpty()) GroupRow(emptyText(box), first = true)
+                    list.take(3).forEachIndexed { i, m ->
+                        val files = remember(m.mid) { attachmentsOf(m) }
+                        GroupRow(if (m.folder == "inbox") m.from else "To ${m.to}",
+                            sub = listOfNotNull(m.subject.ifEmpty { "(no subject)" }, files.firstOrNull()?.let { "Attachment · ${it.name}" }).joinToString(" · "),
+                            first = i == 0,
+                            leading = if (m.folder == "inbox" && !m.read) ({ Box(Modifier.size(8.dp).clip(CircleShape).background(HamColors.Accent)) }) else null,
+                            trailing = if (m.folder == "outbox" && !running) ({ MoreMenu(listOf(
+                                "Edit" to { compose = Compose(m.to, m.subject, m.body, m.mid) },
+                                "Delete" to { scope.launch { mail.delete(m.mid, "outbox") } })) }) else null,
+                            onClick = { reading = m; if (!m.read) scope.launch { mail.markRead(m.mid) } })
+                    }
+                    if (list.size > 3) GroupRow("Show all ${list.size}", onClick = { page = Page.List })
+                }
+                if (hiram) AlertCard(com.eastmanlabs.hamcompanion.radio.ferrite.HIRAM_WINLINK_TEXT)
+                else GroupLabel("Connect via")
+                if (!hiram) Segmented(listOf("Internet", "Radio"), if (via == "radio") 1 else 0, { pickedVia = if (it == 1) "radio" else "internet"; wlPrefs.connectVia = pickedVia })
+                Spacer(Modifier.height(8.dp))
+                if (via == "radio") Group {
+                    if (chosen == null) GroupRow(if (here == null) "Open the Map tab once to get your location" else "No gateways within about 100 mi", first = true)
+                    else GroupRow("${chosen.station.callsign ?: "?"} · ${freqLabel(chosen.station.outputMhz)}",
+                        sub = "%.1f mi · 1200 baud · %s".format(chosen.miles, listen.radioModel.label), first = true)
+                }
+                Spacer(Modifier.height(8.dp))
+                PrimaryButton(if (via == "radio") "Connect to ${chosen?.station?.callsign ?: "a gateway"}" else "Connect · Internet (CMS)",
+                    enabled = !running && myCall.isNotBlank() && (via != "radio" || chosen?.station?.callsign != null),
+                    onClick = { confirm = if (via == "radio") ConnectTarget.Gateway(chosen!!.station) else ConnectTarget.Internet })
+                if (outbox.isNotEmpty()) Text("${outbox.size} waiting to send", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp))
+                GroupLabel("More")
+                Group {
+                    GroupRow("Check inbox only", first = true, onClick = { if (!running && myCall.isNotBlank()) checkInbox = true })
+                    GroupRow("Echo test", onClick = { if (!running && myCall.isNotBlank()) echoTest = true })
+                }
+                if (!hiram) GroupLabel("Gateways nearby") { InfoButton("Gateways", "Winlink gateways aren't APRS iGates: you connect directly on the gateway's " +
+                    "own packet frequency (on 2 m usually 145.010–145.090), simplex, no tone. Nearest first. Heard means it's on the air near you.\n\n" +
+                    "Possible gateways mention Winlink, RMS or WL2K in their APRS comment but aren't in the official list: check the comment for a frequency.") }
+                if (!hiram) Group {
+                    if (gateways.isEmpty() && possible.isEmpty()) GroupRow(if (here == null) "Open the Map tab once to get your location" else "None within about 100 mi", first = true)
+                    gateways.forEachIndexed { i, g ->
+                        GroupRow(g.station.callsign ?: "?",
+                            sub = listOfNotNull(freqLabel(g.station.outputMhz), "%.1f mi".format(g.miles), "heard".takeIf { g.heardOnAprs }, g.station.city).joinToString(" · "),
+                            first = i == 0,
+                            leading = { Icon(Icons.Filled.Check, null, tint = if (g == chosen && via == "radio") HamColors.Accent else androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.size(18.dp)) },
+                            onClick = { chosenId = g.station.id; pickedVia = "radio"; wlPrefs.connectVia = "radio" },
+                            trailing = { MoreMenu(listOf(
+                                "Use this gateway" to { chosenId = g.station.id; pickedVia = "radio"; wlPrefs.connectVia = "radio" },
+                                "Add to radio channels" to { onAddToRadio(g.station) },
+                                "Show on map" to { onShowOnMap(g.station) })) })
+                    }
+                    possible.forEachIndexed { i, (h, miles) ->
+                        GroupRow(h.call, sub = listOfNotNull("possible", "%.1f mi".format(miles), h.comment).joinToString(" · "), first = gateways.isEmpty() && i == 0)
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+
+    if (echoTest) AlertDialog(
+        onDismissRequest = { echoTest = false },
+        title = { Text("Winlink echo test") },
+        text = { Text("Queue a message to Winlink TEST. Connect to send it, wait a minute or two, then use Check inbox only. The returned message checks the round trip.") },
+        confirmButton = { Button(onClick = {
+            scope.launch { mail.insert(echoTestRequest(myCall)) }
+            echoTest = false
+            android.widget.Toast.makeText(ctx, "Echo test added to Outbox. Connect to send.", android.widget.Toast.LENGTH_SHORT).show()
+        }) { Text("Queue test") } },
+        dismissButton = { TextButton(onClick = { echoTest = false }) { Text("Cancel") } },
+    )
+    if (checkInbox) AlertDialog(onDismissRequest = { checkInbox = false }, title = { Text("Check Winlink inbox") },
+        text = { Text("Connect to the CMS and receive waiting mail. Outbox messages will stay queued.") },
+        confirmButton = { Button(onClick = {
+            checkInbox = false; Winlink.checkInbox(ctx); page = Page.Log; reading = null; compose = null
+        }) { Text("Check inbox") } },
+        dismissButton = { TextButton(onClick = { checkInbox = false }) { Text("Cancel") } })
+    confirm?.let { target ->
+        val p = prompts.connectPrompt(target)
+        val dismiss = { confirm = null; if (target is ConnectTarget.Gateway && !running) Winlink.releaseRadio(ctx) }
+        AlertDialog(onDismissRequest = dismiss, title = { Text(p.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(p.text)
+                    if (outbox.isNotEmpty()) Text("${outbox.size} message(s) in the outbox will be sent.", fontSize = 13.sp)
+                    p.warning?.let { Text(it, color = HamColors.Red, fontWeight = FontWeight.Bold) }
+                    if (target is ConnectTarget.Gateway && listen.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950)
+                        Text("The app moves the RT-950's APRS frequency to ${freqLabel(target.station.outputMhz)} for this session and puts it back after.",
+                            color = HamColors.Secondary, fontSize = 13.sp)
+                    else if (target is ConnectTarget.Gateway) Text(tune?.let { prompts.tuneText(it, target.station.outputMhz) } ?: "Checking the radio's channels…",
+                        color = when (tune) { is com.eastmanlabs.hamcompanion.radio.TunePlan.OnIt -> HamColors.Green; is com.eastmanlabs.hamcompanion.radio.TunePlan.Use -> HamColors.Secondary; else -> HamColors.Amber }, fontSize = 13.sp)
+                }
+            },
+            confirmButton = {
+                Button(enabled = p.canConnect && !running && (target !is ConnectTarget.Gateway || tuneDone), onClick = {
+                    val plan = tune; confirm = null; Winlink.connect(ctx, target, plan); page = Page.Log; reading = null; compose = null
+                }) { Text(if (target is ConnectTarget.Gateway) "Key up and connect" else "Connect") }
+            },
+            dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } })
+    }
+}
+
+private fun emptyText(box: Int) = when (box) { 0 -> "No mail yet. Connect to fetch it."; 1 -> "Nothing waiting to send."; else -> "Nothing sent yet." }

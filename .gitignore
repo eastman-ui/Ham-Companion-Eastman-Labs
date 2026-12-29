@@ -1,0 +1,13 @@
+.superpowers/
+build/
+.gradle/
+local.properties
+*.apk
+*.sqlite
+.idea/
+.kotlin/
+data/
+!app/src/test/resources/*.sqlite
+keystore.properties
+*.jks
+*.keystore

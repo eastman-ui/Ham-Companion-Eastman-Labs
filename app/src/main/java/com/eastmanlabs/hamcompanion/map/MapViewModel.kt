@@ -1,0 +1,285 @@
+package com.eastmanlabs.hamcompanion.map
+
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.Flow
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.eastmanlabs.hamcompanion.geo.COVERAGE_RADIUS_M
+import com.eastmanlabs.hamcompanion.geo.GroundArea
+import com.eastmanlabs.hamcompanion.geo.GroundPath
+import com.eastmanlabs.hamcompanion.geo.Nearby
+import com.eastmanlabs.hamcompanion.geo.nearest
+import com.eastmanlabs.hamcompanion.station.StationKind
+import com.eastmanlabs.hamcompanion.station.APRS_KINDS
+import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.hasLocation
+import com.eastmanlabs.hamcompanion.station.Tone
+import com.eastmanlabs.hamcompanion.aprs.HeardStation
+import com.eastmanlabs.hamcompanion.station.StationQueries
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+data class MapState(
+    val myLat: Double? = null,
+    val myLon: Double? = null,
+    val filters: Set<StationKind> = emptySet(),
+    val bands: Set<com.eastmanlabs.hamcompanion.station.Band> = com.eastmanlabs.hamcompanion.station.Band.entries.toSet(),
+    val nearby: List<Nearby> = emptyList(),
+    val query: String = "",
+    val asOf: Map<String, LocalDate> = emptyMap(),
+    val emptyReason: String? = null,
+    /** Every search match, nearest first ([nearby] stops at 200); empty when not searching. */
+    val matches: List<Station> = emptyList(),
+    /** There are more matches than [matches] holds. */
+    val moreMatches: Boolean = false,
+    /** The match last stepped to. */
+    val matchId: String? = null,
+) {
+    /** Place in [matches] of the open station, else of the last one stepped to; -1 if neither is a match. */
+    fun matchIndex(selected: String?): Int =
+        matches.indexOfFirst { it.id == selected }.takeIf { it >= 0 } ?: matches.indexOfFirst { it.id == matchId }
+}
+
+/** Line of sight to [station]: loading until [ground] or [error] is set. */
+data class SightView(val station: Station, val ground: GroundPath? = null, val error: String? = null)
+
+/** Signal coverage of [station]: loading until [area] or [error] is set. */
+data class CoverageView(val station: Station, val area: GroundArea? = null, val error: String? = null)
+
+private data class Box(val south: Double, val west: Double, val north: Double, val east: Double)
+
+/** Live APRS stations heard (from AprsDb) as map stations, so they share the map and nearby list. */
+fun HeardStation.asStation(): Station = Station(
+    id = "aprs:$call",
+    kind = when { isDigi -> StationKind.AprsDigi; isIgate -> StationKind.AprsIgate; else -> StationKind.AprsHeard },
+    callsign = call, outputMhz = 144.39, inputMhz = 144.39, txTone = Tone.None, rxTone = Tone.None, mode = "APRS",
+    lat = lat ?: 0.0, lon = lon ?: 0.0, city = null, notes = weather ?: comment, source = "aprs-heard", asOf = LocalDate.now(),
+)
+
+class MapViewModel(
+    private val stations: StationQueries,
+    val kindsAvailable: Set<StationKind>,
+    private val heard: suspend (Double, Double, Double, Double) -> List<HeardStation> = { _, _, _, _ -> emptyList() },
+    heardChanges: Flow<Unit> = emptyFlow(),
+    heardDebounceMs: Long = 2_000,
+    private val groundPath: suspend (from: Pair<Double, Double>, to: Pair<Double, Double>) -> GroundPath = { _, _ -> throw java.io.IOException("No ground heights") },
+    private val groundArea: suspend (lat: Double, lon: Double) -> GroundArea = { _, _ -> throw java.io.IOException("No ground heights") },
+) : ViewModel() {
+    private val _state = MutableStateFlow(MapState(filters = kindsAvailable - StationKind.Airport)) // ~3,800 airports: opt in with the chip
+    val state: StateFlow<MapState> = _state.asStateFlow()
+    private var box: Box? = null
+    private var job: Job? = null
+
+    init {
+        // New APRS packets refresh the map while it sits still; at most every couple of seconds.
+        viewModelScope.launch {
+            heardChanges.collectLatest {
+                if (heardDebounceMs > 0) delay(heardDebounceMs)
+                if (_state.value.filters.any { it in APRS_KINDS }) reload()
+            }
+        }
+    }
+
+    fun onCameraMoved(south: Double, west: Double, north: Double, east: Double) { box = Box(south, west, north, east); reload() }
+
+    private var lastView: Triple<Double, Double, Double>? = null
+    /** Remembers the view so the map reopens there after visiting another tab (the map view is rebuilt each time). */
+    fun onCameraIdle(lat: Double, lon: Double, zoom: Double) { lastView = Triple(lat, lon, zoom) }
+    /** Middle of the map as last seen; null until the map has been shown. */
+    fun mapCenter(): Pair<Double, Double>? = lastView?.let { it.first to it.second }
+    /** Where a freshly built map should start: last view, else your location, else null (map default). */
+    fun startCamera(): Triple<Double, Double, Double>? =
+        lastView ?: _state.value.let { st -> st.myLat?.let { la -> st.myLon?.let { lo -> Triple(la, lo, 11.0) } } }
+    /** Where the map should move to; MapScreen eases the camera to each emitted area. */
+    private val cameraMoves = Channel<MapArea>(Channel.CONFLATED) // kept until the map is ready to take it
+    val camera: Flow<MapArea> = cameraMoves.receiveAsFlow()
+    private var fittedOnce = false
+    /** True once anything has asked the map to move (a fix, Locate, See on map, a trip); the map then skips its own start-up jump. */
+    var hasCameraTarget = false; private set
+    private fun move(a: MapArea) { hasCameraTarget = true; viewModelScope.launch { cameraMoves.send(a) } }
+
+    fun onLocation(lat: Double, lon: Double) {
+        _state.update { it.copy(myLat = lat, myLon = lon) }; reload()
+        com.eastmanlabs.hamcompanion.aprs.lastLocation.value = lat to lon // APRS position / Winlink gateways use it too
+        if (!fittedOnce) { fittedOnce = true; locate(lat, lon) } // first fix: zoom to show nearby repeaters
+    }
+
+    /** Centres on [lat]/[lon], zoomed out just far enough to show nearby stations. */
+    fun locate(lat: Double, lon: Double) {
+        _state.update { it.copy(myLat = lat, myLon = lon) }
+        hasCameraTarget = true
+        viewModelScope.launch { cameraMoves.send(areaWith(lat, lon)) }
+    }
+
+    /** Smallest box (from about 10 km to 900 km across) around the point holding at least [want] stations of the shown kinds. */
+    suspend fun areaWith(lat: Double, lon: Double, want: Int = 10): MapArea {
+        val kinds = _state.value.filters
+        val lonScale = 1 / maxOf(0.2, kotlin.math.cos(Math.toRadians(lat)))
+        // First start: the fix can beat the station list, and "nothing near" would zoom all the way out.
+        val steps = if (stations.asOfBySource().isEmpty()) listOf(0.25) else listOf(0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0)
+        for (h in steps) {
+            val w = h * lonScale
+            if (stations.inBox(lat - h, lon - w, lat + h, lon + w, kinds, lat, lon, want).size >= want || h == steps.last())
+                return MapArea("Nearby", lat - h, lon - w, lat + h, lon + w)
+        }
+        error("unreachable")
+    }
+    private val _trip = MutableStateFlow<Pair<List<com.eastmanlabs.hamcompanion.trip.LatLon>, List<Station>>?>(null)
+    /** Planned route and its repeaters, drawn on top of everything; null when no trip is shown. */
+    val trip: StateFlow<Pair<List<com.eastmanlabs.hamcompanion.trip.LatLon>, List<Station>>?> = _trip.asStateFlow()
+
+    fun showTrip(points: List<com.eastmanlabs.hamcompanion.trip.LatLon>, stations: List<Station>) {
+        _trip.value = points to stations
+        val all = points.map { it.lat to it.lon } + stations.map { it.lat to it.lon }
+        fittedOnce = true
+        move(MapArea("Trip", all.minOf { it.first }, all.minOf { it.second }, all.maxOf { it.first }, all.maxOf { it.second }))
+    }
+
+    fun clearTrip() { _trip.value = null }
+
+    /** Station whose details are open (tapped on the map or list, or sent from another tab). */
+    val selectedId = MutableStateFlow<String?>(null)
+
+    data class FocusLine(val from: Pair<Double, Double>, val to: Pair<Double, Double>, val label: String)
+    private val _focused = MutableStateFlow<Station?>(null)
+    /** Station opened from another tab; its details show even if it isn't in the Nearby list. */
+    val focused: StateFlow<Station?> = _focused.asStateFlow()
+    private val _focusLine = MutableStateFlow<FocusLine?>(null)
+    /** Line from you to the focused station, labelled with distance and direction. */
+    val focusLine: StateFlow<FocusLine?> = _focusLine.asStateFlow()
+
+    /** Opens [s]'s details and frames both you and it, with a labelled line between; APRS layers switch on if needed. */
+    fun focus(s: Station) {
+        closeLineOfSight(); closeCoverage()
+        if (s.kind in APRS_KINDS) _state.update { it.copy(filters = it.filters + APRS_KINDS.intersect(kindsAvailable), query = "") }
+        _focused.value = s
+        selectedId.value = s.id
+        if (!s.hasLocation) { _focusLine.value = null; return } // nowhere to go: just show its details
+        val me = _state.value.let { st -> st.myLat?.let { a -> st.myLon?.let { a to it } } }
+        _focusLine.value = me?.let { (lat, lon) ->
+            FocusLine(lat to lon, s.lat to s.lon,
+                distanceLabel(com.eastmanlabs.hamcompanion.geo.distanceMiles(lat, lon, s.lat, s.lon), com.eastmanlabs.hamcompanion.geo.bearingCompass(lat, lon, s.lat, s.lon)))
+        }
+        val lats = listOfNotNull(s.lat, me?.first); val lons = listOfNotNull(s.lon, me?.second)
+        val padLat = maxOf(0.02, (lats.max() - lats.min()) * 0.25); val padLon = maxOf(0.03, (lons.max() - lons.min()) * 0.25)
+        fittedOnce = true // the first GPS fix must not re-zoom away from this station
+        move(MapArea("Station", lats.min() - padLat, lons.min() - padLon, lats.max() + padLat, lons.max() + padLon))
+    }
+
+    private val _sight = MutableStateFlow<SightView?>(null)
+    val sight: StateFlow<SightView?> = _sight.asStateFlow()
+    private var sightJob: Job? = null
+
+    /** Frames you and [s], then fetches the ground heights between you. */
+    fun lineOfSight(s: Station) {
+        focus(s)
+        val me = _state.value.let { st -> st.myLat?.let { a -> st.myLon?.let { a to it } } }
+        if (me == null) { _sight.value = SightView(s, error = "Your location isn't known yet. Tap the location button, then try again."); return }
+        // The panel covers the lower half of the map, so leave room under the path.
+        val south = minOf(me.first, s.lat); val north = maxOf(me.first, s.lat); val west = minOf(me.second, s.lon); val east = maxOf(me.second, s.lon)
+        val h = maxOf(0.02, north - south, (east - west) * 0.6)
+        move(MapArea("Line of sight", south - h * 1.3, west - maxOf(0.01, (east - west) * 0.1), north + h * 0.2, east + maxOf(0.01, (east - west) * 0.1)))
+        _sight.value = SightView(s)
+        sightJob = viewModelScope.launch {
+            _sight.value = try { SightView(s, groundPath(me, s.lat to s.lon)) }
+            catch (e: java.io.IOException) { SightView(s, error = e.message ?: "Couldn't get ground heights.") }
+        }
+    }
+
+    fun closeLineOfSight() { sightJob?.cancel(); _sight.value = null }
+
+    private val _coverage = MutableStateFlow<CoverageView?>(null)
+    val coverage: StateFlow<CoverageView?> = _coverage.asStateFlow()
+    private var coverageJob: Job? = null
+    /** Spot on the map last tapped away from any station; the coverage panel reads the signal there. */
+    val tapped = MutableStateFlow<Pair<Double, Double>?>(null)
+
+    /** Frames the area around [s], then fetches the ground heights in it. */
+    fun showCoverage(s: Station) {
+        focus(s)
+        tapped.value = null
+        _focusLine.value = null
+        val h = Math.toDegrees(COVERAGE_RADIUS_M / 6_371_000); val w = h / kotlin.math.cos(Math.toRadians(s.lat)).coerceAtLeast(0.05)
+        // The panel covers the lower half of the map, so leave room under the circle.
+        move(MapArea("Coverage", s.lat - h * 2.4, s.lon - w * 0.8, s.lat + h * 0.9, s.lon + w * 0.8))
+        _coverage.value = CoverageView(s)
+        coverageJob = viewModelScope.launch {
+            _coverage.value = try { CoverageView(s, groundArea(s.lat, s.lon)) }
+            catch (e: java.io.IOException) { CoverageView(s, error = e.message ?: "Couldn't get ground heights.") }
+        }
+    }
+
+    fun closeCoverage() { coverageJob?.cancel(); _coverage.value = null }
+
+    fun clearFocus() { closeLineOfSight(); closeCoverage(); _focused.value = null; _focusLine.value = null; selectedId.value = null }
+
+    fun toggleBand(b: com.eastmanlabs.hamcompanion.station.Band) { _state.update { it.copy(bands = if (b in it.bands) it.bands - b else it.bands + b) }; reload() }
+    fun setFilters(kinds: Set<StationKind>) { _state.update { it.copy(filters = kinds) }; reload() }
+    fun toggle(kind: StationKind) { _state.update { it.copy(filters = if (kind in it.filters) it.filters - kind else it.filters + kind) }; reload() }
+    fun onQuery(text: String) { _state.update { it.copy(query = text, matchId = null) }; reload() }
+
+    /** Opens the next ([by] = 1) or previous (-1) search match and moves the map to it; wraps at both ends. */
+    fun stepMatch(by: Int) {
+        val st = _state.value
+        if (st.matches.isEmpty()) return
+        val at = st.matchIndex(selectedId.value)
+        val s = st.matches[if (at < 0) (if (by > 0) 0 else st.matches.lastIndex) else (at + by).mod(st.matches.size)]
+        clearFocus()
+        _state.update { it.copy(matchId = s.id) }
+        _focused.value = s
+        selectedId.value = s.id
+        if (!s.hasLocation) return // details only, the map stays put
+        fittedOnce = true // the first GPS fix must not pull the map away
+        // More room to the south: the station's card covers the bottom of the map.
+        move(MapArea("Match", s.lat - 0.16, s.lon - 0.12, s.lat + 0.08, s.lon + 0.12))
+    }
+
+    fun refreshAsOf() = reload()
+    fun currentArea(): MapArea? = box?.let { MapArea("Current view", it.south, it.west, it.north, it.east) }
+
+    private fun reload() {
+        job?.cancel()
+        job = viewModelScope.launch {
+            val s = _state.value
+            val asOf = stations.asOfBySource()
+            val area = box ?: s.myLat?.let { lat -> s.myLon?.let { lon -> Box(lat - 1, lon - 1, lat + 1, lon + 1) } }
+            val searching = s.query.isNotBlank()
+            val hits = if (searching) stations.search(s.query.trim(), s.filters,
+                s.myLat ?: lastView?.first ?: 0.0, s.myLon ?: lastView?.second ?: 0.0) else null
+            val found = when {
+                hits != null -> hits.stations
+                area != null -> stations.inBox(area.south, area.west, area.north, area.east, s.filters,
+                    s.myLat ?: (area.south + area.north) / 2, s.myLon ?: (area.west + area.east) / 2)
+                else -> emptyList()
+            }
+            val live = if (s.query.isBlank() && area != null && s.filters.any { it in APRS_KINDS })
+                heard(area.south, area.west, area.north, area.east).filter { it.lat != null && it.lon != null }
+                    .map { it.asStation() }.filter { it.kind in s.filters }
+            else emptyList()
+            val liveCalls = live.mapNotNull { it.callsign }.toSet()
+            // A built-in digipeater/iGate that has been heard live shows once, as the live station.
+            val all = (found.filterNot { it.source == "aprs-is" && it.callsign in liveCalls } + live)
+                .filter { com.eastmanlabs.hamcompanion.station.bandOf(it.outputMhz) in s.bands }
+            val reason = when {
+                asOf.isEmpty() -> "No station data yet — refresh station data in More"
+                all.isEmpty() && s.query.isNotBlank() -> "Nothing matches \"${s.query.trim()}\""
+                all.isEmpty() -> "No stations here — zoom out or change filters"
+                else -> null
+            }
+            _state.update {
+                val sorted = nearest(all, it.myLat, it.myLon, limit = Int.MAX_VALUE)
+                it.copy(nearby = sorted.take(200), asOf = asOf, emptyReason = reason,
+                    matches = if (searching) onePerAirport(sorted.map { n -> n.station }) { s -> s } else emptyList(), moreMatches = hits?.more == true)
+            }
+        }
+    }
+}

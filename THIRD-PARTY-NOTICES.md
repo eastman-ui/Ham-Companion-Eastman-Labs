@@ -1,0 +1,110 @@
+# Third-party notices
+
+Ham Companion includes code from other projects, follows protocols others worked out, and uses public data. This file lists
+all of it. License texts are in [docs/third-party](docs/third-party/).
+
+## Code included in the app
+
+### PocketPacket
+- By Bub's Garage (Hamer Radio Labs). <https://github.com/BubsGarage/PocketPacket>, commit d184096ef5ab.
+- Used for AX.25 connected mode (Winlink by radio and the packet terminal), the Winlink B2F session, message format and
+  LZHUF (`app/src/main/java/com/eastmanlabs/hamcompanion/winlink/core/`), and their tests
+  (`app/src/test/java/com/eastmanlabs/hamcompanion/winlink/core/`).
+- Copyright (c) 2026 Bub's Garage. MIT License: [PocketPacket-LICENSE.txt](docs/third-party/PocketPacket-LICENSE.txt). The
+  license doesn't cover the HRL and Hamer Radio Labs names and logos, and the app uses none of them as its own.
+
+### wl2k-go and Pat
+- By Martin Hebnes Pedersen, LA5NTA. <https://github.com/la5nta/wl2k-go>, <https://github.com/la5nta/pat>
+- PocketPacket's B2F, secure login, message format and LZHUF are ports of wl2k-go. The LZHUF reference files in
+  `app/src/test/resources/lzhuf/` come from it. The Winlink gateway list is refreshed from the copy Pat publishes.
+- wl2k-go: Copyright (c) 2014-2017 Martin Hebnes Pedersen. MIT License:
+  [wl2k-go-LICENSE.txt](docs/third-party/wl2k-go-LICENSE.txt).
+
+### lzhuf.c
+- LZSS by Haruhiko Okumura, adaptive Huffman coding by Haruyasu Yoshizaki, edited by Kenji Rikitake.
+- "Use, distribute, and modify this program freely". History: [lzhuf-COPYRIGHT.txt](docs/third-party/lzhuf-COPYRIGHT.txt).
+
+### Blue950
+- By Manny Gonzalez. <https://github.com/gonzalu/Blue950>
+- The RT-950 Pro memory format and the Ferrite link code (`radio/rt950/Rt950Codec.kt`, `radio/ferrite/FerriteFrame.kt`,
+  `radio/ferrite/FerriteSession.kt`) are ported from it.
+- Copyright (c) 2026 Manny Gonzalez. MIT License: [Blue950-LICENSE.txt](docs/third-party/Blue950-LICENSE.txt).
+- Blue950 in turn follows MIT-licensed work by:
+  - Nivin Goonesekera, VK3NWG, (c) 2026: <https://github.com/nivingoonesekera/Radtel-RT-950Pro-BLE-bridge-for-CHIRP-and-CPS>
+  - Nathan G. Barguss, 2E0NBS, (c) 2025: <https://github.com/NathanBarguss/Chirp_Radtel-RT-950-Pro>
+
+### MapLibre GL JS
+- Draws the 3D view (`app/src/main/assets/terrain3d/`). <https://maplibre.org/>
+- BSD-3-Clause: [MAPLIBRE-LICENSE.txt](app/src/main/assets/terrain3d/MAPLIBRE-LICENSE.txt).
+
+### Libraries
+| Library | License |
+| --- | --- |
+| [MapLibre Native for Android](https://github.com/maplibre/maplibre-native) | BSD-2-Clause |
+| [AndroidX, Jetpack Compose and Room](https://developer.android.com/jetpack/androidx) | Apache-2.0 |
+| [Kotlin and kotlinx.coroutines](https://kotlinlang.org/) | Apache-2.0 |
+| [Google ML Kit text recognition](https://developers.google.com/ml-kit/terms) | Google's ML Kit terms (not open source) |
+| [Robolectric](https://robolectric.org/) (tests only) | MIT |
+| [JUnit 4](https://junit.org/junit4/) (tests only) | EPL-1.0 |
+
+## Protocols and formats
+
+The app has its own code for these. The projects below documented how the radios and services talk.
+
+### BTECH UV-Pro
+- [benlink](https://github.com/khusmann/benlink) by Kyle Husmann, KC3SLD. Apache-2.0.
+- [HTCommander](https://github.com/Ylianst/HTCommander) by Ylianst. Apache-2.0. Also the method for tuning through a saved channel.
+- [PocketRepeater](https://github.com/BubsGarage/PocketRepeater), Copyright (c) 2026 Bub's Garage. MIT License:
+  [PocketRepeater-LICENSE.txt](docs/third-party/PocketRepeater-LICENSE.txt).
+- Apache License 2.0: [Apache-2.0.txt](docs/third-party/Apache-2.0.txt).
+
+### Baofeng UV-5R Mini
+Channel programming follows the published clone protocol and memory map used by the radio's factory software and by
+[CHIRP](https://github.com/kk7ds/chirp)'s UV-5R Mini driver (`chirp/drivers/baofeng_uv17Pro.py`, GPL). Bluetooth LE details were checked against
+[KREEKET](https://github.com/michalsiman/kreeket) (GPL, a CHIRP fork), F4HXN's Web Bluetooth notes, and PocketRepeater, which uploads the whole clone and
+ends the session with E. No CHIRP or KREEKET source is included; this app reimplements the protocol.
+
+### Firmware projects
+The app talks to radios running these. None of their source is included.
+
+| Firmware | By | License |
+| --- | --- | --- |
+| [Ferrite](https://ferritefw.dev/) | Alex Harvey | PolyForm Noncommercial 1.0.0 |
+| [Hiram](https://github.com/RAD950-Mode/hiram), built from Ferrite | Matt, NQ6N | PolyForm Noncommercial 1.0.0 |
+| [HRL firmware](https://github.com/BubsGarage/hrl-firmware) | Hamer Radio Labs, Bub's Garage | MIT with the Commons Clause and a credit condition |
+| [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini), which HRL is made from | MegaTheLEGEND and contributors | MIT with the Commons Clause and a credit condition |
+
+### Export formats
+- [qdmr](https://dm3mat.darc.de/qdmr/) YAML codeplugs, for RadioFoundry's codeplug editor.
+
+### Winlink
+Ham Companion talks to the Winlink system using its published B2F protocol. It is not affiliated with
+or endorsed by the Winlink Development Team or the Amateur Radio Safety Foundation. Winlink is a
+trademark of ARSFI.
+
+## Data
+
+| Data | Source |
+| --- | --- |
+| Repeaters | [HearHam](https://hearham.com/) |
+| DMR repeaters and talkgroups | [RadioID.net](https://radioid.net/) |
+| Winlink gateways | [Winlink](https://winlink.org/), through Pat's published copy |
+| Packet hubs | [TPRFN network map](https://tprfn.k1ajd.net/) by K1AJD |
+| Packet nodes and BBSes | WW2BSA's Nationwide AX.25 Packet Directory |
+| Callsigns | FCC Universal Licensing System |
+| Airports and airband | FAA NASR (public domain) |
+| APRS digipeaters and iGates, live stations | [APRS-IS](https://www.aprs-is.net/) |
+| HF conditions | [N0NBH, hamqsl.com](https://www.hamqsl.com/solar.html); NOAA Space Weather Prediction Center; [KC2G](https://prop.kc2g.com/) and GIRO ionosondes |
+| Public safety interop channels | CISA National Interoperability Field Operations Guide |
+
+## Maps
+
+- Map tiles: [OpenFreeMap](https://openfreemap.org/), data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
+- Place search: [Nominatim](https://nominatim.org/). Routes: [OSRM](https://project-osrm.org/). Both use OpenStreetMap data.
+- Weather radar: [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/), Iowa State University, from NWS NEXRAD data.
+- Ground heights: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen, with U.S. 3DEP, global GMTED2010 and SRTM data courtesy of the
+  U.S. Geological Survey, ETOPO1 from the U.S. National Oceanic and Atmospheric Administration, Canada data under the Open
+  Government Licence – Canada, and Mexico data from INEGI, Continental relief, 2016.
+- Topo maps you can import: [T.REX Arms Map Server](https://maps.trex-arms.com/). The app also links to [myGMRS](https://mygmrs.com/map).
+
+Something missing or credited wrong? Please [open an issue](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues).

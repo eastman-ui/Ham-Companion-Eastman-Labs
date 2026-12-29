@@ -1,0 +1,763 @@
+package com.eastmanlabs.hamcompanion.map
+
+import android.graphics.Bitmap
+import com.eastmanlabs.hamcompanion.geo.Coverage
+import com.eastmanlabs.hamcompanion.geo.Strength
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.maplibre.android.geometry.LatLngQuad
+import org.maplibre.android.style.sources.ImageSource
+import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
+import org.maplibre.android.style.layers.PropertyFactory.rasterFadeDuration
+import com.eastmanlabs.hamcompanion.ui.theme.kindColor
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.eastmanlabs.hamcompanion.ui.Tag
+import com.eastmanlabs.hamcompanion.geo.nearest
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import android.graphics.RectF
+import com.eastmanlabs.hamcompanion.station.Tone
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.foundation.clickable
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.camera.CameraUpdateFactory
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.launch
+import com.eastmanlabs.hamcompanion.radio.LinkState
+import com.eastmanlabs.hamcompanion.radio.Radio
+import android.widget.Toast
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.text.style.TextOverflow
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.eastmanlabs.hamcompanion.ui.TextButton
+import com.eastmanlabs.hamcompanion.station.APRS_KINDS
+import com.eastmanlabs.hamcompanion.station.airportType
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
+import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
+import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
+import org.maplibre.android.style.layers.PropertyFactory.symbolPlacement
+import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
+import org.maplibre.geojson.LineString
+import org.maplibre.android.style.layers.RasterLayer
+import org.maplibre.android.style.layers.TransitionOptions
+import org.maplibre.android.style.sources.RasterSource
+import android.content.Intent
+import android.net.Uri
+import android.content.pm.PackageManager
+import android.location.LocationListener
+import android.location.LocationManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import com.eastmanlabs.hamcompanion.ui.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eastmanlabs.hamcompanion.geo.Nearby
+import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.hasLocation
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
+import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconOffset
+import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
+import com.eastmanlabs.hamcompanion.station.StationKind
+import androidx.compose.foundation.border
+import com.eastmanlabs.hamcompanion.ui.AlertCard
+import com.eastmanlabs.hamcompanion.ui.SectionLabel
+import com.eastmanlabs.hamcompanion.ui.theme.HamColors
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.location.LocationComponentActivationOptions
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.expressions.Expression.literal
+import org.maplibre.android.style.expressions.Expression.match
+import org.maplibre.android.style.expressions.Expression.stop
+import org.maplibre.android.style.expressions.Expression.switchCase
+import org.maplibre.android.style.expressions.Expression.toBool
+import org.maplibre.android.style.expressions.Expression.toColor
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.HillshadeLayer
+import org.maplibre.android.style.layers.PropertyFactory.hillshadeExaggeration
+import org.maplibre.android.style.layers.PropertyFactory.hillshadeHighlightColor
+import org.maplibre.android.style.layers.PropertyFactory.hillshadeShadowColor
+import org.maplibre.android.style.sources.RasterDemSource
+import org.maplibre.android.style.sources.TileSet
+import com.eastmanlabs.hamcompanion.geo.METERS_PER_FOOT
+import com.eastmanlabs.hamcompanion.geo.SightPath
+import com.eastmanlabs.hamcompanion.geo.TERRAIN_TILES_URL
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleRadius
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.textColor
+import org.maplibre.android.style.layers.PropertyFactory.textField
+import org.maplibre.android.style.layers.PropertyFactory.textFont
+import org.maplibre.android.style.layers.PropertyFactory.textOffset
+import org.maplibre.android.style.layers.PropertyFactory.textSize
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
+
+/** Where a map opens when nothing better is known: the whole continental US. */
+internal val DEFAULT_SPOT = 39.5 to -98.35
+internal const val DEFAULT_ZOOM = 3.0
+
+const val MYGMRS_MAP_URL = "https://mygmrs.com/map"
+
+private fun hex(c: androidx.compose.ui.graphics.Color) = String.format("#%06X", c.toArgb() and 0xFFFFFF)
+
+
+internal fun hasLocation(ctx: Context) =
+    ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MapScreen(
+    vm: MapViewModel, onAddToStaging: (Station) -> Unit, importedMaps: List<ImportedMap> = emptyList(),
+    trackFor: suspend (String) -> List<Pair<Double, Double>> = { emptyList() },
+    onMessage: (via: String, call: String) -> Unit = { _, _ -> },
+) {
+    val st by vm.state.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    val mapPrefs = remember { ctx.getSharedPreferences("map", Context.MODE_PRIVATE) }
+    var showTopo by remember { mutableStateOf(mapPrefs.getBoolean("showTopo", true)) }
+    val selectedId by vm.selectedId.collectAsStateWithLifecycle()
+    val trip by vm.trip.collectAsStateWithLifecycle()
+    val focused by vm.focused.collectAsStateWithLifecycle()
+    val focusLine by vm.focusLine.collectAsStateWithLifecycle()
+    var showHills by remember { mutableStateOf(mapPrefs.getBoolean("showHills", false)) }
+    var showRadar by remember { mutableStateOf(mapPrefs.getBoolean("showRadar", false)) }
+    val radar = remember(showRadar) { if (showRadar) RadarState(mapPrefs) else null }
+    radar?.let { RadarUpdates(it) }
+    val sight = vm.sight.collectAsStateWithLifecycle().value?.takeIf { it.station.id == selectedId }
+    val heights = remember { SightHeights(mapPrefs) }
+    var myFeet by remember { mutableStateOf(heights.mine) }
+    var stationFeet by remember(sight?.station?.id) { mutableStateOf(sight?.let { heights.of(it.station) } ?: 30) }
+    var show3d by remember(sight?.station?.id) { mutableStateOf(false) }
+    val cover = vm.coverage.collectAsStateWithLifecycle().value?.takeIf { it.station.id == selectedId }
+    val tapped by vm.tapped.collectAsStateWithLifecycle()
+    val coverPrefs = remember { CoveragePrefs(mapPrefs, heights) }
+    var coverChoice by remember(cover?.station?.id) { mutableStateOf(cover?.let { coverPrefs.of(it.station) }) }
+    var coverage by remember(cover?.station?.id) { mutableStateOf<Coverage?>(null) }
+    LaunchedEffect(cover, coverChoice) {
+        val area = cover?.area ?: return@LaunchedEffect; val choice = coverChoice ?: return@LaunchedEffect
+        if (coverage != null) delay(400) // wait for the typing to stop
+        coverage = area.coverage(choice.setup(), cover.station.outputMhz)
+    }
+    val sightPath = remember(sight, myFeet, stationFeet) {
+        sight?.ground?.sight(myFeet * METERS_PER_FOOT, stationFeet * METERS_PER_FOOT, sight.station.outputMhz)
+    }
+    var permitted by remember { mutableStateOf(hasLocation(ctx)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permitted = hasLocation(ctx) }
+    LaunchedEffect(Unit) { vm.refreshAsOf(); if (!permitted) ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+    LocationUpdates(permitted) { lat, lon -> vm.onLocation(lat, lon) }
+
+    if (show3d && sight?.ground != null && sightPath != null)
+        Terrain3dDialog(sight.station.callsign ?: freqLabel(sight.station.outputMhz), sight.ground, sightPath,
+            onePerAirport(st.nearby.map { it.station }) { it }.filter { it.id != sight.station.id && it.hasLocation }) { show3d = false }
+
+    // Map gets the screen by default: search/filters folded behind a button, Nearby slid down to its title.
+    var showSearch by rememberSaveable { mutableStateOf(false) }
+    val sheet = rememberBottomSheetScaffoldState()
+    val scope = rememberCoroutineScope()
+    BottomSheetScaffold(
+        scaffoldState = sheet,
+        sheetPeekHeight = 44.dp,
+        sheetContainerColor = HamColors.Panel,
+        sheetDragHandle = { Box(Modifier.padding(vertical = 6.dp).size(width = 36.dp, height = 4.dp).background(HamColors.Border, RoundedCornerShape(2.dp))) },
+        sheetContent = { NearbySheet(st, onAddToStaging) { vm.selectedId.value = it; scope.launch { sheet.bottomSheetState.partialExpand() } } },
+    ) { pad ->
+        val filterMenu = @Composable {
+            FilterMenuButton(vm.kindsAvailable, st.filters, st.bands, onKinds = vm::setFilters, onBand = vm::toggleBand,
+                topo = showTopo.takeIf { importedMaps.isNotEmpty() },
+                onTopo = { showTopo = !showTopo; mapPrefs.edit().putBoolean("showTopo", showTopo).apply() },
+                hills = showHills,
+                onHills = { showHills = !showHills; mapPrefs.edit().putBoolean("showHills", showHills).apply() },
+                radar = showRadar,
+                onRadar = { showRadar = !showRadar; mapPrefs.edit().putBoolean("showRadar", showRadar).apply() },
+                onClearTrip = vm::clearTrip.takeIf { trip != null })
+        }
+        Box(Modifier.padding(pad).fillMaxSize()) {
+            // A match stepped to can be farther away than the 200 stations drawn.
+            val drawn = st.nearby.map { it.station } + listOfNotNull(st.matches.firstOrNull { m -> m.id == selectedId && st.nearby.none { it.station.id == m.id } })
+            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar)
+            val stepper = @Composable {
+                if (st.query.isNotBlank()) MatchStepper(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) }
+            }
+            if (!showSearch) Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SmallFloatingActionButton(onClick = { showSearch = true }, containerColor = HamColors.Panel) {
+                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = HamColors.Text)
+                }
+                if (st.query.isNotBlank()) Tag("\"${st.query}\"", HamColors.Accent)
+                if (trip != null) Tag("Trip", HamColors.Blue)
+            }
+            Box(Modifier.background(HamColors.Panel, RoundedCornerShape(16.dp))) { stepper() }
+            radar?.let { RadarBar(it) }
+            }
+            if (!showSearch) Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { filterMenu() }
+            // Solid floating card so the search box and chips stay readable over the map.
+            if (showSearch) Column(Modifier.fillMaxWidth().padding(10.dp)
+                .background(HamColors.Panel, RoundedCornerShape(16.dp))
+                .border(1.dp, HamColors.Border, RoundedCornerShape(16.dp)).padding(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = st.query, onValueChange = vm::onQuery, singleLine = true,
+                        placeholder = { Text("Callsign, frequency or town", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f),
+                    )
+                    filterMenu()
+                    IconButton(onClick = { showSearch = false }) { Icon(Icons.Filled.Close, contentDescription = "Hide search") }
+                }
+                stepper()
+                radar?.let { RadarBar(it, Modifier.padding(top = 8.dp)) }
+            }
+            (st.nearby.firstOrNull { it.station.id == selectedId }
+                ?: (trip?.second.orEmpty() + listOfNotNull(focused)).firstOrNull { it.id == selectedId }
+                    ?.let { nearest(listOf(it), st.myLat, st.myLon, 1).first() })?.let { n ->
+                // Not modal: the map stays pannable and the card only closes with its close button.
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                    LocateButton(permitted, Modifier.padding(16.dp)) { lat, lon -> vm.locate(lat, lon) }
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp)
+                        .background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
+                        .heightIn(max = 300.dp).padding(top = 10.dp)) {
+                        if (sight != null) Box(Modifier.verticalScroll(rememberScrollState())) { SightPanel(sight, sightPath, myFeet, stationFeet,
+                            onMyFeet = { myFeet = it; heights.mine = it }, onStationFeet = { stationFeet = it; heights.set(sight.station, it) },
+                            onBack = vm::closeLineOfSight, on3d = { show3d = true }) }
+                        else if (cover != null) Box(Modifier.verticalScroll(rememberScrollState())) { CoveragePanel(cover, coverChoice ?: coverPrefs.of(cover.station), coverage, st.myLat?.let { a -> st.myLon?.let { a to it } }, tapped,
+                            onChoice = { coverChoice = it; coverPrefs.save(cover.station, it); heights.set(cover.station, it.feet) }, onBack = vm::closeCoverage) }
+                        else StationCard(n, airportFrequencies(st.nearby.map { it.station }, n.station.callsign),
+                            onMessage = { via, call -> vm.clearFocus(); onMessage(via, call) }, onAdd = { onAddToStaging(it); vm.clearFocus() },
+                            onSight = { vm.lineOfSight(n.station) }, onCoverage = { vm.showCoverage(n.station) })
+                        IconButton(onClick = vm::clearFocus, modifier = Modifier.align(Alignment.TopEnd)) {
+                            Icon(Icons.Filled.Close, contentDescription = "Close")
+                        }
+                    }
+                }
+            } ?: LocateButton(permitted, Modifier.align(Alignment.BottomEnd).padding(16.dp)) { lat, lon -> vm.locate(lat, lon) }
+        }
+    }
+}
+
+/** Centres the map on the radio's GPS if a UV-Pro is connected and has a fix, else on the phone's location. */
+@SuppressLint("MissingPermission")
+@Composable
+private fun LocateButton(permitted: Boolean, modifier: Modifier, onFix: (Double, Double) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    SmallFloatingActionButton(
+        onClick = {
+            if (busy) return@SmallFloatingActionButton
+            busy = true
+            scope.launch {
+                val link = Radio.link(ctx)
+                val radio = if (link.connectionState.value == LinkState.Connected)
+                    runCatching { withTimeout(4_000) { link.position() } }.getOrNull() else null
+                val fix = radio ?: if (permitted) phoneLocation(ctx) else null
+                busy = false
+                when {
+                    fix != null -> {
+                        onFix(fix.first, fix.second)
+                        Toast.makeText(ctx, if (radio != null) "Radio GPS" else "Phone location", Toast.LENGTH_SHORT).show()
+                    }
+                    !permitted -> Toast.makeText(ctx, "Allow location in Android settings, or connect a UV-Pro with GPS", Toast.LENGTH_LONG).show()
+                    else -> Toast.makeText(ctx, "No location yet — try again outside", Toast.LENGTH_SHORT).show()
+                }
+            }
+        },
+        modifier = modifier, containerColor = HamColors.Panel,
+    ) { Icon(Icons.Filled.MyLocation, contentDescription = "Go to my location", tint = HamColors.Blue) }
+}
+
+/** A fresh phone fix (GPS or network) within 10 s, else the last known one. */
+@SuppressLint("MissingPermission")
+internal suspend fun phoneLocation(ctx: Context): Pair<Double, Double>? {
+    if (!hasLocation(ctx)) return null
+    val lm = ctx.getSystemService(LocationManager::class.java) ?: return null
+    val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        .firstOrNull { lm.allProviders.contains(it) && lm.isProviderEnabled(it) } ?: return null
+    val fresh = withTimeoutOrNull(10_000) {
+        suspendCancellableCoroutine<android.location.Location?> { c ->
+            val cancel = android.os.CancellationSignal()
+            c.invokeOnCancellation { cancel.cancel() }
+            lm.getCurrentLocation(provider, cancel, ctx.mainExecutor) { c.resume(it) }
+        }
+    }
+    val l = fresh ?: lm.getLastKnownLocation(provider) ?: return null
+    return l.latitude to l.longitude
+}
+
+@Composable
+private fun NearbySheet(st: MapState, onAdd: (Station) -> Unit, onOpen: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        SectionLabel("Nearby", top = 0.dp)
+        if (StationKind.Gmrs in st.filters) {
+            val ctx = LocalContext.current
+            // myGMRS terms forbid bulk copying, so we link out; frequencies/tones need your myGMRS login there.
+            OutlinedButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MYGMRS_MAP_URL))) }) {
+                Text("Find GMRS repeaters on myGMRS")
+            }
+        }
+        st.emptyReason?.let { Text(it, Modifier.padding(vertical = 16.dp)) }
+        LazyColumn { items(onePerAirport(st.nearby) { it.station }, key = { it.station.id }) { Box(Modifier.clickable { onOpen(it.station.id) }) { NearbyRow(it, onAdd) }; HorizontalDivider(color = HamColors.Border) } }
+    }
+}
+
+@Composable
+private fun NearbyRow(n: Nearby, onAdd: (Station) -> Unit) {
+    val s = n.station
+    if (s.kind in APRS_KINDS) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+            Text("${s.callsign} · APRS${if (s.kind == StationKind.AprsDigi) " digi" else if (s.kind == StationKind.AprsIgate) " iGate" else ""} · ${distanceLabel(n.miles, n.compass)}",
+                color = HamColors.Green, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            s.notes?.let { Text(it, color = HamColors.Text, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+        return
+    }
+    // Compact single-line rows so more fit on screen; long text is cut with "…" instead of wrapping letter by letter.
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(freqLabel(s.outputMhz), color = kindColor(s.kind), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, softWrap = false)
+                Text(listOfNotNull(offsetLabel(s), s.mode.takeIf { it != "FM" }).joinToString(" · "), color = HamColors.Secondary,
+                    fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(if (s.kind == StationKind.Airport) "${s.callsign} · ${s.notes?.split(" · ")?.getOrNull(1).orEmpty()} · ${distanceLabel(n.miles, n.compass)}"
+                else "${s.callsign ?: "?"} · ${toneLabel(s.txTone)} · ${distanceLabel(n.miles, n.compass)}", color = HamColors.Text,
+                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            s.city?.let { Text(it, color = HamColors.Secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        if (com.eastmanlabs.hamcompanion.station.bandOf(s.outputMhz) != com.eastmanlabs.hamcompanion.station.Band.Hf) // no HF radios to program
+            OutlinedButton(onClick = { onAdd(s) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                modifier = Modifier.height(32.dp)) { Text("+ Radio", fontSize = 12.sp) }
+    }
+}
+
+@SuppressLint("MissingPermission")
+@Composable
+private fun LocationUpdates(permitted: Boolean, onFix: (Double, Double) -> Unit) {
+    val ctx = LocalContext.current
+    DisposableEffect(permitted) {
+        val lm = ctx.getSystemService(LocationManager::class.java)
+        val listener = LocationListener { onFix(it.latitude, it.longitude) }
+        if (permitted && lm != null) {
+            val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .firstOrNull { lm.allProviders.contains(it) }
+            provider?.let {
+                lm.getLastKnownLocation(it)?.let { l -> onFix(l.latitude, l.longitude) }
+                lm.requestLocationUpdates(it, 10_000L, 25f, listener, ctx.mainLooper)
+            }
+        }
+        onDispose { lm?.removeUpdates(listener) }
+    }
+}
+
+@SuppressLint("MissingPermission")
+@Composable
+private fun StationMap(
+    stations: List<Station>, permitted: Boolean, vm: MapViewModel, imported: List<ImportedMap>,
+    trackFor: suspend (String) -> List<Pair<Double, Double>>,
+    trip: Pair<List<com.eastmanlabs.hamcompanion.trip.LatLon>, List<Station>>?,
+    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?,
+) {
+    val ctx = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val mapView = remember { darkMapView(ctx) }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs); mapView.onPause(); mapView.onStop(); mapView.onDestroy() }
+    }
+    LaunchedEffect(mapView) {
+        mapView.getMapAsync { m ->
+            map = m
+            // Filter button sits top-right; keep the compass (shown when rotated) below it.
+            m.uiSettings.setCompassMargins(0, (72 * mapView.resources.displayMetrics.density).toInt(), (16 * mapView.resources.displayMetrics.density).toInt(), 0)
+            val (lat, lon, zoom) = vm.startCamera() ?: Triple(DEFAULT_SPOT.first, DEFAULT_SPOT.second, DEFAULT_ZOOM)
+            m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build()
+            m.addOnMapClickListener { p ->
+                val pt = m.projection.toScreenLocation(p)
+                val hit = m.queryRenderedFeatures(RectF(pt.x - 24, pt.y - 24, pt.x + 24, pt.y + 24), "trip-dots", "station-dots").firstOrNull()
+                hit?.getStringProperty("id")?.let { vm.selectedId.value = it; true } ?: run { vm.tapped.value = p.latitude to p.longitude; false }
+            }
+            m.addOnCameraIdleListener {
+                val b = m.projection.visibleRegion.latLngBounds
+                vm.onCameraMoved(b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast)
+                m.cameraPosition.target?.let { t -> vm.onCameraIdle(t.latitude, t.longitude, m.cameraPosition.zoom) }
+            }
+            m.setStyle(Style.Builder().fromUri(MAP_STYLE_URL)) { s ->
+                s.addSource(GeoJsonSource("tracks"))
+                s.addLayer(LineLayer("track-lines", "tracks").withProperties(lineColor(hex(HamColors.Green)), lineWidth(2f), lineOpacity(0.7f)))
+                s.addSource(GeoJsonSource("stations"))
+                s.addLayer(SymbolLayer("station-dots", "stations").withProperties(
+                    iconImage(get("kind")), iconAllowOverlap(true), iconIgnorePlacement(true),
+                    iconOffset(switchCase(toBool(get("aside")), literal(arrayOf(ASIDE_DP, -ASIDE_DP)), literal(arrayOf(0f, 0f)))),
+                ))
+                s.addLayer(SymbolLayer("station-labels", "stations").withProperties(
+                    textField(get("label")), textSize(11f), textColor(hex(HamColors.Text)),
+                    textFont(arrayOf("Noto Sans Regular")),
+                    // In text sizes, so the name moves along with its icon.
+                    textOffset(switchCase(toBool(get("aside")), literal(arrayOf(ASIDE_DP / 11f, 1.6f - ASIDE_DP / 11f)), literal(arrayOf(0f, 1.6f)))),
+                ))
+                s.addSource(GeoJsonSource("trip-route"))
+                s.addLayerBelow(LineLayer("trip-line", "trip-route").withProperties(lineColor(hex(HamColors.Blue)), lineWidth(4f), lineOpacity(0.85f)), "station-dots")
+                s.addSource(GeoJsonSource("trip-stations"))
+                s.addLayer(CircleLayer("trip-dots", "trip-stations").withProperties(
+                    circleRadius(8f), circleColor(hex(HamColors.Amber)), circleStrokeWidth(2.5f), circleStrokeColor(hex(HamColors.Text)),
+                ))
+                s.addLayer(SymbolLayer("trip-labels", "trip-stations").withProperties(
+                    textField(get("label")), textSize(12f), textColor(hex(HamColors.Amber)),
+                    textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.4f)),
+                ))
+                s.addSource(GeoJsonSource("focus-line"))
+                s.addLayer(LineLayer("focus-line", "focus-line").withProperties(
+                    lineColor(hex(HamColors.Green)), lineWidth(3f), lineDasharray(arrayOf(2f, 1.5f))))
+                s.addLayer(SymbolLayer("focus-label", "focus-line").withProperties(
+                    textField(get("label")), textSize(14f), textColor(hex(HamColors.Green)), textHaloColor(hex(HamColors.Background)),
+                    textHaloWidth(2f), textFont(arrayOf("Noto Sans Regular")), symbolPlacement("line-center")))
+                s.addSource(GeoJsonSource("sight"))
+                s.addLayerBelow(LineLayer("sight-line", "sight").withProperties(lineColor(toColor(get("color"))), lineWidth(5f)), "station-dots")
+                s.addSource(GeoJsonSource("sight-worst"))
+                s.addLayer(CircleLayer("sight-worst", "sight-worst").withProperties(
+                    circleRadius(7f), circleColor(toColor(get("color"))), circleStrokeWidth(2f), circleStrokeColor(hex(HamColors.Text))))
+                s.addSource(GeoJsonSource("cover-spot"))
+                s.addLayer(CircleLayer("cover-spot", "cover-spot").withProperties(
+                    circleRadius(6f), circleColor(hex(HamColors.Background)), circleStrokeWidth(3f), circleStrokeColor(hex(HamColors.Text))))
+                style = s
+            }
+        }
+    }
+    LaunchedEffect(map) {
+        val m = map ?: return@LaunchedEffect
+        vm.camera.collect { a ->
+            m.easeCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.from(a.north, a.east, a.south, a.west), 60), 800)
+        }
+    }
+    LaunchedEffect(style, permitted) {
+        val s = style ?: return@LaunchedEffect
+        val m = map ?: return@LaunchedEffect
+        if (permitted && !m.locationComponent.isLocationComponentActivated) {
+            m.locationComponent.activateLocationComponent(LocationComponentActivationOptions.builder(ctx, s).build())
+            m.locationComponent.isLocationComponentEnabled = true
+            if (!vm.hasCameraTarget && vm.startCamera() == null) m.locationComponent.lastKnownLocation?.let { m.cameraPosition = CameraPosition.Builder().target(LatLng(it.latitude, it.longitude)).zoom(11.0).build() }
+        }
+    }
+    LaunchedEffect(style, imported) {
+        val s = style ?: return@LaunchedEffect
+        s.layers.filter { it.id.startsWith("imp-") }.forEach { s.removeLayer(it) }
+        s.sources.filter { it.id.startsWith("imp-") }.forEach { s.removeSource(it) }
+        // Raster MBTiles (e.g. T.REX Arms ATAK export) drawn above the base map, below station dots.
+        imported.forEachIndexed { i, m ->
+            s.addSource(RasterSource("imp-$i", "mbtiles://${m.file.absolutePath}", 256))
+            s.addLayerBelow(RasterLayer("imp-$i", "imp-$i"), "track-lines") // under every app layer (trip, tracks, dots)
+        }
+    }
+    LaunchedEffect(style, stations) {
+        // Short tracks for the 20 most recent moving APRS stations in view.
+        val src = style?.getSourceAs<GeoJsonSource>("tracks") ?: return@LaunchedEffect
+        val lines = stations.filter { it.kind in APRS_KINDS }.take(20).mapNotNull { st ->
+            trackFor(st.callsign ?: return@mapNotNull null).takeIf { it.size >= 2 }
+                ?.let { pts -> Feature.fromGeometry(LineString.fromLngLats(pts.map { (lat, lon) -> Point.fromLngLat(lon, lat) })) }
+        }
+        src.setGeoJson(FeatureCollection.fromFeatures(lines))
+    }
+    val aside = remember(stations, me) { besideMe(stations, me) }
+    LaunchedEffect(style, stations, aside) {
+        val src = style?.getSourceAs<GeoJsonSource>("stations") ?: return@LaunchedEffect
+        src.setGeoJson(FeatureCollection.fromFeatures(stations.map {
+            Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply {
+                addStringProperty("id", it.id); addStringProperty("kind", it.kind.name); addStringProperty("label", it.callsign ?: freqLabel(it.outputMhz))
+                addBooleanProperty("aside", it.id in aside)
+            }
+        }))
+    }
+    LaunchedEffect(style, trip) {
+        val s = style ?: return@LaunchedEffect
+        val (pts, picks) = trip ?: (emptyList<com.eastmanlabs.hamcompanion.trip.LatLon>() to emptyList())
+        s.getSourceAs<GeoJsonSource>("trip-route")?.setGeoJson(FeatureCollection.fromFeatures(
+            if (pts.size < 2) emptyList() else listOf(Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) })))))
+        s.getSourceAs<GeoJsonSource>("trip-stations")?.setGeoJson(FeatureCollection.fromFeatures(picks.map {
+            Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply {
+                addStringProperty("id", it.id); addStringProperty("label", it.callsign ?: freqLabel(it.outputMhz))
+            }
+        }))
+    }
+    // Recolour dots when the icon pack or theme changes in More → Appearance.
+    val glyphs = StationKind.entries.associateWith { rememberVectorPainter(kindIcon(it)) }
+    val density = LocalDensity.current
+    LaunchedEffect(style, HamColors.iconPack, HamColors.palette) {
+        val s = style ?: return@LaunchedEffect
+        StationKind.entries.forEach { s.addImage(it.name, markerBitmap(glyphs.getValue(it), kindColor(it), HamColors.Background, density)) }
+    }
+    LaunchedEffect(style, focusLine) {
+        val src = style?.getSourceAs<GeoJsonSource>("focus-line") ?: return@LaunchedEffect
+        src.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(focusLine?.let { f ->
+            Feature.fromGeometry(LineString.fromLngLats(listOf(Point.fromLngLat(f.from.second, f.from.first), Point.fromLngLat(f.to.second, f.to.first))))
+                .apply { addStringProperty("label", f.label) }
+        })))
+    }
+    LaunchedEffect(style, sight) {
+        val s = style ?: return@LaunchedEffect
+        s.getSourceAs<GeoJsonSource>("sight")?.setGeoJson(FeatureCollection.fromFeatures(sight?.runs().orEmpty().map { (c, pts) ->
+            Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) })).apply { addStringProperty("color", hex(clearanceColor(c))) }
+        }))
+        s.getSourceAs<GeoJsonSource>("sight-worst")?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(sight?.worst?.let {
+            Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply { addStringProperty("color", hex(clearanceColor(sight.verdict))) }
+        })))
+    }
+    LaunchedEffect(style, hills) {
+        val s = style ?: return@LaunchedEffect
+        if (!hills) { s.removeLayer("hills"); s.removeSource("hills"); return@LaunchedEffect }
+        if (s.getSource("hills") != null) return@LaunchedEffect
+        s.addSource(RasterDemSource("hills", TileSet("2.1.0", TERRAIN_TILES_URL).apply { encoding = "terrarium"; setMaxZoom(13f) }, 256))
+        // The base map is nearly black, so slopes facing the light have to do most of the work.
+        val layer = HillshadeLayer("hills", "hills").withProperties(hillshadeExaggeration(0.6f),
+            hillshadeHighlightColor(arrayOf("rgba(255,255,255,0.35)")), hillshadeShadowColor(arrayOf("rgba(0,0,0,0.8)")))
+        // Under the place names of the base map.
+        s.addLayerBelow(layer, s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines")
+    }
+    LaunchedEffect(style, coverage, HamColors.palette) {
+        val s = style ?: return@LaunchedEffect
+        val c = coverage
+        if (c == null) { s.removeLayer("coverage"); s.removeSource("coverage"); return@LaunchedEffect }
+        val colors = Strength.entries.map { coverageColor(it).toArgb() }
+        val picture = withContext(Dispatchers.Default) {
+            Bitmap.createBitmap(c.pixels(COVERAGE_PIXELS) { it?.let { l -> colors[l.ordinal] } ?: 0 }, COVERAGE_PIXELS, COVERAGE_PIXELS, Bitmap.Config.ARGB_8888)
+        }
+        val corners = LatLngQuad(LatLng(c.north, c.west), LatLng(c.north, c.east), LatLng(c.south, c.east), LatLng(c.south, c.west))
+        val old = s.getSourceAs<ImageSource>("coverage")
+        if (old != null) { old.setCoordinates(corners); old.setImage(picture); return@LaunchedEffect }
+        s.addSource(ImageSource("coverage", corners, picture))
+        // Under the place names, so towns can still be read.
+        s.addLayerBelow(RasterLayer("coverage", "coverage").withProperties(rasterOpacity(COVERAGE_OPACITY), rasterFadeDuration(0f)), s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines")
+    }
+    LaunchedEffect(style, radar, radar?.latest, radar?.playing, imported) {
+        val s = style ?: return@LaunchedEffect
+        val latest = radar?.latest
+        val wanted = if (latest == null) emptyList() else if (radar.playing) radarFrames(latest) else listOf(latest)
+        radar?.frame = null
+        s.layers.map { it.id }.filter { it.startsWith("radar-") }.forEach { s.removeLayer(it) }
+        val ids = wanted.map { "radar-$it" }
+        s.sources.map { it.id }.filter { it.startsWith("radar-") && it !in ids }.forEach { s.removeSource(it) }
+        // Under the place names, but over an imported map, which covers those.
+        val above = if (imported.isNotEmpty()) "track-lines" else s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines"
+        val layers = wanted.map { t ->
+            val id = "radar-$t"
+            if (s.getSource(id) == null) s.addSource(RasterSource(id, TileSet("2.1.0", radarTiles(t)).apply { setMaxZoom(RADAR_MAX_ZOOM) }, 256))
+            // A fully clear layer wouldn't fetch its tiles, so waiting pictures are only nearly clear.
+            RasterLayer(id, id).withProperties(rasterOpacity(if (t == latest) RADAR_OPACITY else RADAR_WAITING), rasterFadeDuration(0f))
+                .apply { rasterOpacityTransition = TransitionOptions(0, 0) }.also { s.addLayerBelow(it, above) }
+        }
+        if (radar?.playing != true || latest == null) return@LaunchedEffect
+        // Have every picture first: a missing one would look like the rain had stopped.
+        radar.loading = true
+        try { withTimeoutOrNull(RADAR_LOAD_MS) { mapView.awaitIdle() } } finally { radar.loading = false }
+        var shown = layers.lastIndex
+        while (true) {
+            val next = (shown + 1) % layers.size
+            layers[next].setProperties(rasterOpacity(RADAR_OPACITY)); layers[shown].setProperties(rasterOpacity(RADAR_WAITING))
+            shown = next; radar.frame = wanted[next]
+            delay(if (next == layers.lastIndex) 1_500 else 450)
+        }
+    }
+    LaunchedEffect(style, spot) {
+        style?.getSourceAs<GeoJsonSource>("cover-spot")?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(spot?.let { Feature.fromGeometry(Point.fromLngLat(it.second, it.first)) })))
+    }
+    AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+}
+
+private const val RADAR_OPACITY = 0.6f
+private const val RADAR_WAITING = 0.001f
+private const val RADAR_LOAD_MS = 10_000L
+
+/** The base map is dark, so the view is too until it loads; MapLibre's own is light beige. */
+internal fun darkMapView(ctx: Context) = MapView(ctx, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(ctx).foregroundLoadColor(MAP_LOADING_COLOR))
+    .apply { onCreate(null) }
+private const val MAP_LOADING_COLOR = 0xFF0C0C0C.toInt()
+
+/** Returns when the map has fetched and drawn everything it wants. */
+private suspend fun MapView.awaitIdle() = suspendCancellableCoroutine<Unit> { c ->
+    lateinit var l: MapView.OnDidBecomeIdleListener
+    l = MapView.OnDidBecomeIdleListener { removeOnDidBecomeIdleListener(l); if (c.isActive) c.resume(Unit) }
+    addOnDidBecomeIdleListener(l)
+    c.invokeOnCancellation { post { removeOnDidBecomeIdleListener(l) } }
+}
+
+/** One station: details that scroll if they're long, and the buttons always in view below them. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun StationCard(
+    n: Nearby, airport: List<Station>, onMessage: (via: String, call: String) -> Unit, onAdd: (Station) -> Unit, onSight: () -> Unit, onCoverage: () -> Unit,
+) {
+    val s = n.station
+    // Airports and DMR repeaters have an add button on each of their channels instead.
+    val single = s.kind != StationKind.Airport && s.kind != StationKind.Dmr
+    val addable = single && s.kind !in APRS_KINDS && com.eastmanlabs.hamcompanion.station.bandOf(s.outputMhz) != com.eastmanlabs.hamcompanion.station.Band.Hf
+    Column {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { StationDetail(n, airport, onAdd) }
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (addable) Button(onClick = { onAdd(s) }) { Text("+ Radio", maxLines = 1) }
+            else if (single) s.callsign?.let { call ->
+                Button(onClick = { onMessage("aprs", call) }) { Text("APRS message", maxLines = 1) }
+                OutlinedButton(onClick = { onMessage("winlink", call) }) { Text("Winlink email", maxLines = 1) }
+            }
+            if (canCheckSight(s)) {
+                OutlinedButton(onClick = onSight) { Text("Line of sight", maxLines = 1) }
+                OutlinedButton(onClick = onCoverage) { Text("Coverage", maxLines = 1) }
+            }
+        }
+    }
+}
+
+/** Everything we know about one station. */
+@Composable
+private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) -> Unit) {
+    val s = n.station
+    val aprs = s.kind in APRS_KINDS
+    val kind = kindLabel(s.kind)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+        Text(kind.uppercase(), color = HamColors.Secondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+        if (s.kind == StationKind.Airport) { AirportDetail(n, airport.ifEmpty { listOf(s) }, onAdd); return@Column }
+        if (s.kind == StationKind.Dmr) { DmrDetail(n, onAdd); return@Column }
+        Row(Modifier.padding(end = 40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (aprs) s.callsign ?: "?" else freqLabel(s.outputMhz), fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                color = kindColor(s.kind), maxLines = 1, modifier = Modifier.alignByBaseline())
+            if (!aprs) s.callsign?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline()) }
+        }
+        if (!aprs) Text(listOfNotNull(offsetLabel(s).ifEmpty { "simplex" }, toneLabel(s.txTone),
+            "receive ${toneLabel(s.rxTone)}".takeIf { s.rxTone != Tone.None && s.rxTone != s.txTone }, s.mode).joinToString(" · "), fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+        listOfNotNull(distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, s.city).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp) }
+        if (!s.hasLocation) Text("Not on the map: the directory has no real position for it", color = HamColors.Secondary, fontSize = 12.sp)
+        Text("Data: ${if (s.source == com.eastmanlabs.hamcompanion.station.MY_SOURCE) "added by you" else s.source} · ${s.asOf}", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
+        s.notes?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = HamColors.Text) }
+    }
+}
+
+/** An airport and all its frequencies (AM, receive only), each addable to the Radio list. */
+@Composable
+private fun AirportDetail(n: Nearby, freqs: List<Station>, onAdd: (Station) -> Unit) {
+    val s = n.station
+    Text(s.callsign ?: "?", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = kindColor(s.kind))
+    Text(s.notes?.split(" · ")?.getOrNull(1).orEmpty(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    Text(listOfNotNull(s.city, distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, "AM · receive only").joinToString(" · "),
+        color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+    freqs.forEach { f ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(f.airportType, color = HamColors.Secondary, fontSize = 14.sp, modifier = Modifier.width(72.dp))
+            Column(Modifier.weight(1f)) {
+                Text(freqLabel(f.outputMhz), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                f.notes?.split(" · ")?.getOrNull(2)?.let { Text(it, color = HamColors.Secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            OutlinedButton(onClick = { onAdd(f) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                modifier = Modifier.height(32.dp)) { Text("+ Radio", fontSize = 12.sp) }
+        }
+    }
+    Text("Data: ${s.source} · ${s.asOf}", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+}
+
+/** A DMR repeater: color code, network, and one addable channel per talkgroup and slot. */
+@Composable
+private fun DmrDetail(n: Nearby, onAdd: (Station) -> Unit) {
+    val s = n.station
+    val channels = remember(s.id) { com.eastmanlabs.hamcompanion.station.dmrChannels(s) }
+    val first = channels.firstNotNullOfOrNull { com.eastmanlabs.hamcompanion.station.dmrTarget(it) }
+    Text(freqLabel(s.outputMhz), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = kindColor(s.kind))
+    s.callsign?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+    val network = channels.firstOrNull()?.notes?.lineSequence()?.firstOrNull { it.startsWith("Network: ") }?.removePrefix("Network: ")
+    Text(listOfNotNull("DMR", first?.let { "CC${it.colorCode}" }, offsetLabel(s).ifEmpty { null }, network,
+        distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, s.city, "not on the map: no real position in the directory".takeIf { !s.hasLocation }).joinToString(" · "),
+        color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+    if (first?.guess == true) Text("No talkgroup list published for this repeater. TG 9 on slot 2 (local) is a guess: check with the repeater's owner.",
+        color = HamColors.Amber, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    channels.forEach { c ->
+        val t = com.eastmanlabs.hamcompanion.station.dmrTarget(c) ?: return@forEach
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("TS${t.slot}", color = HamColors.Secondary, fontSize = 14.sp, modifier = Modifier.width(44.dp))
+            Column(Modifier.weight(1f)) {
+                Text("TG ${t.tg}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(t.name, color = HamColors.Secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            OutlinedButton(onClick = { onAdd(c) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                modifier = Modifier.height(32.dp)) { Text("+ Radio", fontSize = 12.sp) }
+        }
+    }
+    if (channels.size > 1) Button(onClick = { channels.forEach(onAdd) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("+ Add all ${channels.size} talkgroups") }
+    Text("Talkgroups: RadioID.net · ${com.eastmanlabs.hamcompanion.station.DmrIndex.asOf ?: "bundled"}", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+}
