@@ -1,3 +1,5 @@
+// The Bluetooth connection follows PocketPacket BtTnc.java (MIT, Copyright (c) 2026 Bub's Garage,
+// https://github.com/BubsGarage/PocketPacket). See THIRD-PARTY-NOTICES.md.
 package com.eastmanlabs.hamcompanion.radio.uv5rmini
 
 import android.Manifest

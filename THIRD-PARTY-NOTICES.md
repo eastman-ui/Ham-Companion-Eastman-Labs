@@ -10,8 +10,17 @@ all of it. License texts are in [docs/third-party](docs/third-party/).
 - Used for AX.25 connected mode (Winlink by radio and the packet terminal), the Winlink B2F session, message format and
   LZHUF (`app/src/main/java/com/eastmanlabs/hamcompanion/winlink/core/`), and their tests
   (`app/src/test/java/com/eastmanlabs/hamcompanion/winlink/core/`).
+- Winlink over the internet (`winlink/TelnetTransport.kt`) and the mail exchange in `winlink/WinlinkSession.kt` are adapted
+  from its `WinlinkEngine.java`. The UV-5R Mini's packet link (`radio/uv5rmini/HrlTncLink.kt`) follows its `BtTnc.java`.
 - Copyright (c) 2026 Bub's Garage. MIT License: [PocketPacket-LICENSE.txt](docs/third-party/PocketPacket-LICENSE.txt). The
   license doesn't cover the HRL and Hamer Radio Labs names and logos, and the app uses none of them as its own.
+
+### APRS2TAK
+- By Bub's Garage (Hamer Radio Labs). <https://github.com/BubsGarage/APRS2TAK>, commit 539724204b3e.
+- The ATAK code in `app/src/main/java/com/eastmanlabs/hamcompanion/atak/` is ported from it to Kotlin, with changes: the
+  local TAK server (`LocalTak.kt`), the map markers and APRS icon paths (`Cot.kt`), and sending to other ATAK devices on
+  the same Wi-Fi (`AtakService.kt`).
+- Copyright (c) 2026 BubsGarage. MIT License: [APRS2TAK-LICENSE.txt](docs/third-party/APRS2TAK-LICENSE.txt).
 
 ### wl2k-go and Pat
 - By Martin Hebnes Pedersen, LA5NTA. <https://github.com/la5nta/wl2k-go>, <https://github.com/la5nta/pat>

@@ -114,6 +114,7 @@ Without it, `assembleRelease` builds an unsigned APK.
 Ham Companion is built on other people's work. The main ones:
 
 - **[PocketPacket](https://github.com/BubsGarage/PocketPacket)** (Bub's Garage, MIT): the packet and Winlink engine
+- **[APRS2TAK](https://github.com/BubsGarage/APRS2TAK)** (Bub's Garage, MIT): ATAK sharing and the APRS symbols in ATAK
 - **[wl2k-go](https://github.com/la5nta/wl2k-go)** and **[Pat](https://github.com/la5nta/pat)** (Martin Hebnes Pedersen LA5NTA, MIT): the Winlink
   code PocketPacket's is ported from
 - **[Blue950](https://github.com/gonzalu/Blue950)** (Manny Gonzalez, MIT): RT-950 Pro and Ferrite programming, building on
