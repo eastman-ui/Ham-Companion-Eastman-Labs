@@ -23,15 +23,21 @@ const val SPAN_HZ = 240_000
 /** Bins in one line of the picture. */
 const val SPAN_BINS = 2 * SPAN_HZ / BIN_HZ
 
-enum class SdrMode(val label: String, val widthHz: Int, val stepHz: Int) {
-    Fm("FM", 16_000, 5_000), Am("AM", 10_000, 25_000), Broadcast("Broadcast", 180_000, 100_000)
+/** [middleHz] is how far above the tuned frequency the signal's middle is: single sideband (the upper one) lies wholly above it. */
+enum class SdrMode(val label: String, val widthHz: Int, val stepHz: Int, val middleHz: Int = 0) {
+    Fm("FM", 16_000, 5_000), Am("AM", 10_000, 25_000), Ssb("SSB", 3_000, 500, 1_500), Broadcast("Broadcast", 180_000, 100_000);
+    /** Squelch suits steady signals; weak sideband voices would be chopped up. */
+    val squelched get() = this == Fm || this == Am
 }
 
-/** What most people want to hear at a frequency: broadcast FM, aircraft AM, or two-way FM. */
+/** Where hams use sideband, FT8 included. */
+private val SIDEBAND = listOf(24_890_000L..24_990_000L, 28_000_000L..29_000_000L, 50_000_000L..50_500_000L, 144_000_000L..144_300_000L, 222_000_000L..222_150_000L, 432_000_000L..432_400_000L)
+
+/** What most people want to hear at a frequency: broadcast FM, aircraft AM, ham sideband, or two-way FM. */
 fun modeFor(hz: Long): SdrMode = when (hz) {
     in 87_500_000L..108_000_000L -> SdrMode.Broadcast
     in 108_000_001L..136_999_999L -> SdrMode.Am
-    else -> SdrMode.Fm
+    else -> if (SIDEBAND.any { hz in it }) SdrMode.Ssb else SdrMode.Fm
 }
 
 /** How far apart channels usually are at [hz]. */
@@ -104,6 +110,8 @@ class SdrReceiver {
     var picture = true
     /** Gets the plain sound of an FM channel whatever the squelch, and how many samples there are. */
     var plain: ((FloatArray, Int) -> Unit)? = null
+    /** Gets the sound of a sideband channel before its loudness is evened out. */
+    var sideband: ((FloatArray, Int) -> Unit)? = null
 
     private val re = FloatArray(SDR_BLOCK); private val im = FloatArray(SDR_BLOCK)
     private val wideTaps = lowPass(64, 128.0 / 1024)
@@ -117,7 +125,7 @@ class SdrReceiver {
     private val c = FloatArray(SDR_BLOCK / 32); private val d = FloatArray(SDR_BLOCK / 32)
     private var lastRe = 0f; private var lastIm = 0f
     private var soft = 0f; private var hpIn = 0f; private var hpOut = 0f; private var hp2In = 0f; private var hp2Out = 0f; private var carrier = 0f
-    private var gate = 0f; private var hang = 0
+    private var peak = 0f; private var gate = 0f; private var hang = 0
 
     private val fft = Fft(FFT)
     private val window = FloatArray(FFT) { (0.5 - 0.5 * cos(2 * PI * it / FFT)).toFloat() }
@@ -145,7 +153,11 @@ class SdrReceiver {
             for (i in audio.indices) { soft += k * (audio[i] - soft); audio[i] = soft * 0.8f }
         } else {
             val q = narrowRe.run(a, n, c); narrowIm.run(b, n, d)
-            if (channelFor != m) {
+            if (channelFor != m && m == SdrMode.Ssb) {
+                // Lets through 100 to 3,100 Hz above the tuned frequency, and nothing below it.
+                val t = lowPass(255, 1_500.0 / AUDIO_RATE); fun turn(i: Int) = 2 * PI * 1_600 * (i - 127) / AUDIO_RATE
+                channelRe = Decimator(FloatArray(255) { (t[it] * cos(turn(it))).toFloat() }, 1); channelIm = Decimator(FloatArray(255) { (t[it] * sin(turn(it))).toFloat() }, 1); channelFor = m; peak = 0f
+            } else if (channelFor != m) {
                 val t = lowPass(65, m.widthHz / 2.0 / AUDIO_RATE); channelRe = Decimator(t, 1); channelIm = Decimator(t, 1); channelFor = m; carrier = 0f
             }
             channelRe.run(c, q, c); channelIm.run(d, q, d)
@@ -155,6 +167,11 @@ class SdrReceiver {
                 // Two-way radios boost high tones when sending, so cut them back; level kept at 1 kHz.
                 val k = 1 - exp(-2 * PI * 300 / AUDIO_RATE).toFloat()
                 for (i in 0 until q) { soft += k * (c[i] - soft); audio[i] = rumble(soft * 3.4f) * 0.7f }
+            } else if (m == SdrMode.Ssb) {
+                for (i in 0 until q) c[i] += d[i]
+                sideband?.invoke(c, q)
+                val k = exp(-1.0 / (AUDIO_RATE * 0.5)).toFloat()
+                for (i in 0 until q) { peak = maxOf(abs(c[i]), peak * k, 1e-6f); audio[i] = c[i] / peak * 0.5f }
             } else for (i in 0 until q) {
                 val e = hypot(c[i], d[i])
                 carrier += (e - carrier) * if (carrier < 1e-6f) 1f else 0.002f
@@ -199,7 +216,8 @@ class SdrReceiver {
         System.arraycopy(power, 0, line, 0, SPAN_BINS); line.sort()
         val noise = maxOf(line[SPAN_BINS / 2], 1e-9f)
         val half = m.widthHz / BIN_HZ / 2; var sum = 0f
-        for (i in SPAN_BINS / 2 - half..SPAN_BINS / 2 + half) sum += power[i]
+        val at = SPAN_BINS / 2 + m.middleHz / BIN_HZ
+        for (i in at - half..at + half) sum += power[i]
         for (i in 0 until SPAN_BINS) line[i] = 10 * log10(maxOf(power[i], 1e-12f) / noise)
         return 10 * log10(maxOf(sum, 1e-12f) / (noise * (2 * half + 1)))
     }

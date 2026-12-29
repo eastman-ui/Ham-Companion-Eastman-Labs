@@ -38,6 +38,7 @@ import com.eastmanlabs.hamcompanion.ui.Group
 import com.eastmanlabs.hamcompanion.ui.GroupRow
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
+import com.eastmanlabs.hamcompanion.map.dotNear
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -105,8 +106,10 @@ internal fun contactMapSummary(entries: List<CallLogEntry>): String {
 
 private fun point(p: Pair<Double, Double>) = Point.fromLngLat(p.second, p.first)
 
+/** [follow] off frames the contacts only once, for a list that keeps growing while the user looks around. */
 @Composable
-private fun ContactMapView(contacts: List<CallLogEntry>, onTap: (String?) -> Unit) {
+internal fun ContactMapView(contacts: List<CallLogEntry>, onTap: (String?) -> Unit, follow: Boolean = true) {
+    var framed by remember { mutableStateOf(false) }
     val mapView = rememberMapView()
     val tap by rememberUpdatedState(onTap)
     var ready by remember { mutableStateOf<Pair<MapLibreMap, Style>?>(null) }
@@ -116,7 +119,7 @@ private fun ContactMapView(contacts: List<CallLogEntry>, onTap: (String?) -> Uni
             m.cameraPosition = CameraPosition.Builder().target(LatLng(DEFAULT_SPOT.first, DEFAULT_SPOT.second)).zoom(DEFAULT_ZOOM).build()
             m.addOnMapClickListener { p ->
                 val at = m.projection.toScreenLocation(p)
-                tap(m.queryRenderedFeatures(android.graphics.RectF(at.x - 36, at.y - 36, at.x + 36, at.y + 36), "contacts").firstOrNull()?.getStringProperty("grid"))
+                tap(m.dotNear(at, 36f, "contacts")?.getStringProperty("grid"))
                 true
             }
             m.setStyle(Style.Builder().fromUri(MAP_STYLE_URL)) { s ->
@@ -149,6 +152,8 @@ private fun ContactMapView(contacts: List<CallLogEntry>, onTap: (String?) -> Uni
         set("mine", paths.map { it.first }.distinct().map { Feature.fromGeometry(point(it)) })
         set("lines", paths.filter { it.first != it.second }.map { (a, b) -> Feature.fromGeometry(LineString.fromLngLats(greatCircle(a, b).map(::point))) })
         val spots = (paths.map { it.first } + contacts.map { it.theirSpot!! }).distinct().map { LatLng(it.first, it.second) }
+        if (framed && !follow) return@LaunchedEffect
+        framed = contacts.isNotEmpty()
         when {
             spots.size > 1 -> m.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(spots).build(), (56 * mapView.resources.displayMetrics.density).toInt()))
             spots.size == 1 -> m.moveCamera(CameraUpdateFactory.newLatLngZoom(spots[0], 8.0))

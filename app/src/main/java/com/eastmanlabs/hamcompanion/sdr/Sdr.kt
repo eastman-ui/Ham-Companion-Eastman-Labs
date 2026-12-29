@@ -49,12 +49,15 @@ enum class SdrBand(val label: String, val sub: String, val range: LongRange, val
     Air("Air", "118–137", 118_000_000L..136_999_999L, 122_800_000),
     Fm("FM radio", "88–108", 87_500_000L..108_000_000L, 100_100_000),
     Aprs("APRS", "144.39", APRS_HZ - 5_000..APRS_HZ + 5_000, APRS_HZ),
+    Ft8("FT8", "28.074", 28_074_000L..28_074_000L, 28_074_000),
+    TenMeters("10 m", "28–29.7", 28_000_000L..29_700_000L, 28_400_000),
+    SixMeters("6 m", "50–54", 50_000_000L..54_000_000L, 50_125_000),
     TwoMeters("2 m", "144–148", 144_000_000L..148_000_000L, 146_520_000),
     Marine("Marine", "156–162", 156_000_000L..162_025_000L, 156_800_000),
     OneTwentyFive("1.25 m", "222–225", 222_000_000L..225_000_000L, 223_500_000),
     SeventyCm("70 cm", "420–450", 420_000_000L..450_000_000L, 446_000_000),
     Gmrs("GMRS/FRS", "462–467", 462_550_000L..467_725_000L, 462_562_500);
-    companion object { fun at(hz: Long) = entries.firstOrNull { hz in it.range } }
+    companion object { fun at(hz: Long) = if (FT8_DIALS.any { it.second == hz }) Ft8 else entries.firstOrNull { hz in it.range } }
 }
 
 /** A frequency worth coming back to. */
@@ -201,6 +204,10 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     var scanning by mutableStateOf(false); private set
     /** The last packets heard, newest first. */
     var packets by mutableStateOf(emptyList<HeardPacket>()); private set
+    /** FT8 stations heard since tuning here, latest first; how many turns were decoded, and messages in the last one. */
+    var ft8 by mutableStateOf(emptyList<Ft8Station>()); private set
+    var ft8Turns by mutableIntStateOf(0); private set
+    var ft8Last by mutableIntStateOf(0); private set
 
     private var run = 0
     @Volatile private var radio: SdrSource? = null
@@ -213,7 +220,9 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     private val decoder = PacketReceiver { f ->
         val at = hz; HeardPacket.of(f, at)?.let { packets = (listOf(it) + packets).take(20) }; onPacket(f, at)
     }
-    init { dsp.plain = decoder::process }
+    private val turns = Ft8Receiver { l, at -> ft8 = ft8Stations(ft8, l, at); ft8Last = l.size; ft8Turns++ }
+    init { dsp.plain = decoder::process; dsp.sideband = { x, n -> if (isFt8(hz, SdrMode.Ssb)) turns.process(x, n) } }
+    private fun clearFt8() { turns.reset(); ft8 = emptyList(); ft8Turns = 0; ft8Last = 0 }
 
     private fun save(block: SharedPreferences.Editor.() -> Unit) = prefs.edit().apply(block).apply()
     private fun send(c: SdrSource.() -> Unit) { commands.trySend(c) }
@@ -227,7 +236,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     }
 
     @Synchronized private fun go(to: Long, m: SdrMode) {
-        waterfall.shift(to - hz)
+        waterfall.shift(to - hz); if (to != hz) clearFt8()
         hz = to; pickMode(m); save { putLong("hz", to); SdrBand.at(to)?.let { putLong("at:${it.name}", to) } }
         send { val f = hz - SDR_OFFSET; if (f != sentHz) { sentHz = f; frequency(f) } }
     }
@@ -255,7 +264,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
 
     fun pickMode(m: SdrMode) { mode = m; dsp.mode = m; dsp.squelchDb = squelchFor(m); save { putString("mode", m.name) } }
     fun pickSquelch(db: Float) { squelch = db; dsp.squelchDb = squelchFor(mode); save { putFloat("squelch", db) } }
-    private fun squelchFor(m: SdrMode) = if (m == SdrMode.Broadcast) 0f else squelch
+    private fun squelchFor(m: SdrMode) = if (m.squelched) squelch else 0f
     fun pickGain(step: Int?) { gain = step; save { putInt("gain", step ?: -1) }; send { gain(step) } }
     fun pickPpm(v: Int) { ppm = v; save { putInt("ppm", v) }; send { correction(v) } }
 
@@ -280,7 +289,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
                     if (hz !in r.tuner.range) { hz = 162_550_000; mode = SdrMode.Fm }
                     if ((gain ?: 0) >= maxOf(r.tuner.gains, 1)) gain = null
                     r.sampleRate(SDR_RATE); r.correction(ppm); r.gain(gain); sentHz = hz - SDR_OFFSET; r.frequency(sentHz)
-                    dsp.mode = mode; dsp.squelchDb = squelchFor(mode); waterfall.clear()
+                    dsp.mode = mode; dsp.squelchDb = squelchFor(mode); waterfall.clear(); clearFt8()
                     val mine = commands
                     sender = thread(name = "sdr-commands") {
                         try { kotlinx.coroutines.runBlocking { for (c in mine) r.c() } } catch (_: InterruptedException) {} catch (e: Exception) { failed = e; r.cancel() }
@@ -295,7 +304,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
                         if (!muted && stay) out!!.play(b.audio)
                         // Every other line is plenty to look at.
                         if (n++ % 2 == 0) { waterfall.add(b.line); signalDb = b.signalDb; hearing = b.open && stay; lines++ }
-                        if (n % 16 == 0) { val step = stepAt(hz, mode); signals = waterfall.peaks(mode.widthHz).map { (o, db) -> ((hz + o) / step).roundToLong() * step to db } }
+                        if (n % 16 == 0) { val step = stepAt(hz, mode); signals = waterfall.peaks(mode.widthHz).map { (o, db) -> ((hz + o - mode.middleHz) / step).roundToLong() * step to db } }
                     }
                 } }
             } catch (e: Exception) { if (run == me) error = problem(failed ?: e, at) }
