@@ -29,7 +29,7 @@ class SdrPageTest {
         val opened = shadowOf(ctx).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, opened.action)
         assertEquals("https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues", opened.dataString)
-        rule.onNodeWithContentDescription("About SDR receiver").performClick()
+        rule.onNodeWithContentDescription("About Receiver").performClick()
         rule.onNodeWithText("may not work", substring = true).assertIsDisplayed()
     }
 }
