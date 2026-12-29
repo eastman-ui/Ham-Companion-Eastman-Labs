@@ -27,9 +27,9 @@ These are in the app but haven't been proven on the air. Reports from real radio
   default height, and trees would still be missing, so results would stay estimates.
 - **Satellite passes:** when FM satellites come over, with the frequencies ready to add to a radio.
 
-## SDR receiver
+## SDR receiver (experimental)
 
-- **Test it with real receivers.** So far it has only been tried with a simulated one.
+- **Test it with real SDR receivers.** Not done yet: it has only run with a simulated one. It stays marked experimental until it has worked with a real one.
 - **Hear weaker aircraft** by sampling faster, once the 1090 MHz decoder has been tried with real receivers.
 
 ## BTECH UV-Pro

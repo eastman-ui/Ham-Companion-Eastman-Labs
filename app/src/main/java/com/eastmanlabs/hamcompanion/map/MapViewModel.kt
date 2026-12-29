@@ -43,7 +43,12 @@ data class MapState(
     val moreMatches: Boolean = false,
     /** The match last stepped to. */
     val matchId: String? = null,
+    /** Stations drawn on top of each other, by their exact spot: a tap can only open one of them. */
+    val stacked: Map<Pair<Double, Double>, List<Station>> = emptyMap(),
 ) {
+    /** The others at exactly the same spot as [s], lowest frequency first. */
+    fun sharingSpot(s: Station): List<Station> = stacked[s.lat to s.lon].orEmpty().filter { it.id != s.id }
+
     /** Place in [matches] of the open station, else of the last one stepped to; -1 if neither is a match. */
     fun matchIndex(selected: String?): Int =
         matches.indexOfFirst { it.id == selected }.takeIf { it >= 0 } ?: matches.indexOfFirst { it.id == matchId }
@@ -56,6 +61,11 @@ data class SightView(val station: Station, val ground: GroundPath? = null, val e
 data class CoverageView(val station: Station, val area: GroundArea? = null, val error: String? = null)
 
 private data class Box(val south: Double, val west: Double, val north: Double, val east: Double)
+
+/** Spots holding more than one station. Airports already show all their frequencies, and APRS stations send their own position. */
+internal fun stackedBySpot(stations: List<Station>): Map<Pair<Double, Double>, List<Station>> =
+    stations.filter { it.hasLocation && it.kind != StationKind.Airport && it.kind !in APRS_KINDS }
+        .groupBy { it.lat to it.lon }.filterValues { it.size > 1 }.mapValues { (_, s) -> s.sortedBy { it.outputMhz } }
 
 /** Live APRS stations heard (from AprsDb) as map stations, so they share the map and nearby list. */
 fun HeardStation.asStation(): Station = Station(
@@ -282,7 +292,8 @@ class MapViewModel(
             _state.update {
                 val sorted = nearest(all, it.myLat, it.myLon, limit = Int.MAX_VALUE)
                 it.copy(nearby = sorted.take(200), asOf = asOf, emptyReason = reason,
-                    matches = if (searching) onePerAirport(sorted.map { n -> n.station }) { s -> s } else emptyList(), moreMatches = hits?.more == true)
+                    matches = if (searching) onePerAirport(sorted.map { n -> n.station }) { s -> s } else emptyList(), moreMatches = hits?.more == true,
+                    stacked = stackedBySpot(all))
             }
         }
     }

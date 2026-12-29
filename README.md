@@ -22,7 +22,7 @@
 - **Winlink email:** by radio through a nearby gateway, or by internet.
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8:** run Hiram's JS8 screen from the phone.
-- **SDR receiver:** listen with an RTL-SDR USB receiver, plugged in or on your network. It can also hear APRS and show aircraft on the map, straight from the air. New, and only tested with a simulated receiver.
+- **SDR receiver (experimental):** listen with an RTL-SDR USB receiver, plugged in or on your network. It can also hear APRS and show aircraft on the map, straight from the air. **Not yet tested with a real SDR receiver.**
 - **Trips, callsign lookup, contact log with a map and ADIF export, HF conditions and ATAK sharing.**
 - **Move to a new phone:** your settings, contacts, presets and own repeaters in one file.
 
@@ -48,13 +48,29 @@ covers the firmware versions, setup steps and limits for each radio.
 
 You need an Android phone on **Android 13 or newer** with a 64-bit ARM processor, which covers nearly all recent phones.
 
-**With updates, using [Obtainium](https://obtainium.imranr.dev/):**
+### Install and update with Obtainium
 
-1. Install Obtainium.
-2. Add this app: `https://github.com/eastman-ui/Ham-Companion-Eastman-Labs`
-3. Install Ham Companion. Obtainium tells you when there's a new version.
+[Obtainium](https://obtainium.imranr.dev/) is a free app that installs apps straight from GitHub and tells you when there's a new version.
 
-**By hand:** download the APK from [Releases](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/releases/latest) and open it on
+1. On your phone, install [Obtainium](https://obtainium.imranr.dev/).
+2. Open Obtainium, tap **Add App**, and paste this address:
+
+   ```
+   https://github.com/eastman-ui/Ham-Companion-Eastman-Labs
+   ```
+
+3. Tap **Add**, then **Install**. If Android asks, allow installs from Obtainium.
+4. **To update:** open Obtainium when it tells you about a new version, and tap **Update**. Your settings stay.
+
+There's also an **Add to Obtainium** button on [the Ham Companion website](https://eastman-ui.github.io/eastman-labs-website/#install). Open
+it on a phone that has Obtainium.
+
+**Coming from a version before 0.9.67?** Uninstall it first, because newer versions use a different signing key. Uninstalling deletes
+that app's settings, messages and presets.
+
+### Install by hand
+
+Download the APK from [Releases](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/releases/latest) and open it on
 the phone. Android asks you to allow installs from that source.
 
 ## First steps

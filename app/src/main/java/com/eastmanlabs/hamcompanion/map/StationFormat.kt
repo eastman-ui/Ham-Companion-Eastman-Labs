@@ -12,6 +12,13 @@ fun toneLabel(t: Tone) = when (t) {
     Tone.None -> "no tone"
 }
 
+/** The receive tone when it needs saying: it differs from the one to send, or the directory left it out. */
+fun receiveToneLabel(s: Station): String? = when {
+    s.rxTone != Tone.None -> "receive ${toneLabel(s.rxTone)}".takeIf { s.rxTone != s.txTone }
+    s.source == "hearham" && s.mode == "FM" && s.txTone != Tone.None -> "receive tone not listed"
+    else -> null
+}
+
 fun offsetLabel(s: Station): String {
     val d = BigDecimal(s.inputMhz - s.outputMhz).setScale(4, RoundingMode.HALF_UP)
     if (d.signum() == 0) return "simplex"
