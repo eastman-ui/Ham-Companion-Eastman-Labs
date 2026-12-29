@@ -88,12 +88,16 @@ a pin on the map to set the location.
 **Radio → SDR** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
 **This is new and has only been tested with a simulated receiver.**
 
-- **Plugged into the phone:** needs a USB-C adapter and the free [SDR driver](https://play.google.com/store/apps/details?id=marto.rtl_tcp_andro) app.
+- **Plugged into the phone:** needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free
+  [SDR driver](https://play.google.com/store/apps/details?id=marto.rtl_tcp_andro) app.
 - **On your network:** connects to a Raspberry Pi or computer running `rtl_tcp -a 0.0.0.0`. rtl_tcp has no password, so only use it on
   your own network. It sends about 1 GB every 8 minutes, so use Wi-Fi.
 - **FM, AM and broadcast FM,** from 24 to 1,766 MHz on most receivers, with squelch and gain.
-- **Picture of the signals** 240 kHz to each side. Tap a signal to tune to it.
-- **Stations** lists NOAA weather channels, and airports and FM repeaters within 50 miles.
+- **Tune** by tapping the top or bottom of a digit, sliding the picture sideways, tapping a signal, or typing a frequency. Band buttons go back
+  to where you last were in each band.
+- **Picture of the signals** 240 kHz to each side. The strongest are labeled, with the station's name when the app knows it.
+- **Stations** lists your saved frequencies, NOAA weather channels, and airports and FM repeaters within 50 miles. **Scan** goes round a list
+  and stops where it hears something.
 
 Listening stops when you close the page or leave the app.
 

@@ -34,6 +34,9 @@ fun modeFor(hz: Long): SdrMode = when (hz) {
     else -> SdrMode.Fm
 }
 
+/** How far apart channels usually are at [hz]. */
+fun stepAt(hz: Long, mode: SdrMode): Int = if (mode == SdrMode.Fm && hz in 462_550_000L..467_725_000L) 12_500 else mode.stepHz
+
 /** Low-pass filter taps (Hamming window), adding up to 1. [cut] is a fraction of the sample rate. */
 internal fun lowPass(taps: Int, cut: Double): FloatArray {
     val h = DoubleArray(taps) { i ->

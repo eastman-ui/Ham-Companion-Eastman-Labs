@@ -28,21 +28,34 @@ data class SdrTuner(val type: Int, val gains: Int) {
     val range: LongRange get() = if (type == 1) 52_000_000L..2_200_000_000L else 24_000_000L..1_766_000_000L
 }
 
+/** A receiver that sends samples. */
+interface SdrSource : AutoCloseable {
+    val tuner: SdrTuner
+    fun frequency(hz: Long)
+    fun sampleRate(hz: Int)
+    /** Null lets the receiver choose. */
+    fun gain(step: Int?)
+    fun correction(ppm: Int)
+    /** Fills [block], or throws when the receiver goes quiet. */
+    fun read(block: ByteArray)
+    /** Ends a [read] that is waiting. Quick, and safe from any thread; [close] still follows. */
+    fun cancel() {}
+}
+
 /** A connection to an rtl_tcp server: a USB receiver on this phone or on another computer. It can only receive. */
-class RtlTcp private constructor(private val socket: Socket, private val input: DataInputStream, val tuner: SdrTuner) : AutoCloseable {
+class RtlTcp private constructor(private val socket: Socket, private val input: DataInputStream, override val tuner: SdrTuner) : SdrSource {
     private val out: OutputStream = socket.getOutputStream()
 
     private fun send(command: Int, value: Int) = synchronized(out) { out.write(ByteBuffer.allocate(5).put(command.toByte()).putInt(value).array()); out.flush() }
 
-    fun frequency(hz: Long) = send(1, hz.toInt())
-    fun sampleRate(hz: Int) = send(2, hz)
-    /** Null lets the receiver choose. */
-    fun gain(step: Int?) { send(3, if (step == null) 0 else 1); if (step != null) send(13, step) }
-    fun correction(ppm: Int) = send(5, ppm)
+    override fun frequency(hz: Long) = send(1, hz.toInt())
+    override fun sampleRate(hz: Int) = send(2, hz)
+    override fun gain(step: Int?) { send(3, if (step == null) 0 else 1); if (step != null) send(13, step) }
+    override fun correction(ppm: Int) = send(5, ppm)
 
-    /** Fills [block], or throws when the receiver goes quiet. */
-    fun read(block: ByteArray) = try { input.readFully(block) } catch (e: SocketTimeoutException) { throw IOException("The receiver stopped sending.", e) }
+    override fun read(block: ByteArray) = try { input.readFully(block) } catch (e: SocketTimeoutException) { throw IOException("The receiver stopped sending.", e) }
 
+    override fun cancel() = close()
     override fun close() { runCatching { socket.close() } }
 
     companion object {

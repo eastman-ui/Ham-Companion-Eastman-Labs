@@ -3,6 +3,7 @@ package com.eastmanlabs.hamcompanion.sdr
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -81,5 +82,66 @@ class SdrRadioTest {
         assertEquals("162.550", mhzText(162_550_000)); assertEquals("146.5125", mhzText(146_512_500))
         assertEquals("tap in the middle stays", 162_550_000, tapped(162_550_000, 0.5f, 5_000)); assertEquals(162_400_000, tapped(162_550_000, 0.1883f, 5_000))
         assertEquals("iqsrc://-a 127.0.0.1 -p 14423 -s 1024000 -f 162294000", driverUri(162_294_000)); assertNotNull(driverIntent(1).data)
+    }
+
+    private val silent = { object : SdrSound { override fun play(audio: FloatArray) {}; override fun close() {} } }
+
+    @Test fun listensOverUsbAndReconnects() {
+        val d = FakeDongle(); val sky = FakeSky(); d.next = { sky.block(0.05) }
+        val r = SdrRadio(prefs, silent)
+        r.connectUsb { RtlUsb.open(d) }; until("picture") { r.lines > 2 }; assertEquals("R820T", r.tuner?.name)
+        d.log.clear(); assertNull(r.tune(146_520_000)); until("tuned") { d.log.any { it.startsWith("o 610 34 10") } }
+        // Straight back on: the second start has to wait until the first has let go.
+        var letGo = -1; r.connectUsb { letGo = d.closed; RtlUsb.open(d) }; val n = r.lines; until("again") { r.link == SdrLink.On && r.lines > n + 2 }
+        assertEquals(1, letGo); assertNull(r.error)
+        d.dead = true; until("unplugged") { r.link == SdrLink.Off && r.error != null }; assertEquals(2, d.closed)
+        assertTrue(r.error!!, "disconnected" in r.error!! || "stopped answering" in r.error!!)
+    }
+
+    @Test fun aFailedTuneIsReported() {
+        val d = FakeDongle(); val r = SdrRadio(prefs, silent); val source = RtlUsb.open(d)
+        r.connectUsb { object : SdrSource by source { override fun frequency(hz: Long) { if (hz < 150_000_000) throw java.io.IOException("The receiver stopped answering.") else source.frequency(hz) } } }
+        until("on") { r.lines > 2 }; r.tune(146_520_000); until("reported") { r.error != null }
+        assertEquals("The receiver stopped answering.", r.error); assertEquals(SdrLink.Off, r.link)
+    }
+
+    @Test fun scanStopsWhereSomethingIsHeard() {
+        val spots = listOf(146_520_000L, 146_940_000L, 147_000_000L).map { SdrSpot(it, SdrMode.Fm, "") }; val s = SdrScan(spots)
+        assertEquals(spots[0], s.next(0f, 8f))
+        fun untilMove(db: Float): Pair<Int, SdrSpot> { var n = 1; while (true) { s.next(db, 8f)?.let { return n to it }; n++; assertTrue(n < 500) } }
+        assertEquals("ignores old samples, then moves", SdrScan.SETTLE + 1 to spots[1], untilMove(0f))
+        repeat(300) { assertNull(s.next(20f, 8f)) }; assertTrue(s.heard)
+        assertEquals("waits for a reply", SdrScan.HOLD to spots[2], untilMove(0f)); assertFalse(s.heard)
+        assertEquals(spots[0], untilMove(0f).second)
+    }
+
+    @Test fun tuningStopsTheScan() {
+        val r = SdrRadio(prefs, silent); val d = FakeDongle(); val sky = FakeSky(); d.next = { sky.block(0.05) }
+        r.connectUsb { RtlUsb.open(d) }; until("on") { r.lines > 2 }
+        r.startScan(listOf(SdrSpot(146_520_000, SdrMode.Fm, ""), SdrSpot(118_300_000, SdrMode.Am, "")))
+        until("goes round") { r.hz == 118_300_000L }; until("and round") { r.hz == 146_520_000L }; assertTrue(r.scanning)
+        r.tune(162_400_000); assertFalse(r.scanning); Thread.sleep(150); assertEquals(162_400_000, r.hz); r.stop()
+    }
+
+    @Test fun savesFrequenciesAndRemembersBands() {
+        prefs.edit().clear().commit(); val r = SdrRadio(prefs)
+        r.tune(146_940_000); r.toggleSaved("My | repeater"); r.tune(100_300_000); r.pickBand(SdrBand.TwoMeters)
+        assertEquals(146_940_000, r.hz); assertEquals(SdrMode.Fm, r.mode)
+        r.pickBand(SdrBand.Air); assertEquals(122_800_000, r.hz); assertEquals(SdrMode.Am, r.mode)
+        val again = SdrRadio(prefs); assertEquals(listOf(SdrSpot(146_940_000, SdrMode.Fm, "My | repeater")), again.saved)
+        again.tune(146_940_000); again.toggleSaved(""); assertTrue(SdrRadio(prefs).saved.isEmpty())
+        assertEquals(emptyList<SdrSpot>(), spotsFrom("x\n5|Fm|low\n146520000|Nope|a\n146520000|Fm"))
+        SdrBand.entries.forEach { assertTrue(it.name, it.start in it.range); assertEquals(it, SdrBand.at(it.start)) }
+        assertEquals(12_500, stepAt(462_562_500, SdrMode.Fm)); assertEquals(5_000, stepAt(146_520_000, SdrMode.Fm))
+    }
+
+    @Test fun namesTheSignalsInView() {
+        val w = Waterfall(); val dsp = SdrReceiver(); val sky = FakeSky()
+        val voice = "fm" to { t: Double -> 2500 * kotlin.math.sin(6283 * t) }
+        repeat(20) { w.add(dsp.process(sky.block(0.02, Triple(-75_000, 0.05, voice), Triple(100_000, 0.15, voice))).line) }
+        val p = w.peaks(SdrMode.Fm.widthHz); assertEquals(p.toString(), 2, p.size)
+        assertEquals(100_000.0, p[0].first, 2_000.0); assertEquals(-75_000.0, p[1].first, 2_000.0); assertTrue(p[0].second > p[1].second)
+        w.shift(100_000); assertEquals(0.0, w.peaks(SdrMode.Fm.widthHz)[0].first, 2_000.0)
+        assertEquals("W1AW", nameAt(146_941_000, listOf(SdrSpot(146_940_000, SdrMode.Fm, "W1AW")))); assertNull(nameAt(146_950_000, listOf(SdrSpot(146_940_000, SdrMode.Fm, "W1AW"))))
     }
 }
