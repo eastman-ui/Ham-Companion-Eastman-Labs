@@ -1,8 +1,12 @@
 package com.eastmanlabs.hamcompanion.callsign
 
 import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -33,8 +38,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eastmanlabs.hamcompanion.aprs.ListenPrefs
 import com.eastmanlabs.hamcompanion.aprs.lastLocation
 import com.eastmanlabs.hamcompanion.geo.maidenhead
+import com.eastmanlabs.hamcompanion.settings.writeTo
 import com.eastmanlabs.hamcompanion.ui.Group
 import com.eastmanlabs.hamcompanion.ui.GroupLabel
 import com.eastmanlabs.hamcompanion.ui.GroupRow
@@ -70,11 +77,24 @@ fun LookupScreen(repo: CallsignRepository, log: CallLog, knownMhz: suspend () ->
     LaunchedEffect(Unit) { asOf = withContext(Dispatchers.IO) { runCatching { repo.asOf() }.getOrNull() } }
     LaunchedEffect(query) { result = if (query.length < 3) null else withContext(Dispatchers.IO) { runCatching { repo.lookup(query) }.getOrNull() } }
 
+    val saveAdif = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val list = entries; val noMode = list.count { it.mode == null }
+            val done = withContext(Dispatchers.IO) { runCatching { writeTo(ctx, uri, adif(list, ListenPrefs(ctx).callsign)) } }
+            Toast.makeText(ctx, done.fold({
+                "Saved ${list.size} contact${if (list.size == 1) "" else "s"}." +
+                    if (noMode > 0) " $noMode without a mode, which some logging programs refuse. Tap a contact to set it." else ""
+            }, { "Export failed: ${it.message}" }), Toast.LENGTH_LONG).show()
+        }
+    }
+
     fun startLog(call: String, name: String?) = scope.launch {
         val here = lastLocation.value
         val place = here?.let { (la, lo) -> withContext(Dispatchers.IO) { nearestTown(ctx, la, lo) } }
         val mhz = runCatching { knownMhz() }.getOrNull()
-        editing = CallLogEntry(0, call, name, System.currentTimeMillis(), here?.let { (la, lo) -> maidenhead(la, lo) }, place, mhz, "")
+        editing = CallLogEntry(0, call, name, System.currentTimeMillis(), here?.let { (la, lo) -> maidenhead(la, lo) }, place, mhz, "",
+            mode = "FM".takeIf { mhz != null && mhz >= 29.5 }) // what these radios talk on up there; the sheet shows it
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
@@ -94,7 +114,7 @@ fun LookupScreen(repo: CallsignRepository, log: CallLog, knownMhz: suspend () ->
         GroupLabel("Call log · ${entries.size}") {
             Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                 if (entries.isNotEmpty()) TextButton(onClick = { showLog = !showLog }) { Text(if (showLog) "Hide" else "Show") }
-                if (entries.isNotEmpty()) MoreMenu(listOf("Export CSV" to {
+                if (entries.isNotEmpty()) MoreMenu(listOf("Export ADIF" to { saveAdif.launch("contacts-${LocalDate.now()}.adi") }, "Export CSV" to {
                     ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/csv")
                         .putExtra(Intent.EXTRA_SUBJECT, "Call log").putExtra(Intent.EXTRA_TEXT, log.csv()), "Export call log"))
                 }))
@@ -104,7 +124,7 @@ fun LookupScreen(repo: CallsignRepository, log: CallLog, knownMhz: suspend () ->
         else Group {
             entries.forEachIndexed { i, e ->
                 GroupRow(e.call, sub = listOfNotNull(WHEN.format(Date(e.at)), listOfNotNull(e.grid, e.place).joinToString(" ").ifBlank { null },
-                    e.mhz?.let { "%.3f MHz".format(Locale.US, it) }).joinToString(" · "), first = i == 0, onClick = { editing = e })
+                    e.mhz?.let { "%.3f MHz".format(Locale.US, it) }, e.mode).joinToString(" · "), first = i == 0, onClick = { editing = e })
             }
         }
         asOf?.let { Text("Callsign data · as of $it", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp)) }
@@ -118,19 +138,23 @@ fun LookupScreen(repo: CallsignRepository, log: CallLog, knownMhz: suspend () ->
 private fun LogSheet(e: CallLogEntry, onDismiss: () -> Unit, onSave: (CallLogEntry) -> Unit, onDelete: (() -> Unit)?) {
     var mhz by remember { mutableStateOf(e.mhz?.let { "%.4f".format(Locale.US, it).trimEnd('0').trimEnd('.') }.orEmpty()) }
     var note by remember { mutableStateOf(e.note) }
+    var mode by remember { mutableStateOf(e.mode) }
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text(if (e.id == 0L) "Log contact" else e.call) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(listOfNotNull(e.call, e.name).joinToString("  "), fontWeight = FontWeight.SemiBold, color = HamColors.Amber)
                 Text("When  ${WHEN.format(Date(e.at))}", fontSize = 13.sp)
                 Text("Where  ${listOfNotNull(e.grid, e.place).joinToString(" · ").ifBlank { "location unknown" }}", fontSize = 13.sp)
                 OutlinedTextField(mhz, { mhz = it.filter { c -> c.isDigit() || c == '.' } }, singleLine = true, label = { Text("Frequency, MHz") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LOG_MODES.keys.forEach { m -> FilterChip(mode == m, { mode = if (mode == m) null else m }, label = { Text(m) }) }
+                }
                 OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") })
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(e.copy(mhz = mhz.toDoubleOrNull(), note = note.trim())) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(e.copy(mhz = mhz.toDoubleOrNull(), note = note.trim(), mode = mode)) }) { Text("Save") } },
         dismissButton = {
             Row {
                 onDelete?.let { TextButton(onClick = it) { Text("Delete", color = HamColors.Red) } }

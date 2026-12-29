@@ -98,6 +98,7 @@ private enum class MorePage(val title: String) {
     Stations("Station data"),
     MyRepeaters("My repeaters"),
     Callsigns("Callsigns"),
+    Move("Move to a new phone"),
     About("About"),
 }
 
@@ -146,6 +147,7 @@ fun MoreScreen(
     stations: StationRepository, queries: StationQueries, maps: OfflineMaps, callsigns: CallsignRepository,
     currentArea: () -> MapArea?, onStationDataChanged: () -> Unit,
     imported: ImportedMaps, onMapsChanged: () -> Unit,
+    move: MoveFile, onRestored: () -> Unit,
     scope: CoroutineScope, // activity-lifetime scope: leaving this tab must not cancel a refresh or import
 ) {
     val ctx = LocalContext.current
@@ -234,6 +236,7 @@ fun MoreScreen(
                     GroupRow("Station data", sub = stationsSummary(asOf), onClick = { open(MorePage.Stations) })
                     GroupRow("My repeaters", sub = if (mineCount == 0) "Add or import ones the station data is missing" else "$mineCount saved", onClick = { open(MorePage.MyRepeaters) })
                     GroupRow("Callsigns", sub = callAsOf?.let { "FCC data as of $it" } ?: "Not installed", onClick = { open(MorePage.Callsigns) })
+                    GroupRow("Move to a new phone", sub = "Save your data to one file, or restore it", onClick = { open(MorePage.Move) })
                 }
                 Spacer(Modifier.height(14.dp))
                 Group {
@@ -291,6 +294,7 @@ fun MoreScreen(
                     callAsOf = withContext(Dispatchers.IO) { callsigns.asOf() }
                 }
             })
+            MorePage.Move -> MovePage(move, scope, onRestored)
             MorePage.About -> AboutPage()
         }
         Spacer(Modifier.height(24.dp))

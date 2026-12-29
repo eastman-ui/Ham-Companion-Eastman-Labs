@@ -36,7 +36,8 @@ class WinlinkDraftTest {
     } as StationQueries
     private var onTab by mutableStateOf(true)
 
-    @After fun close() { OpenDraft.close(); QuickMessage.winlink.value = null; db.close() }
+    // The database stays open: the screen is still reading it here, and closing it under a read fails the test now and then.
+    @After fun close() { OpenDraft.close(); QuickMessage.winlink.value = null }
     private fun show() = compose.setContent { if (onTab) WinlinkScreen(queries, db.aprs(), onAddToRadio = {}) }
     private fun back() { compose.waitForIdle(); compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
     private fun write() {
