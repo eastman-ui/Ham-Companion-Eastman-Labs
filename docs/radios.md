@@ -191,6 +191,8 @@ These need only the phone, and internet for some of them:
 - Winlink by internet. This needs your own Winlink account
 - callsign lookup, contact log and HF conditions
 
+With a USB receiver (RTL-SDR) you can also listen: see [SDR receiver](features.md#sdr-receiver).
+
 ## Channel limits
 
 How many channels the app can put on each radio:

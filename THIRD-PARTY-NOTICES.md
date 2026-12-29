@@ -91,6 +91,9 @@ Ham Companion talks to the Winlink system using its published B2F protocol. It i
 or endorsed by the Winlink Development Team or the Amateur Radio Safety Foundation. Winlink is a
 trademark of ARSFI.
 
+The SDR receiver page follows the rtl_tcp network protocol of [rtl-sdr](https://github.com/osmocom/rtl-sdr) and starts the separate
+[SDR driver](https://github.com/signalwareltd/rtl_tcp_andro-) app. None of their code is included.
+
 ## Data
 
 | Data | Source |

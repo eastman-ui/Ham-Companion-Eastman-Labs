@@ -79,6 +79,24 @@ import a CSV. DMR, YSF and NXDN channels are left out, and the app tells you whi
 **My repeaters** (in **More**): add repeaters the public lists are missing. Type them in, scan a photo or screenshot, or import a CHIRP CSV. Drop
 a pin on the map to set the location.
 
+### SDR receiver
+
+<p>
+  <img src="images/sdr.jpg" width="230" alt="SDR page tuned to a weather channel, with signals in the picture (simulated receiver)">
+</p>
+
+**Radio → SDR** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
+**This is new and has only been tested with a simulated receiver.**
+
+- **Plugged into the phone:** needs a USB-C adapter and the free [SDR driver](https://play.google.com/store/apps/details?id=marto.rtl_tcp_andro) app.
+- **On your network:** connects to a Raspberry Pi or computer running `rtl_tcp -a 0.0.0.0`. rtl_tcp has no password, so only use it on
+  your own network. It sends about 1 GB every 8 minutes, so use Wi-Fi.
+- **FM, AM and broadcast FM,** from 24 to 1,766 MHz on most receivers, with squelch and gain.
+- **Picture of the signals** 240 kHz to each side. Tap a signal to tune to it.
+- **Stations** lists NOAA weather channels, and airports and FM repeaters within 50 miles.
+
+Listening stops when you close the page or leave the app.
+
 ## JS8
 
 Runs the JS8 screen of an RT-950 Pro on [Hiram](radios.md#hiram) from the phone. It shows decoded text, and lets you change band, send, answer

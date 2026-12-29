@@ -27,6 +27,12 @@ These are in the app but haven't been proven on the air. Reports from real radio
   default height, and trees would still be missing, so results would stay estimates.
 - **Satellite passes:** when FM satellites come over, with the frequencies ready to add to a radio.
 
+## SDR receiver
+
+- **Test it with real receivers.** So far it has only been tried with a simulated one.
+- **Aircraft straight from the air** on 1090 MHz, with no internet or daily limit.
+- **Decode APRS** without tying up a radio.
+
 ## BTECH UV-Pro
 
 - **BSS messages.** BTECH's own short-message format. [HTCommander](https://github.com/Ylianst/HTCommander) supports it.
