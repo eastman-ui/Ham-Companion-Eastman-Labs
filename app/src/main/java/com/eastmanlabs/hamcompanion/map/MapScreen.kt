@@ -463,43 +463,44 @@ private fun StationMap(
                 m.cameraPosition.target?.let { t -> vm.onCameraIdle(t.latitude, t.longitude, m.cameraPosition.zoom) }
             }
             m.setStyle(Style.Builder().fromUri(MAP_STYLE_URL)) { s ->
+                val ink = HamColors.onMap
                 s.addSource(GeoJsonSource("tracks"))
-                s.addLayer(LineLayer("track-lines", "tracks").withProperties(lineColor(hex(HamColors.Green)), lineWidth(2f), lineOpacity(0.7f)))
+                s.addLayer(LineLayer("track-lines", "tracks").withProperties(lineColor(hex(ink.green)), lineWidth(2f), lineOpacity(0.7f)))
                 s.addSource(GeoJsonSource("stations"))
                 s.addLayer(SymbolLayer("station-dots", "stations").withProperties(
                     iconImage(get("kind")), iconAllowOverlap(true), iconIgnorePlacement(true),
                     iconOffset(switchCase(toBool(get("aside")), literal(arrayOf(ASIDE_DP, -ASIDE_DP)), literal(arrayOf(0f, 0f)))),
                 ))
                 s.addLayer(SymbolLayer("station-labels", "stations").withProperties(
-                    textField(get("label")), textSize(11f), textColor(hex(HamColors.Text)),
+                    textField(get("label")), textSize(11f), textColor(hex(ink.text)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
                     textFont(arrayOf("Noto Sans Regular")),
                     // In text sizes, so the name moves along with its icon.
                     textOffset(switchCase(toBool(get("aside")), literal(arrayOf(ASIDE_DP / 11f, 1.6f - ASIDE_DP / 11f)), literal(arrayOf(0f, 1.6f)))),
                 ))
                 s.addSource(GeoJsonSource("trip-route"))
-                s.addLayerBelow(LineLayer("trip-line", "trip-route").withProperties(lineColor(hex(HamColors.Blue)), lineWidth(4f), lineOpacity(0.85f)), "station-dots")
+                s.addLayerBelow(LineLayer("trip-line", "trip-route").withProperties(lineColor(hex(ink.blue)), lineWidth(4f), lineOpacity(0.85f)), "station-dots")
                 s.addSource(GeoJsonSource("trip-stations"))
                 s.addLayer(CircleLayer("trip-dots", "trip-stations").withProperties(
-                    circleRadius(8f), circleColor(hex(HamColors.Amber)), circleStrokeWidth(2.5f), circleStrokeColor(hex(HamColors.Text)),
+                    circleRadius(8f), circleColor(hex(ink.amber)), circleStrokeWidth(2.5f), circleStrokeColor(hex(ink.text)),
                 ))
                 s.addLayer(SymbolLayer("trip-labels", "trip-stations").withProperties(
-                    textField(get("label")), textSize(12f), textColor(hex(HamColors.Amber)),
+                    textField(get("label")), textSize(12f), textColor(hex(ink.amber)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
                     textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.4f)),
                 ))
                 s.addSource(GeoJsonSource("focus-line"))
                 s.addLayer(LineLayer("focus-line", "focus-line").withProperties(
-                    lineColor(hex(HamColors.Green)), lineWidth(3f), lineDasharray(arrayOf(2f, 1.5f))))
+                    lineColor(hex(ink.green)), lineWidth(3f), lineDasharray(arrayOf(2f, 1.5f))))
                 s.addLayer(SymbolLayer("focus-label", "focus-line").withProperties(
-                    textField(get("label")), textSize(14f), textColor(hex(HamColors.Green)), textHaloColor(hex(HamColors.Background)),
+                    textField(get("label")), textSize(14f), textColor(hex(ink.green)), textHaloColor(hex(ink.background)),
                     textHaloWidth(2f), textFont(arrayOf("Noto Sans Regular")), symbolPlacement("line-center")))
                 s.addSource(GeoJsonSource("sight"))
                 s.addLayerBelow(LineLayer("sight-line", "sight").withProperties(lineColor(toColor(get("color"))), lineWidth(5f)), "station-dots")
                 s.addSource(GeoJsonSource("sight-worst"))
                 s.addLayer(CircleLayer("sight-worst", "sight-worst").withProperties(
-                    circleRadius(7f), circleColor(toColor(get("color"))), circleStrokeWidth(2f), circleStrokeColor(hex(HamColors.Text))))
+                    circleRadius(7f), circleColor(toColor(get("color"))), circleStrokeWidth(2f), circleStrokeColor(hex(ink.text))))
                 s.addSource(GeoJsonSource("cover-spot"))
                 s.addLayer(CircleLayer("cover-spot", "cover-spot").withProperties(
-                    circleRadius(6f), circleColor(hex(HamColors.Background)), circleStrokeWidth(3f), circleStrokeColor(hex(HamColors.Text))))
+                    circleRadius(6f), circleColor(hex(ink.background)), circleStrokeWidth(3f), circleStrokeColor(hex(ink.text))))
                 style = s
             }
         }
@@ -576,10 +577,10 @@ private fun StationMap(
     LaunchedEffect(style, sight) {
         val s = style ?: return@LaunchedEffect
         s.getSourceAs<GeoJsonSource>("sight")?.setGeoJson(FeatureCollection.fromFeatures(sight?.runs().orEmpty().map { (c, pts) ->
-            Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) })).apply { addStringProperty("color", hex(clearanceColor(c))) }
+            Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) })).apply { addStringProperty("color", hex(clearanceColor(c, HamColors.onMap))) }
         }))
         s.getSourceAs<GeoJsonSource>("sight-worst")?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(sight?.worst?.let {
-            Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply { addStringProperty("color", hex(clearanceColor(sight.verdict))) }
+            Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply { addStringProperty("color", hex(clearanceColor(sight.verdict, HamColors.onMap))) }
         })))
     }
     LaunchedEffect(style, hills) {

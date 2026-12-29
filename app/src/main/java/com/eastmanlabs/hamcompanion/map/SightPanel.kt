@@ -52,10 +52,10 @@ import com.eastmanlabs.hamcompanion.station.bandOf
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import kotlin.math.roundToInt
 
-internal fun clearanceColor(c: Clearance): Color = when (c) {
-    Clearance.Clear -> HamColors.Green
-    Clearance.Tight -> HamColors.Amber
-    Clearance.Blocked -> HamColors.Red
+internal fun clearanceColor(c: Clearance, palette: com.eastmanlabs.hamcompanion.ui.theme.Palette = HamColors.palette): Color = when (c) {
+    Clearance.Clear -> palette.green
+    Clearance.Tight -> palette.amber
+    Clearance.Blocked -> palette.red
 }
 
 internal fun verdictTitle(c: Clearance) = when (c) {
