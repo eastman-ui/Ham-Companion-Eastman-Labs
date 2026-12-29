@@ -190,6 +190,8 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
     if (radio.link == SdrLink.Connecting) OutlinedButton(onClick = radio::stop, modifier = Modifier.padding(top = 8.dp)) { Text("Cancel") }
     else OutlinedButton(onClick = { radio.connectNetwork(address) }, enabled = address.isNotBlank(), modifier = Modifier.padding(top = 8.dp)) { Text("Connect to network receiver") }
+    Text("To see aircraft from this receiver, open the Map, turn on Aircraft in the ☰ menu, then tap the button beside the aircraft count.",
+        color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp))
     if (getDriver) AlertDialog(onDismissRequest = { getDriver = false }, title = { Text("Get the SDR driver app") },
         text = { Text("Most receivers work without it. If yours doesn't, install the free \"SDR driver\" app by SDRtouch, plug in the receiver, then come back here.") },
         confirmButton = { TextButton(onClick = {
@@ -202,7 +204,7 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit) {
 
 /** What the plugged-in receiver calls itself; follows plugging in and out. */
 @Composable
-private fun pluggedName(): String? {
+internal fun pluggedName(): String? {
     val ctx = LocalContext.current
     fun name() = pluggedReceiver(ctx)?.let { it.productName?.trim()?.ifEmpty { null } ?: "a receiver" }
     var name by remember { mutableStateOf(name()) }

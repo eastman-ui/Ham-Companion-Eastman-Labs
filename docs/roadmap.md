@@ -30,7 +30,7 @@ These are in the app but haven't been proven on the air. Reports from real radio
 ## SDR receiver
 
 - **Test it with real receivers.** So far it has only been tried with a simulated one.
-- **Aircraft straight from the air** on 1090 MHz, with no internet or daily limit.
+- **Hear weaker aircraft** by sampling faster, once the 1090 MHz decoder has been tried with real receivers.
 - **Decode APRS** without tying up a radio.
 
 ## BTECH UV-Pro

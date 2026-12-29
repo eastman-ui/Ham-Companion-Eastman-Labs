@@ -1,5 +1,6 @@
 package com.eastmanlabs.hamcompanion.map
 
+import com.eastmanlabs.hamcompanion.sdr.SdrLink
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,5 +76,19 @@ class AircraftTest {
         assertEquals("Today's updates are used up. More in 1 h." to true, aircraftStatus(0, null, s.failed, s.blockedUntil, t))
         mode = 0; t += 3_600_001; assertEquals(0, s.waitMs(denver, 15)); s.update(denver)
         assertFalse(s.failed); assertNull(s.blockedUntil); assertEquals("2 aircraft nearby · 0 s ago" to false, aircraftStatus(2, s.updatedAt, s.failed, s.blockedUntil, t))
+    }
+
+    @Test fun listeningBarText() {
+        fun t(count: Int, messages: Long, link: SdrLink = SdrLink.On, error: String? = null, ready: Boolean = true, forMs: Long = 0) = listeningStatus(count, messages, link, error, ready, forMs)
+        assertEquals("Plug in your receiver." to true, t(0, 0, SdrLink.Off, ready = false)); assertEquals("The receiver disconnected." to true, t(3, 9, SdrLink.Off, "The receiver disconnected."))
+        assertEquals("Listening…" to false, t(0, 0)); assertTrue(t(0, 0, forMs = 20_000).second); assertEquals("2 aircraft heard" to false, t(2, 50))
+        val l = parseAircraft(json, now)
+        assertEquals("1,234 messages · farthest 263 mi", listeningDetail(1234, l, 39.74 to -104.99)); assertEquals("0 messages", listeningDetail(0, emptyList(), 39.0 to -105.0))
+    }
+
+    @Test fun changingTheSourceStartsOver() = runBlocking {
+        val s = AircraftState({ now }) { _, _, _ -> AirAnswer(parseAircraft(json, now), null) }
+        s.update(denver); s.selected = "ab84ab"; s.reset(); assertTrue(s.aircraft.isEmpty()); assertNull(s.shown); assertNull(s.updatedAt)
+        s.heard(parseAircraft(json, now)); assertEquals(2, s.aircraft.size); s.reset(); assertEquals("asks right away", 3_000, s.waitMs(denver, 60))
     }
 }
