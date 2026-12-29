@@ -18,6 +18,11 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.eastmanlabs.hamcompanion.aprs.AprsRepository
+import com.eastmanlabs.hamcompanion.aprs.decodeAx25
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
 import java.io.IOException
 import java.net.ConnectException
@@ -43,6 +48,7 @@ enum class SdrBand(val label: String, val sub: String, val range: LongRange, val
     Weather("Weather", "162.4–162.55", 162_390_000L..162_560_000L, 162_550_000),
     Air("Air", "118–137", 118_000_000L..136_999_999L, 122_800_000),
     Fm("FM radio", "88–108", 87_500_000L..108_000_000L, 100_100_000),
+    Aprs("APRS", "144.39", APRS_HZ - 5_000..APRS_HZ + 5_000, APRS_HZ),
     TwoMeters("2 m", "144–148", 144_000_000L..148_000_000L, 146_520_000),
     Marine("Marine", "156–162", 156_000_000L..162_025_000L, 156_800_000),
     OneTwentyFive("1.25 m", "222–225", 222_000_000L..225_000_000L, 223_500_000),
@@ -136,6 +142,17 @@ class Waterfall {
     @Synchronized fun paint(colors: IntArray, into: IntArray) { for (i in levels.indices) into[i] = colors[levels[i].toInt()] }
 }
 
+/** A packet in words: who sent it, and what. */
+class HeardPacket(val from: String, val text: String, val hz: Long) {
+    companion object {
+        /** Null for something that only looks like a packet. */
+        fun of(frame: ByteArray, hz: Long): HeardPacket? {
+            val f = com.eastmanlabs.hamcompanion.winlink.core.Ax25Frame.parse(frame) ?: return null
+            return HeardPacket(f.source, if (f.info.isEmpty()) f.header() else f.infoText().trim(), hz)
+        }
+    }
+}
+
 /** Where the sound goes. */
 interface SdrSound : AutoCloseable { fun play(audio: FloatArray) }
 
@@ -160,7 +177,8 @@ enum class SdrLink { Off, Connecting, On }
 
 /** The receiver page's state. The connection and all signal work run on their own thread. */
 @Stable
-class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> SdrSound = ::PhoneSound, private val connect: (SdrAddress) -> SdrSource = { RtlTcp.connect(it) }) {
+class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> SdrSound = ::PhoneSound, private val connect: (SdrAddress) -> SdrSource = { RtlTcp.connect(it) },
+    /** Gets each packet heard, and the frequency. */ private val onPacket: (ByteArray, Long) -> Unit = { _, _ -> }) {
     var link by mutableStateOf(SdrLink.Off); private set
     var error by mutableStateOf<String?>(null)
     var tuner by mutableStateOf<SdrTuner?>(null); private set
@@ -181,6 +199,8 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     var signals by mutableStateOf(emptyList<Pair<Long, Float>>()); private set
     var saved by mutableStateOf(spotsFrom(prefs.getString("saved", "").orEmpty())); private set
     var scanning by mutableStateOf(false); private set
+    /** The last packets heard, newest first. */
+    var packets by mutableStateOf(emptyList<HeardPacket>()); private set
 
     private var run = 0
     @Volatile private var radio: SdrSource? = null
@@ -190,6 +210,10 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     /** What the receiver was last tuned to, so quick changes skip the ones in between. Used by the command thread. */
     private var sentHz = 0L
     private val dsp = SdrReceiver()
+    private val decoder = PacketReceiver { f ->
+        val at = hz; HeardPacket.of(f, at)?.let { packets = (listOf(it) + packets).take(20) }; onPacket(f, at)
+    }
+    init { dsp.plain = decoder::process }
 
     private fun save(block: SharedPreferences.Editor.() -> Unit) = prefs.edit().apply(block).apply()
     private fun send(c: SdrSource.() -> Unit) { commands.trySend(c) }
@@ -250,8 +274,8 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
             try {
                 // A USB receiver can't be opened again until it has been let go.
                 before?.join(5_000)
-                open().use { r ->
-                    synchronized(this) { if (run != me) return@thread; radio = r; commands = Channel(Channel.UNLIMITED) }
+                SdrTurn.page { open().use { r ->
+                    synchronized(this) { if (run != me) return@use; radio = r; commands = Channel(Channel.UNLIMITED) }
                     tuner = r.tuner
                     if (hz !in r.tuner.range) { hz = 162_550_000; mode = SdrMode.Fm }
                     if ((gain ?: 0) >= maxOf(r.tuner.gains, 1)) gain = null
@@ -273,7 +297,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
                         if (n++ % 2 == 0) { waterfall.add(b.line); signalDb = b.signalDb; hearing = b.open && stay; lines++ }
                         if (n % 16 == 0) { val step = stepAt(hz, mode); signals = waterfall.peaks(mode.widthHz).map { (o, db) -> ((hz + o) / step).roundToLong() * step to db } }
                     }
-                }
+                } }
             } catch (e: Exception) { if (run == me) error = problem(failed ?: e, at) }
             finally {
                 sender?.interrupt(); out?.close()
@@ -298,7 +322,10 @@ internal fun problem(e: Exception, at: SdrAddress?): String = when (e) {
 
 /** Keeps the receiver going when the screen turns, and gives way when another app needs the sound. */
 class SdrViewModel(app: Application) : AndroidViewModel(app) {
-    val radio = SdrRadio(app.getSharedPreferences("sdr", Context.MODE_PRIVATE))
+    // Packets heard where APRS is sent join the other stations on the APRS tab.
+    val radio = SdrRadio(app.getSharedPreferences("sdr", Context.MODE_PRIVATE), onPacket = { f, hz ->
+        if (kotlin.math.abs(hz - APRS_HZ) <= 5_000) decodeAx25(f)?.let { p -> viewModelScope.launch(Dispatchers.IO) { AprsRepository.of(app).ingest(p) } }
+    })
     private val audio = app.getSystemService(AudioManager::class.java)
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())

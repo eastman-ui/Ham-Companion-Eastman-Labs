@@ -71,9 +71,9 @@ class MoveFileTest {
     @Test fun passwordsRadiosAndAutomaticSendingStayBehind() = runBlocking {
         prefs("winlink").edit().putString("password", "SEALED-PW").putString("connectVia", "radio").commit()
         prefs("aprs_is").edit().putString("passcode", "SEALED-CODE").commit()
-        ListenPrefs(ctx).apply { radioOn = true; internetOn = true; beaconMinutes = 10; radioAddress = "AA:BB:CC:DD:EE:FF" }
+        ListenPrefs(ctx).apply { radioOn = true; internetOn = true; sdrOn = true; beaconMinutes = 10; radioAddress = "AA:BB:CC:DD:EE:FF" }
         val file = Phone(tmp.newFolder()).move.export()
-        for (secret in listOf("SEALED", "password", "passcode", "AA:BB", "radioOn", "internetOn", "beaconMinutes")) assertFalse(secret, secret in file)
+        for (secret in listOf("SEALED", "password", "passcode", "AA:BB", "radioOn", "internetOn", "sdrOn", "beaconMinutes")) assertFalse(secret, secret in file)
         assertTrue("connectVia" in file)
     }
 

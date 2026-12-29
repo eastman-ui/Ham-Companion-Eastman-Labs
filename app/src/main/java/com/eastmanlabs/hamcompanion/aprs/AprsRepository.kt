@@ -14,6 +14,14 @@ class AprsRepository(
     /** The call the app sends as, SSID included. */
     private val aprsCall: () -> String,
 ) {
+    companion object {
+        @Volatile private var only: AprsRepository? = null
+        /** The app's own. Shared, so a packet that arrives two ways is noticed. */
+        fun of(ctx: android.content.Context): AprsRepository = only ?: synchronized(this) {
+            only ?: ListenPrefs(ctx).let { p -> AprsRepository(AprsDb.get(ctx.applicationContext).aprs(), { p.callsign }, aprsCall = { p.aprsCall }) }.also { only = it }
+        }
+    }
+
     private val seen = LinkedHashMap<String, Long>()
 
     /** False when the packet repeats one seen in the last 30 s (an RF copy then only marks the station as heard on RF). */

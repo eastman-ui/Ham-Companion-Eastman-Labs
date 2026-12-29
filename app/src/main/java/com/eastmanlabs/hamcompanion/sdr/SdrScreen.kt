@@ -72,7 +72,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -117,6 +120,7 @@ private const val ABOUT = "Listens with a USB receiver (RTL-SDR), such as a NooE
     "• On the network: a Raspberry Pi or computer running rtl_tcp -a 0.0.0.0. rtl_tcp has no password, so only use it on your own network. " +
     "It sends about 1 GB every 8 minutes, so use Wi-Fi.\n\n" +
     "Tuning: tap the top or bottom of a digit, slide the picture sideways, or tap a signal.\n\n" +
+    "Packets, such as APRS, are decoded on any FM channel.\n\n" +
     "Listening stops when you close this page or leave the app."
 
 /** "162.55", "118.3 MHz" or "162550" (kHz) as Hz. */
@@ -190,7 +194,8 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
     if (radio.link == SdrLink.Connecting) OutlinedButton(onClick = radio::stop, modifier = Modifier.padding(top = 8.dp)) { Text("Cancel") }
     else OutlinedButton(onClick = { radio.connectNetwork(address) }, enabled = address.isNotBlank(), modifier = Modifier.padding(top = 8.dp)) { Text("Connect to network receiver") }
-    Text("To see aircraft from this receiver, open the Map, turn on Aircraft in the ☰ menu, then tap the button beside the aircraft count.",
+    Text("For aircraft from this receiver, open the Map, turn on Aircraft in the ☰ menu, then tap the button beside the aircraft count.\n\n" +
+        "To keep listening for APRS stations with the screen off, turn on SDR on the APRS tab.",
         color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp))
     if (getDriver) AlertDialog(onDismissRequest = { getDriver = false }, title = { Text("Get the SDR driver app") },
         text = { Text("Most receivers work without it. If yours doesn't, install the free \"SDR driver\" app by SDRtouch, plug in the receiver, then come back here.") },
@@ -251,6 +256,7 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
         Text(when { radio.muted -> "Sound off"; radio.hearing -> "${radio.signalDb.roundToInt().coerceAtLeast(0)} dB above noise"; else -> "Quiet" },
             color = if (radio.hearing && !radio.muted) HamColors.Green else HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
     }
+    if (radio.mode == SdrMode.Fm && (radio.packets.isNotEmpty() || band == SdrBand.Aprs)) Packets(radio)
     SignalView(radio, known)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf(-SPAN_HZ, 0, SPAN_HZ).forEach { Text(mhzText(radio.hz + it), color = HamColors.Secondary, fontSize = 11.sp) }
@@ -286,6 +292,16 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
     if (more) Settings(radio)
     if (typing) FrequencyDialog(radio) { typing = false }
     if (picking) StationsDialog(radio.saved, me, near, onDismiss = { picking = false }, onScan = { radio.startScan(it); picking = false }) { hz, mode -> radio.tune(hz, mode); picking = false }
+}
+
+/** The last packets decoded. */
+@Composable
+private fun Packets(radio: SdrRadio) = Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(HamColors.Panel).padding(horizontal = 12.dp, vertical = 8.dp)) {
+    if (radio.packets.isEmpty()) Text("Listening for packets. Stations you hear also show on the APRS tab.", color = HamColors.Secondary, fontSize = 13.sp)
+    radio.packets.take(3).forEach { p ->
+        Text(buildAnnotatedString { withStyle(SpanStyle(HamColors.Green, fontWeight = FontWeight.SemiBold)) { append(p.from) }; append("  ${p.text.replace('\n', ' ')}") },
+            color = HamColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 private val SQUELCH = listOf(0f, 8f, 14f, 20f)

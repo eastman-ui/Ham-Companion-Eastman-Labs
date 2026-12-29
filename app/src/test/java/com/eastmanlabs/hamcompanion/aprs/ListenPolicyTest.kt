@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ListenPolicyTest {
     @Test fun serviceRunsIfEitherOn() {
-        assertTrue(ListenPolicy.shouldRunService(true, false)); assertTrue(ListenPolicy.shouldRunService(false, true))
+        assertTrue(ListenPolicy.shouldRunService(true, false)); assertTrue(ListenPolicy.shouldRunService(false, true)); assertTrue(ListenPolicy.shouldRunService(false, false, true))
         assertFalse(ListenPolicy.shouldRunService(false, false))
     }
     @Test fun internetPausesWhenScreenOffByDefault() {

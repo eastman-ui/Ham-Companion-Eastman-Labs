@@ -68,7 +68,7 @@ import com.eastmanlabs.hamcompanion.ui.Tag
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import kotlinx.coroutines.launch
 
-private enum class Source { Radio, Internet }
+private enum class Source { Radio, Internet, Sdr }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("MissingPermission")
@@ -85,6 +85,13 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
     var radioOn by remember { mutableStateOf(prefs.radioOn) }
     val hiram = com.eastmanlabs.hamcompanion.radio.ferrite.rememberHiramSelected() // no packet on Hiram: internet only
     var internetOn by remember { mutableStateOf(prefs.internetOn) }
+    var sdrOn by remember { mutableStateOf(prefs.sdrOn) }
+    val plugged = com.eastmanlabs.hamcompanion.sdr.pluggedName()
+    // Only for those who have a receiver.
+    val hasSdr = sdrOn || plugged != null || remember { com.eastmanlabs.hamcompanion.sdr.networkReceiver(ctx) != null }
+    val sdrProblem by AprsService.sdrProblem.collectAsStateWithLifecycle()
+    var stopAsking by remember { mutableStateOf({}) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { stopAsking() } }
     val mini = prefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini // on HRL firmware, found by name
     var pending by remember { mutableStateOf<Source?>(null) }
     var pickRadio by remember { mutableStateOf(false) }
@@ -99,12 +106,12 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
     var packet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     fun granted(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
-    fun apply() { radioOn = prefs.radioOn; internetOn = prefs.internetOn; AprsService.sync(ctx) }
+    fun apply() { radioOn = prefs.radioOn; internetOn = prefs.internetOn; sdrOn = prefs.sdrOn; AprsService.sync(ctx) }
     fun enable(src: Source) {
         if (src == Source.Radio) {
             if (!mini && prefs.radioAddress == null) { pickRadio = true; return }
             prefs.radioOn = true
-        } else prefs.internetOn = true
+        } else if (src == Source.Sdr) { prefs.sdrNetwork = plugged == null; prefs.sdrOn = true } else prefs.internetOn = true
         if (!prefs.batteryAsked) {
             prefs.batteryAsked = true
             val pm = ctx.getSystemService(PowerManager::class.java)
@@ -131,6 +138,14 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
         if (need.isEmpty()) afterPermissions() else permissions.launch(need.toTypedArray())
     }
 
+    fun turnOnSdr() {
+        AprsService.sdrProblem.value = null; stopAsking()
+        val device = com.eastmanlabs.hamcompanion.sdr.pluggedReceiver(ctx) ?: return turnOn(Source.Sdr)
+        stopAsking = com.eastmanlabs.hamcompanion.sdr.askForUsb(ctx, device) { yes ->
+            if (yes) turnOn(Source.Sdr) else AprsService.sdrProblem.value = "The app can't use the receiver without your OK. Try again and choose OK."
+        }
+    }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         com.eastmanlabs.hamcompanion.ui.LargeTitle("APRS") {
             if (!hiram) { TextButton(onClick = { packet = true }) { Text("Packet") }; Spacer(Modifier.width(6.dp)) }
@@ -142,13 +157,19 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!hiram) SourceChip("Radio", radioOn, status.radio) { if (radioOn) { prefs.radioOn = false; apply() } else turnOn(Source.Radio) }
             SourceChip("Internet", internetOn, status.internet) { if (internetOn) { prefs.internetOn = false; apply() } else turnOn(Source.Internet) }
-            com.eastmanlabs.hamcompanion.ui.PrimaryButton("Send message", onClick = { sendTo = "" }, Modifier.weight(1f))
+            if (hasSdr) SourceChip("SDR", sdrOn, status.sdr) { if (sdrOn) { prefs.sdrOn = false; apply() } else turnOnSdr() }
+            // Three sources leave too little room beside them.
+            if (!hasSdr || hiram) com.eastmanlabs.hamcompanion.ui.PrimaryButton("Send message", onClick = { sendTo = "" }, Modifier.weight(1f))
         }
+        if (hasSdr && !hiram) com.eastmanlabs.hamcompanion.ui.PrimaryButton("Send message", onClick = { sendTo = "" }, Modifier.fillMaxWidth())
+        LaunchedEffect(sdrProblem) { sdrOn = prefs.sdrOn }
+        if (sdrOn && status.sdr == LinkState.Connected) Text("SDR on 144.390 MHz · ${status.sdrHeard} packet${if (status.sdrHeard == 1) "" else "s"} heard", color = HamColors.Secondary, fontSize = 13.sp)
+        sdrProblem?.let { Notice(it, HamColors.Amber) { AprsService.sdrProblem.value = null } }
         Spacer(Modifier.height(6.dp))
         if (!prefs.hasCallsign) Notice("Set your callsign in More → APRS. Sending and Internet listening wait for it.", HamColors.Amber, null)
         if (hiram) Notice(com.eastmanlabs.hamcompanion.radio.ferrite.HIRAM_APRS_TEXT, HamColors.Amber, null) else com.eastmanlabs.hamcompanion.radio.RadioStatusLine()
         if (mini && status.radio != LinkState.Connected) Notice(MINI_APRS_TEXT, HamColors.Blue, null)
-        else if (banner && !hiram) Notice(TUNING_BANNER_TEXT, HamColors.Blue) { TuningBanner.dismiss() }
+        else if (banner && !hiram && (radioOn || !sdrOn)) Notice(TUNING_BANNER_TEXT, HamColors.Blue) { TuningBanner.dismiss() }
         val radioProblem by AprsService.radioProblem.collectAsStateWithLifecycle()
         // The service turns Radio off itself when retrying can't help: show the switch as it is now.
         androidx.compose.runtime.LaunchedEffect(radioProblem) { radioOn = prefs.radioOn }
@@ -163,12 +184,12 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
         LaunchedEffect(hiram) { if (hiram) { filter = HeardFilter.All; prefs.heardFilter = filter; AprsService.radioProblem.value = null } }
         if (!hiram) com.eastmanlabs.hamcompanion.ui.Segmented(HeardFilter.entries.map { it.name }, filter.ordinal, { filter = HeardFilter.entries[it]; prefs.heardFilter = filter })
         Spacer(Modifier.height(6.dp))
-        if (rows.isEmpty() && filter != HeardFilter.All && (radioOn || internetOn)) Text(
+        if (rows.isEmpty() && filter != HeardFilter.All && (radioOn || internetOn || sdrOn)) Text(
             "Nothing heard by ${filter.name.lowercase()} yet. Tap All to see every station.",
             color = HamColors.Secondary, modifier = Modifier.padding(top = 8.dp),
         )
         else if (rows.isEmpty()) Text(
-            if (radioOn || internetOn && prefs.hasCallsign) "Listening… stations appear here as they are heard." else if (hiram) "Turn on Internet to start listening." else "Turn on Radio or Internet to start listening.",
+            if (radioOn || sdrOn || internetOn && prefs.hasCallsign) "Listening… stations appear here as they are heard." else if (hiram) (if (hasSdr) "Turn on Internet or SDR to start listening." else "Turn on Internet to start listening.") else if (hasSdr) "Turn on Radio, Internet or SDR to start listening." else "Turn on Radio or Internet to start listening.",
             color = HamColors.Secondary, modifier = Modifier.padding(top = 8.dp),
         )
         val listState = androidx.compose.foundation.lazy.rememberLazyListState()
