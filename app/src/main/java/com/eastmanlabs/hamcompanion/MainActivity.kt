@@ -186,7 +186,14 @@ class MainActivity : ComponentActivity() {
                             else com.eastmanlabs.hamcompanion.radio.Radio.link(ctx).takeIf { it.connectionState.value == com.eastmanlabs.hamcompanion.radio.LinkState.Connected }
                                 ?.currentRxMhz()
                         }
-                        Tab.More -> MoreScreen(stationRepo, db.stations(), maps, callsigns, mapVm::currentArea, mapVm::refreshAsOf, imported, { importedList.value = imported.list() }, lifecycleScope)
+                        Tab.More -> MoreScreen(stationRepo, db.stations(), maps, callsigns, mapVm::currentArea, mapVm::refreshAsOf, imported, { importedList.value = imported.list() },
+                            move = remember {
+                                com.eastmanlabs.hamcompanion.settings.MoveFile(ctx, callLog,
+                                    com.eastmanlabs.hamcompanion.staging.SavedPresets(com.eastmanlabs.hamcompanion.radio.RadioFiles(java.io.File(ctx.filesDir, "radio")).presets),
+                                    stationRepo, com.eastmanlabs.hamcompanion.trip.TripStore(java.io.File(ctx.filesDir, "trips")))
+                            },
+                            // Starts every screen over, so they load the restored presets, trips, settings and colors.
+                            onRestored = { viewModelStore.clear(); recreate() }, scope = lifecycleScope)
                     }
                 }
             }

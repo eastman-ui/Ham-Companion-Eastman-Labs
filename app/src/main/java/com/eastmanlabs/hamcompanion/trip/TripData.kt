@@ -80,25 +80,29 @@ object TripNet {
 /** Saved trips as small JSON files, so a planned route works offline later. */
 class TripStore(private val dir: File) {
     private fun file(name: String) = File(dir, name.replace(Regex("[^A-Za-z0-9 _-]"), "_") + ".json")
-    private fun LatLon.json() = JSONArray().put(lat).put(lon)
-    private fun JSONArray.latLon() = LatLon(getDouble(0), getDouble(1))
 
     fun save(t: Trip) {
         dir.mkdirs()
-        val o = JSONObject().put("name", t.name).put("from", t.from.json()).put("toName", t.toName).put("to", t.to.json())
-            .put("miles", t.route.miles).put("routed", t.route.routed)
-            .put("points", JSONArray().also { a -> t.route.points.forEach { a.put(it.json()) } })
-        file(t.name).writeText(o.toString())
+        file(t.name).writeText(tripJson(t).toString())
     }
 
     fun list(): List<Trip> = dir.listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedByDescending { it.lastModified() }.mapNotNull { f ->
-        runCatching {
-            val o = JSONObject(f.readText())
-            val p = o.getJSONArray("points")
-            Trip(o.getString("name"), o.getJSONArray("from").latLon(), o.getString("toName"), o.getJSONArray("to").latLon(),
-                Route((0 until p.length()).map { p.getJSONArray(it).latLon() }, o.getDouble("miles"), o.getBoolean("routed")))
-        }.getOrNull()
+        runCatching { tripFromJson(JSONObject(f.readText())) }.getOrNull()
     }
 
     fun delete(name: String) { file(name).delete() }
+}
+
+private fun LatLon.json() = JSONArray().put(lat).put(lon)
+private fun JSONArray.latLon() = LatLon(getDouble(0), getDouble(1))
+
+internal fun tripJson(t: Trip): JSONObject = JSONObject().put("name", t.name).put("from", t.from.json()).put("toName", t.toName).put("to", t.to.json())
+    .put("miles", t.route.miles).put("routed", t.route.routed)
+    .put("points", JSONArray().also { a -> t.route.points.forEach { a.put(it.json()) } })
+
+/** Throws JSONException when the trip can't be read. */
+internal fun tripFromJson(o: JSONObject): Trip {
+    val p = o.getJSONArray("points")
+    return Trip(o.getString("name"), o.getJSONArray("from").latLon(), o.getString("toName"), o.getJSONArray("to").latLon(),
+        Route((0 until p.length()).map { p.getJSONArray(it).latLon() }, o.getDouble("miles"), o.getBoolean("routed")))
 }

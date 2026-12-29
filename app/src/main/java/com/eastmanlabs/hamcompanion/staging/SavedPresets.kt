@@ -63,23 +63,8 @@ class SavedPresets(private val file: File) {
     /** Throws [IOException] when the file is there but can't be read. */
     fun load(): List<PresetSet> {
         if (!file.exists()) return emptyList()
-        return try {
-            val sets = JSONObject(file.readText()).getJSONArray("presets")
-            List(sets.length()) { i ->
-                val p = sets.getJSONObject(i); val name = p.getString("name"); val list = p.getJSONArray("channels")
-                set(name, List(list.length()) { n ->
-                    val c = list.getJSONObject(n)
-                    Channel(c.getString("name"), savedStation("saved:$name:$n", c.getDouble("rx"), c.getDouble("tx"),
-                        tone(c.getString("txTone")), tone(c.getString("rxTone")), c.getString("mode"), c.optString("notes").ifEmpty { null }))
-                })
-            }
-        } catch (e: JSONException) { throw IOException("The saved presets file can't be read", e) }
+        return try { presetsFromJson(JSONObject(file.readText())) } catch (e: JSONException) { throw IOException("The saved presets file can't be read", e) }
     }
-
-    private fun tone(text: String) = parseTone(text) ?: throw IOException("The saved presets file can't be read")
-
-    private fun set(name: String, channels: List<Channel>) =
-        PresetSet(name, channels.take(4).joinToString { it.name } + if (channels.size > 4) "…" else "", channels)
 
     /** Adds the preset, replacing one with the same name (any case). */
     @Synchronized fun save(name: String, channels: List<Channel>): List<PresetSet> {
@@ -91,12 +76,31 @@ class SavedPresets(private val file: File) {
     @Synchronized fun delete(name: String): List<PresetSet> = write(load().filterNot { it.name == name })
 
     private fun write(sets: List<PresetSet>): List<PresetSet> {
-        writeAtomically(file, JSONObject().put("version", 1).put("presets", JSONArray(sets.map { p ->
-            JSONObject().put("name", p.name).put("channels", JSONArray(p.channels.map { (name, s) ->
-                JSONObject().put("name", name).put("rx", s.outputMhz).put("tx", s.inputMhz).put("txTone", toneText(s.txTone))
-                    .put("rxTone", toneText(s.rxTone)).put("mode", s.mode).put("notes", s.notes.orEmpty())
-            }))
-        })).toString(1))
+        writeAtomically(file, presetsJson(sets).toString(1))
         return load()
+    }
+}
+
+private fun set(name: String, channels: List<Channel>) =
+    PresetSet(name, channels.take(4).joinToString { it.name } + if (channels.size > 4) "…" else "", channels)
+
+internal fun presetsJson(sets: List<PresetSet>): JSONObject = JSONObject().put("version", 1).put("presets", JSONArray(sets.map { p ->
+    JSONObject().put("name", p.name).put("channels", JSONArray(p.channels.map { (name, s) ->
+        JSONObject().put("name", name).put("rx", s.outputMhz).put("tx", s.inputMhz).put("txTone", toneText(s.txTone))
+            .put("rxTone", toneText(s.rxTone)).put("mode", s.mode).put("notes", s.notes.orEmpty())
+    }))
+}))
+
+/** Throws JSONException or [IOException] when a preset can't be read. */
+internal fun presetsFromJson(o: JSONObject): List<PresetSet> {
+    fun tone(text: String) = parseTone(text) ?: throw IOException("The saved presets file can't be read")
+    val sets = o.getJSONArray("presets")
+    return List(sets.length()) { i ->
+        val p = sets.getJSONObject(i); val name = p.getString("name"); val list = p.getJSONArray("channels")
+        set(name, List(list.length()) { n ->
+            val c = list.getJSONObject(n)
+            Channel(c.getString("name"), savedStation("saved:$name:$n", c.getDouble("rx"), c.getDouble("tx"),
+                tone(c.getString("txTone")), tone(c.getString("rxTone")), c.getString("mode"), c.optString("notes").ifEmpty { null }))
+        })
     }
 }

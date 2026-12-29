@@ -22,7 +22,8 @@
 - **Winlink email:** by radio through a nearby gateway, or by internet.
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8:** run Hiram's JS8 screen from the phone.
-- **Trips, callsign lookup, contact log, HF conditions and ATAK sharing.**
+- **Trips, callsign lookup, contact log with ADIF export, HF conditions and ATAK sharing.**
+- **Move to a new phone:** your settings, contacts, presets and own repeaters in one file.
 
 See every feature, with pictures, in the **[feature guide](docs/features.md)**.
 

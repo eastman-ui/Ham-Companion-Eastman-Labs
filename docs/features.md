@@ -125,7 +125,7 @@ list is sorted closest first. You need a Winlink account and your password, save
 </p>
 
 Search US ham and GMRS licenses on the phone, with no internet. Log a contact with the time, place and frequency filled in,
-and export the log as a CSV.
+and pick the mode. Export the log from **⋯** as ADIF, the format most logging programs read, or as a CSV.
 
 ## More
 
@@ -147,6 +147,9 @@ and export the log as a CSV.
 - **HF conditions:** band ratings, Kp, and the maximum usable frequency from the nearest ionosonde.
 - **ATAK:** share APRS stations with ATAK on the same phone. Nothing is transmitted.
 - **Maps, Station data, Callsigns:** offline copies and their dates, with refresh. [How to update them](data.md).
+- **Move to a new phone:** save your settings, contact log, presets, own repeaters and trips to one file, and restore it on
+  another phone. The Winlink password and APRS-IS passcode are left out, so enter those again. Mail, messages, maps and radio
+  backups aren't in the file either. It holds your callsign, contacts and locations, so keep it private.
 
 ### Themes
 
