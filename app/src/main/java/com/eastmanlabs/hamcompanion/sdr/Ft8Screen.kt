@@ -45,7 +45,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val FT8_ABOUT = "$UNTESTED So far it has only run with recordings and simulated signals.\n\n" +
+private const val FT8_ABOUT = "$UNTESTED So far it has only run with simulated signals.\n\n" +
     "FT8 is a digital mode for making contacts with very weak signals. Everyone sends in turns of 15 seconds, and this shows what was heard after each turn.\n\n" +
     "• 10 m is best in daylight. 6 m opens now and then, mostly in summer. Shorter VHF antennas hear little on 10 m: try a long wire or a 10 m antenna, outdoors if you can.\n" +
     "• The phone's clock must be right to about a second. Phones set to automatic time are.\n" +

@@ -107,7 +107,7 @@ a pin on the map to set the location.
 - **FT8 (experimental):** tap the FT8 button to decode stations on 10 m, or switch to 12 m, 6 m or 2 m. After each 15-second turn it shows who was heard, how
   strong, their grid square and distance, and **All stations and map** draws them on a map. It only listens. It needs an antenna that works on
   the band, and the phone's clock right to about a second. 20 m and 40 m are below what most RTL-SDR receivers can tune.
-  **Not yet tested with a real SDR receiver**, only with recordings and simulated signals.
+  **Not yet tested with a real SDR receiver**, only with simulated signals.
 - **Stations** lists your saved frequencies, NOAA weather channels, and airports and FM repeaters within 50 miles. **Scan** goes round a list
   and stops where it hears something.
 
