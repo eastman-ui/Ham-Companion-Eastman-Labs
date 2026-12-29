@@ -331,7 +331,7 @@ internal fun problem(e: Exception, at: SdrAddress?): String = when (e) {
 
 /** Keeps the receiver going when the screen turns, and gives way when another app needs the sound. */
 class SdrViewModel(app: Application) : AndroidViewModel(app) {
-    // Packets heard where APRS is sent join the other stations on the APRS tab.
+    // Packets heard where APRS is sent join the other stations on the APRS page.
     val radio = SdrRadio(app.getSharedPreferences("sdr", Context.MODE_PRIVATE), onPacket = { f, hz ->
         if (kotlin.math.abs(hz - APRS_HZ) <= 5_000) decodeAx25(f)?.let { p -> viewModelScope.launch(Dispatchers.IO) { AprsRepository.of(app).ingest(p) } }
     })

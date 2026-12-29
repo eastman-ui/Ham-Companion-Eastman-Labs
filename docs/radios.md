@@ -120,7 +120,7 @@ HF and weak-signal modes, including JS8. It isn't affiliated with Ferrite or Rad
 **Install it:** from Chrome or Edge on a computer at [hiramfirmware.org/install](https://hiramfirmware.org/install/), with
 the programming cable. The page has you back up the radio first and can restore Radtel's firmware.
 
-Everything under Ferrite above applies, plus the **JS8** tab: watch the decoded text, change band, answer, send and call CQ
+Everything under Ferrite above applies, plus **Messages → JS8**: watch the decoded text, change band, answer, send and call CQ
 from the phone.
 
 | Hiram build | APRS and Winlink in the app |
@@ -191,7 +191,7 @@ These need only the phone, and internet for some of them:
 - Winlink by internet. This needs your own Winlink account
 - callsign lookup, contact log and HF conditions
 
-With a USB receiver (RTL-SDR) you can also listen: see [SDR receiver](features.md#sdr-receiver).
+With a USB receiver (RTL-SDR) you can also listen: see [Receiver](features.md#receiver).
 
 ## Channel limits
 

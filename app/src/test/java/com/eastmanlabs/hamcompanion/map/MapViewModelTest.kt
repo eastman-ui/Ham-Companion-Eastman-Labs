@@ -58,7 +58,7 @@ class MapViewModelTest {
     }
     @Test fun filtersStartAsAvailableKinds() =
         assertEquals(setOf(StationKind.Repeater, StationKind.Gmrs), vm(ni6bb, kinds = setOf(StationKind.Repeater, StationKind.Gmrs)).state.value.filters)
-    @Test fun noDataReason() = assertEquals("No station data yet — refresh station data in More", vm().state.value.emptyReason)
+    @Test fun noDataReason() = assertEquals("No station data yet — refresh station data in Settings", vm().state.value.emptyReason)
     @Test fun emptyAreaReason() {
         val v = MapViewModel(FakeStations(listOf(ni6bb)), all).apply { onCameraMoved(40.0, -90.0, 41.0, -89.0) }
         assertEquals("No stations here — zoom out or change filters", v.state.value.emptyReason)

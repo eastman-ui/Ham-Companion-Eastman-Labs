@@ -103,7 +103,6 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
     var beacon by remember { mutableStateOf(false) }
     var weather by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<String?>(null) }
-    var packet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     fun granted(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
     fun apply() { radioOn = prefs.radioOn; internetOn = prefs.internetOn; sdrOn = prefs.sdrOn; AprsService.sync(ctx) }
@@ -148,7 +147,6 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         com.eastmanlabs.hamcompanion.ui.LargeTitle("APRS") {
-            if (!hiram) { TextButton(onClick = { packet = true }) { Text("Packet") }; Spacer(Modifier.width(6.dp)) }
             TextButton(onClick = { showInbox = true; scope.launch { dao.markAllRead() } }) {
                 Text(if (unread > 0) "Inbox $unread" else "Inbox", color = HamColors.AccentText, fontWeight = FontWeight.SemiBold)
             }
@@ -166,7 +164,7 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
         if (sdrOn && status.sdr == LinkState.Connected) Text("SDR on 144.390 MHz · ${status.sdrHeard} packet${if (status.sdrHeard == 1) "" else "s"} heard", color = HamColors.Secondary, fontSize = 13.sp)
         sdrProblem?.let { Notice(it, HamColors.Amber) { AprsService.sdrProblem.value = null } }
         Spacer(Modifier.height(6.dp))
-        if (!prefs.hasCallsign) Notice("Set your callsign in More → APRS. Sending and Internet listening wait for it.", HamColors.Amber, null)
+        if (!prefs.hasCallsign) Notice("Set your callsign in Settings → APRS. Sending and Internet listening wait for it.", HamColors.Amber, null)
         if (hiram) Notice(com.eastmanlabs.hamcompanion.radio.ferrite.HIRAM_APRS_TEXT, HamColors.Amber, null) else com.eastmanlabs.hamcompanion.radio.RadioStatusLine()
         if (mini && status.radio != LinkState.Connected) Notice(MINI_APRS_TEXT, HamColors.Blue, null)
         else if (banner && !hiram && (radioOn || !sdrOn)) Notice(TUNING_BANNER_TEXT, HamColors.Blue) { TuningBanner.dismiss() }
@@ -218,7 +216,6 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
         dismissButton = { TextButton(onClick = { askBackground = false; pending?.let(::enable); pending = null }) { Text("Not now") } },
     )
     if (showInbox) ModalBottomSheet(onDismissRequest = { showInbox = false }, containerColor = HamColors.Panel) { Inbox(dao) { showInbox = false; sendTo = it } }
-    if (packet) com.eastmanlabs.hamcompanion.packet.PacketDialog(prefs) { packet = false }
     if (beacon) BeaconDialog(prefs) { beacon = false }
     if (weather) WeatherRequestDialog(prefs) { weather = false }
     // Full-screen dialog, not a bottom sheet: text fields in a fully expanded sheet couldn't be tapped on a Galaxy S23 FE.

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
 /** Shown wherever something can't be sent because the user hasn't entered a callsign. */
-const val NO_CALLSIGN = "Set your callsign first: More → APRS."
+const val NO_CALLSIGN = "Set your callsign first: Settings → APRS."
 
 /** By custom, 7 is a handheld. */
 const val DEFAULT_APRS_SSID = 7

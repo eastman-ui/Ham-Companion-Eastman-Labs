@@ -89,7 +89,7 @@ private val draftSaver = listSaver<RepeaterDraft?, String>(
     restore = { l -> if (l.size < 11) null else RepeaterDraft(l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8], l[9], l[10]) },
 )
 
-/** More → My repeaters: add one by hand or from a photo, import a list, edit or remove. */
+/** Settings → My repeaters: add one by hand or from a photo, import a list, edit or remove. */
 @Composable
 fun MyRepeatersPage(repo: StationRepository, mapCenter: () -> Pair<Double, Double>?, onChanged: () -> Unit, pinMap: PinMap? = null) {
     val ctx = LocalContext.current

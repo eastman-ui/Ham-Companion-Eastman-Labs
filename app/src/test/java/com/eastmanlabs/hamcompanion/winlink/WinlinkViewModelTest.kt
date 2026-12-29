@@ -31,7 +31,7 @@ class WinlinkViewModelTest {
 
     @Test fun noPasswordBlocksConnect() {
         val p = vm(password = false).connectPrompt(ConnectTarget.Gateway(gw))
-        assertEquals("Set your Winlink password in More first", p.warning)
+        assertEquals("Set your Winlink password in Settings first", p.warning)
         assertFalse(p.canConnect)
     }
 

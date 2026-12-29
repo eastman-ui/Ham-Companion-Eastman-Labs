@@ -2,6 +2,7 @@ package com.eastmanlabs.hamcompanion.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,13 +102,13 @@ fun GroupRow(
 
 /** iOS-style segmented switch. */
 @Composable
-fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, pad: androidx.compose.ui.unit.Dp = 6.dp) {
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(HamColors.Raised).padding(2.dp)) {
         options.forEachIndexed { i, o ->
             val on = i == selected
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(7.dp)).background(if (on) HamColors.Panel else HamColors.Raised)
-                    .clickable(enabled = enabled) { onSelect(i) }.padding(vertical = 6.dp),
+                    .selectable(selected = on, enabled = enabled, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(i) }.padding(vertical = pad),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(o, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,

@@ -147,7 +147,7 @@ suspend fun sendNow(
     if (!busy.compareAndSet(null, "transmitting")) return "The radio is busy. Try again in a moment."
     val opened = link.connectionState.value != LinkState.Connected
     return try {
-        if (opened) link.connect(address ?: return "Choose your radio first: turn on Radio listening in the APRS tab once.")
+        if (opened) link.connect(address ?: return "Choose your radio first: turn on Radio in Messages → APRS once.")
         link.transmit(frame) ?: link.confirmKeyed()
     } catch (e: Exception) {
         "Send failed: ${e.message}"

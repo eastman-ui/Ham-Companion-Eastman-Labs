@@ -43,6 +43,6 @@ class WinlinkPrefs(ctx: Context, private val box: SecretBox = KeystoreBox()) {
         get() = p.getString("password", null)?.let { runCatching { box.open(it) }.getOrNull() }
         set(raw) { val v = raw?.trim(); p.edit().apply { if (v.isNullOrEmpty()) remove("password") else putString("password", box.seal(v)) }.commit() } // trim: stray pasted spaces broke login
     val hasPassword get() = p.contains("password")
-    /** "internet" or "radio": the Winlink tab's Connect via switch. */
+    /** "internet" or "radio": the Winlink page's Connect via switch. */
     var connectVia: String get() = p.getString("connectVia", "internet")!!; set(v) { p.edit().putString("connectVia", v).apply() }
 }

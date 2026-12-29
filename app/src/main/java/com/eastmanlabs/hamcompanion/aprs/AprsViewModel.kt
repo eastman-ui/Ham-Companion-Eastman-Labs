@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import com.eastmanlabs.hamcompanion.radio.LinkState
 
-/** "Tune to 144.390" notice on the APRS tab, until OK is tapped once. */
+/** "Tune to 144.390" notice on the APRS page, until OK is tapped once. */
 object TuningBanner {
     private val _visible = MutableStateFlow(true)
     val visible: StateFlow<Boolean> = _visible.asStateFlow()

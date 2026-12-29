@@ -73,7 +73,6 @@ import com.eastmanlabs.hamcompanion.ui.GroupLabel
 import com.eastmanlabs.hamcompanion.ui.GroupRow
 import com.eastmanlabs.hamcompanion.ui.HamCard
 import com.eastmanlabs.hamcompanion.ui.InfoButton
-import com.eastmanlabs.hamcompanion.ui.LargeTitle
 import com.eastmanlabs.hamcompanion.ui.PrimaryButton
 import com.eastmanlabs.hamcompanion.ui.theme.ACCENTS
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
@@ -87,13 +86,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-private enum class MorePage(val title: String) {
-    Root("More"),
+private enum class SettingsPage(val title: String) {
+    Root("Settings"),
     Appearance("Appearance"),
     Aprs("APRS"),
     Winlink("Winlink"),
     Atak("ATAK"),
-    Hf("HF conditions"),
     Maps("Maps"),
     Stations("Station data"),
     MyRepeaters("My repeaters"),
@@ -143,20 +141,22 @@ internal fun atakSummary(on: Boolean, linked: Boolean, error: String?): String =
 }
 
 @Composable
-fun MoreScreen(
+fun SettingsScreen(
     stations: StationRepository, queries: StationQueries, maps: OfflineMaps, callsigns: CallsignRepository,
     currentArea: () -> MapArea?, onStationDataChanged: () -> Unit,
     imported: ImportedMaps, onMapsChanged: () -> Unit,
     move: MoveFile, onRestored: () -> Unit,
-    scope: CoroutineScope, // activity-lifetime scope: leaving this tab must not cancel a refresh or import
+    scope: CoroutineScope, // activity-lifetime scope: leaving this screen must not cancel a refresh or import
+    onClose: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    var pageName by rememberSaveable { mutableStateOf(MorePage.Root.name) }
-    val page = MorePage.entries.firstOrNull { it.name == pageName } ?: MorePage.Root
-    fun open(next: MorePage) { pageName = next.name }
-    BackHandler(page != MorePage.Root) { open(MorePage.Root) }
+    var pageName by rememberSaveable { mutableStateOf(SettingsPage.Root.name) }
+    val page = SettingsPage.entries.firstOrNull { it.name == pageName } ?: SettingsPage.Root
+    fun open(next: SettingsPage) { pageName = next.name }
 
     var status by remember { mutableStateOf("") }
+    fun back() { status = ""; if (page == SettingsPage.Root) onClose() else open(SettingsPage.Root) }
+    BackHandler(onBack = ::back)
     var asOf by remember { mutableStateOf<Map<String, LocalDate>>(emptyMap()) }
     var regions by remember { mutableStateOf<List<SavedArea>>(emptyList()) }
     var mineCount by remember { mutableStateOf(0) }
@@ -216,39 +216,36 @@ fun MoreScreen(
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        if (page == MorePage.Root) LargeTitle("More")
-        else PageHeader(page.title) { status = ""; open(MorePage.Root) }
+        PageHeader(page.title, ::back)
         if (status.isNotEmpty()) AlertCard(status)
 
         when (page) {
-            MorePage.Root -> {
-                GroupLabel("Radio")
+            SettingsPage.Root -> {
+                GroupLabel("App")
                 Group {
-                    GroupRow("Appearance", sub = appearanceSub.ifBlank { null }, first = true, onClick = { open(MorePage.Appearance) })
-                    GroupRow("APRS", sub = aprsSub.ifBlank { null }, onClick = { open(MorePage.Aprs) })
-                    GroupRow("Winlink", sub = winlinkSub.ifBlank { null }, onClick = { open(MorePage.Winlink) })
-                    GroupRow("ATAK", sub = atakSummary(atakOn, atakLinked, atakError), onClick = { open(MorePage.Atak) })
-                    GroupRow("HF conditions", sub = com.eastmanlabs.hamcompanion.hf.hfSummary(java.io.File(LocalContext.current.filesDir, "hf")) ?: "Band ratings, Kp, MUF", onClick = { open(MorePage.Hf) })
+                    GroupRow("Appearance", sub = appearanceSub.ifBlank { null }, first = true, onClick = { open(SettingsPage.Appearance) })
+                    GroupRow("APRS", sub = aprsSub.ifBlank { null }, onClick = { open(SettingsPage.Aprs) })
+                    GroupRow("Winlink", sub = winlinkSub.ifBlank { null }, onClick = { open(SettingsPage.Winlink) })
+                    GroupRow("ATAK", sub = atakSummary(atakOn, atakLinked, atakError), onClick = { open(SettingsPage.Atak) })
                 }
                 GroupLabel("Data")
                 Group {
-                    GroupRow("Maps", sub = mapsSummary(regions.size, importedList.size), first = true, onClick = { open(MorePage.Maps) })
-                    GroupRow("Station data", sub = stationsSummary(asOf), onClick = { open(MorePage.Stations) })
-                    GroupRow("My repeaters", sub = if (mineCount == 0) "Add or import ones the station data is missing" else "$mineCount saved", onClick = { open(MorePage.MyRepeaters) })
-                    GroupRow("Callsigns", sub = callAsOf?.let { "FCC data as of $it" } ?: "Not installed", onClick = { open(MorePage.Callsigns) })
-                    GroupRow("Move to a new phone", sub = "Save your data to one file, or restore it", onClick = { open(MorePage.Move) })
+                    GroupRow("Maps", sub = mapsSummary(regions.size, importedList.size), first = true, onClick = { open(SettingsPage.Maps) })
+                    GroupRow("Station data", sub = stationsSummary(asOf), onClick = { open(SettingsPage.Stations) })
+                    GroupRow("My repeaters", sub = if (mineCount == 0) "Add or import ones the station data is missing" else "$mineCount saved", onClick = { open(SettingsPage.MyRepeaters) })
+                    GroupRow("Callsigns", sub = callAsOf?.let { "FCC data as of $it" } ?: "Not installed", onClick = { open(SettingsPage.Callsigns) })
+                    GroupRow("Move to a new phone", sub = "Save your data to one file, or restore it", onClick = { open(SettingsPage.Move) })
                 }
                 Spacer(Modifier.height(14.dp))
                 Group {
-                    GroupRow("About", first = true, onClick = { open(MorePage.About) })
+                    GroupRow("About", first = true, onClick = { open(SettingsPage.About) })
                 }
             }
-            MorePage.Appearance -> Appearance()
-            MorePage.Aprs -> AprsSettings()
-            MorePage.Winlink -> WinlinkSettings()
-            MorePage.Atak -> AtakSettings()
-            MorePage.Hf -> com.eastmanlabs.hamcompanion.hf.HfConditionsPage()
-            MorePage.Maps -> MapsPage(
+            SettingsPage.Appearance -> Appearance()
+            SettingsPage.Aprs -> AprsSettings()
+            SettingsPage.Winlink -> WinlinkSettings()
+            SettingsPage.Atak -> AtakSettings()
+            SettingsPage.Maps -> MapsPage(
                 regions = regions,
                 importedList = importedList,
                 area = currentArea(),
@@ -257,7 +254,7 @@ fun MoreScreen(
                 onOpenTrex = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TREX_MAP_SERVER_URL))) },
                 onRemove = { m -> imported.delete(m); importedList = imported.list(); onMapsChanged() },
             )
-            MorePage.Stations -> StationsPage(asOf, onAirports = {
+            SettingsPage.Stations -> StationsPage(asOf, onAirports = {
                 scope.launch {
                     status = "Downloading FAA airport data (about 10 MB)…"
                     status = runCatching { stations.refreshAirports() }.fold(
@@ -283,9 +280,9 @@ fun MoreScreen(
                     reload(); onStationDataChanged()
                 }
             })
-            MorePage.MyRepeaters -> com.eastmanlabs.hamcompanion.station.MyRepeatersPage(stations,
+            SettingsPage.MyRepeaters -> com.eastmanlabs.hamcompanion.station.MyRepeatersPage(stations,
                 mapCenter = { currentArea()?.let { (it.south + it.north) / 2 to (it.west + it.east) / 2 } }, onChanged = onStationDataChanged)
-            MorePage.Callsigns -> CallsignsPage(callAsOf, onImport = { pick.launch(arrayOf("*/*")) }, onUpdate = {
+            SettingsPage.Callsigns -> CallsignsPage(callAsOf, onImport = { pick.launch(arrayOf("*/*")) }, onUpdate = {
                 scope.launch {
                     status = "Getting the FCC's daily changes…"
                     status = runCatching { callsigns.updateFromFcc() }.fold(
@@ -294,8 +291,8 @@ fun MoreScreen(
                     callAsOf = withContext(Dispatchers.IO) { callsigns.asOf() }
                 }
             })
-            MorePage.Move -> MovePage(move, scope, onRestored)
-            MorePage.About -> AboutPage()
+            SettingsPage.Move -> MovePage(move, scope, onRestored)
+            SettingsPage.About -> AboutPage()
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -305,7 +302,7 @@ fun MoreScreen(
 private fun PageHeader(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to More", tint = HamColors.Text)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = HamColors.Text)
         }
         Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = HamColors.Text)
     }

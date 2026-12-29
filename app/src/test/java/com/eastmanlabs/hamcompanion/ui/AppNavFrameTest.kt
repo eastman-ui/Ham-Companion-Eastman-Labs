@@ -25,12 +25,12 @@ class AppNavFrameTest {
 
     @Test fun tabsStayInsideTheFrameAndTheMapFillsTheScreen() {
         HamColors.contours = true
-        val tab = mutableStateOf(Tab.Lookup)
-        compose.setContent { AppNav(tab.value, {}) { Box(Modifier.fillMaxSize().testTag("content")) } }
+        val full = mutableStateOf(false)
+        compose.setContent { AppNav(Tab.Log, {}, full.value) { Box(Modifier.fillMaxSize().testTag("content")) } }
         compose.onNodeWithTag("content").assertTopPositionInRootIsEqualTo(FrameInset + 1.dp)
-        tab.value = Tab.Map; compose.waitForIdle()
+        full.value = true; compose.waitForIdle()
         compose.onNodeWithTag("content").assertTopPositionInRootIsEqualTo(0.dp)
-        tab.value = Tab.Lookup; HamColors.contours = false; compose.waitForIdle() // no frame, no gap
+        full.value = false; HamColors.contours = false; compose.waitForIdle() // no frame, no gap
         compose.onNodeWithTag("content").assertTopPositionInRootIsEqualTo(0.dp)
     }
 }
