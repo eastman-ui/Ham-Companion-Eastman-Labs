@@ -14,6 +14,7 @@ import com.eastmanlabs.hamcompanion.ui.theme.kindColor
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.rememberBottomSheetScaffoldState
@@ -131,6 +132,15 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.layers.PropertyFactory.iconSize
+import org.maplibre.android.style.expressions.Expression.step
+import org.maplibre.android.style.expressions.Expression.zoom
+import org.maplibre.android.style.expressions.Expression.linear
+import org.maplibre.android.style.expressions.Expression.interpolate
+import org.maplibre.android.style.expressions.Expression.toNumber
+import org.maplibre.android.style.layers.PropertyFactory.textOptional
+import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
+import org.maplibre.android.style.layers.PropertyFactory.iconRotate
 import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.match
 import org.maplibre.android.style.expressions.Expression.stop
@@ -194,6 +204,13 @@ fun MapScreen(
     var showRadar by remember { mutableStateOf(mapPrefs.getBoolean("showRadar", false)) }
     val radar = remember(showRadar) { if (showRadar) RadarState(mapPrefs) else null }
     radar?.let { RadarUpdates(it) }
+    var showAircraft by remember { mutableStateOf(mapPrefs.getBoolean("showAircraft", false)) }
+    var aircraftEvery by remember { mutableStateOf(mapPrefs.getInt("aircraftSeconds", AIRCRAFT_RATE)) }
+    val air = vm.aircraft.takeIf { showAircraft }
+    air?.let { AircraftUpdates(it, aircraftEvery) }
+    val airBar = @Composable { m: Modifier ->
+        air?.let { AircraftBar(it, aircraftEvery, m) { r -> aircraftEvery = r; mapPrefs.edit().putInt("aircraftSeconds", r).apply() } }
+    }
     val sight = vm.sight.collectAsStateWithLifecycle().value?.takeIf { it.station.id == selectedId }
     val heights = remember { SightHeights(mapPrefs) }
     var myFeet by remember { mutableStateOf(heights.mine) }
@@ -240,12 +257,14 @@ fun MapScreen(
                 onHills = { showHills = !showHills; mapPrefs.edit().putBoolean("showHills", showHills).apply() },
                 radar = showRadar,
                 onRadar = { showRadar = !showRadar; mapPrefs.edit().putBoolean("showRadar", showRadar).apply() },
+                aircraft = showAircraft,
+                onAircraft = { showAircraft = !showAircraft; vm.aircraft.selected = null; mapPrefs.edit().putBoolean("showAircraft", showAircraft).apply() },
                 onClearTrip = vm::clearTrip.takeIf { trip != null })
         }
         Box(Modifier.padding(pad).fillMaxSize()) {
             // A match stepped to can be farther away than the 200 stations drawn.
             val drawn = st.nearby.map { it.station } + listOfNotNull(st.matches.firstOrNull { m -> m.id == selectedId && st.nearby.none { it.station.id == m.id } })
-            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar)
+            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar, air)
             val stepper = @Composable {
                 if (st.query.isNotBlank()) MatchStepper(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) }
             }
@@ -259,6 +278,7 @@ fun MapScreen(
             }
             Box(Modifier.background(HamColors.Panel, RoundedCornerShape(16.dp))) { stepper() }
             radar?.let { RadarBar(it) }
+            airBar(Modifier)
             }
             if (!showSearch) Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { filterMenu() }
             // Solid floating card so the search box and chips stay readable over the map.
@@ -275,8 +295,17 @@ fun MapScreen(
                 }
                 stepper()
                 radar?.let { RadarBar(it, Modifier.padding(top = 8.dp)) }
+                airBar(Modifier.padding(top = 8.dp))
             }
-            (st.nearby.firstOrNull { it.station.id == selectedId }
+            val plane = air?.shown
+            if (plane != null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                LocateButton(permitted, Modifier.padding(16.dp)) { lat, lon -> vm.locate(lat, lon) }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp)
+                    .background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp)).padding(top = 10.dp)) {
+                    AircraftCard(plane, st.myLat?.let { a -> st.myLon?.let { a to it } }, air.now)
+                    IconButton(onClick = { air.selected = null }, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                }
+            } else (st.nearby.firstOrNull { it.station.id == selectedId }
                 ?: (trip?.second.orEmpty() + listOfNotNull(focused)).firstOrNull { it.id == selectedId }
                     ?.let { nearest(listOf(it), st.myLat, st.myLon, 1).first() })?.let { n ->
                 // Not modal: the map stays pannable and the card only closes with its close button.
@@ -424,7 +453,7 @@ private fun StationMap(
     stations: List<Station>, permitted: Boolean, vm: MapViewModel, imported: List<ImportedMap>,
     trackFor: suspend (String) -> List<Pair<Double, Double>>,
     trip: Pair<List<com.eastmanlabs.hamcompanion.trip.LatLon>, List<Station>>?,
-    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?,
+    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?, air: AircraftState?,
 ) {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -454,12 +483,19 @@ private fun StationMap(
             m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build()
             m.addOnMapClickListener { p ->
                 val pt = m.projection.toScreenLocation(p)
-                val hit = m.queryRenderedFeatures(RectF(pt.x - 24, pt.y - 24, pt.x + 24, pt.y + 24), "trip-dots", "station-dots").firstOrNull()
+                val area = RectF(pt.x - 24, pt.y - 24, pt.x + 24, pt.y + 24)
+                val plane = m.queryRenderedFeatures(area, "aircraft").firstOrNull()?.getStringProperty("hex")
+                vm.aircraft.selected = plane
+                if (plane != null) { vm.clearFocus(); return@addOnMapClickListener true }
+                val hit = m.queryRenderedFeatures(area, "trip-dots", "station-dots").firstOrNull()
                 hit?.getStringProperty("id")?.let { vm.selectedId.value = it; true } ?: run { vm.tapped.value = p.latitude to p.longitude; false }
             }
             m.addOnCameraIdleListener {
                 val b = m.projection.visibleRegion.latLngBounds
                 vm.onCameraMoved(b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast)
+                m.cameraPosition.target?.let { t ->
+                    vm.aircraft.view = AirView(t.latitude, t.longitude, com.eastmanlabs.hamcompanion.geo.distanceMiles(t.latitude, t.longitude, b.latitudeNorth, b.longitudeEast))
+                }
                 m.cameraPosition.target?.let { t -> vm.onCameraIdle(t.latitude, t.longitude, m.cameraPosition.zoom) }
             }
             m.setStyle(Style.Builder().fromUri(MAP_STYLE_URL)) { s ->
@@ -501,10 +537,25 @@ private fun StationMap(
                 s.addSource(GeoJsonSource("cover-spot"))
                 s.addLayer(CircleLayer("cover-spot", "cover-spot").withProperties(
                     circleRadius(6f), circleColor(hex(ink.background)), circleStrokeWidth(3f), circleStrokeColor(hex(ink.text))))
+                s.addSource(GeoJsonSource("aircraft"))
+                s.addLayer(SymbolLayer("aircraft", "aircraft").withProperties(
+                    iconImage("plane"), iconAllowOverlap(true), iconIgnorePlacement(true), iconRotate(toNumber(get("track"))), iconRotationAlignment("map"),
+                    // Hundreds of planes fit on a zoomed-out map: draw them small, and name them only up close.
+                    iconSize(interpolate(linear(), zoom(), stop(5, 0.35f), stop(9, 1f))),
+                    textField(step(zoom(), literal(""), stop(8, get("label")))), textSize(11f), textColor(hex(ink.text)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
+                    textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.6f)), textOptional(true)))
                 style = s
             }
         }
     }
+    LaunchedEffect(style, air, air?.aircraft) {
+        style?.getSourceAs<GeoJsonSource>("aircraft")?.setGeoJson(FeatureCollection.fromFeatures(air?.aircraft.orEmpty().map {
+            Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply {
+                addStringProperty("hex", it.hex); addStringProperty("label", it.name); addNumberProperty("track", it.track ?: 0.0)
+            }
+        }))
+    }
+    val planeGlyph = rememberVectorPainter(Icons.Filled.Flight)
     LaunchedEffect(map) {
         val m = map ?: return@LaunchedEffect
         vm.camera.collect { a ->
@@ -565,6 +616,7 @@ private fun StationMap(
     val density = LocalDensity.current
     LaunchedEffect(style, HamColors.iconPack, HamColors.palette) {
         val s = style ?: return@LaunchedEffect
+        s.addImage("plane", planeBitmap(planeGlyph, HamColors.onMap.text, HamColors.onMap.background, density))
         StationKind.entries.forEach { s.addImage(it.name, markerBitmap(glyphs.getValue(it), kindColor(it), HamColors.Background, density)) }
     }
     LaunchedEffect(style, focusLine) {

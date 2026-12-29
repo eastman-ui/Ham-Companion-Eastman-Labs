@@ -13,6 +13,8 @@ A tour of the app, tab by tab. The pictures use Denver as the location and made-
   <img src="images/search-1-of-8.jpg" width="230" alt="Search for a callsign, showing 1 of 8 matches and the station details">
   <img src="images/airport.jpg" width="230" alt="Centennial Airport on the map with its ATIS, tower and ground frequencies">
   <img src="images/weather-radar.jpg" width="230" alt="Weather radar drawn over the map">
+  <img src="images/aircraft.jpg" width="230" alt="Live aircraft around Atlanta, with one plane's details">
+  <img src="images/aircraft-rate.jpg" width="230" alt="Choosing how often aircraft update, with how long each choice lasts">
 </p>
 
 Shows repeaters, GMRS, DMR, Winlink gateways, packet BBSes and nodes, APRS stations and airports. Tap one for its
@@ -22,6 +24,10 @@ frequency, offset, tone and distance, and **+ Radio** to add it to your channel 
 - **Search:** by callsign, town or frequency. It shows "x of n" and steps through the matches.
 - **Nearby:** pull up the bottom sheet for a list, closest first.
 - **Weather radar:** animated US radar from Iowa State University. Needs internet.
+- **Aircraft:** planes in the air from [adsb.lol](https://www.adsb.lol/), within about 290 miles of the middle of the map. Tap one for its altitude,
+  speed, heading and distance. Needs internet. adsb.lol allows about 500 updates a day for each internet connection, so tap the
+  timer to choose how often it updates, from 5 seconds to 2 minutes, and see how long that will last. It only updates while the
+  map is open. Not for flying or keeping clear of aircraft: some planes don't show, and positions can be late or wrong.
 - **Offline maps:** save an area in **More → Maps**, or import a topo map from the free T.REX Map Server.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
 
@@ -122,6 +128,7 @@ list is sorted closest first. You need a Winlink account and your password, save
 <p>
   <img src="images/callsign-lookup.jpg" width="230" alt="Looking up W1AW">
   <img src="images/contact-log.jpg" width="230" alt="Contact log">
+  <img src="images/contact-map.jpg" width="230" alt="Contacts on a map, with lines and the farthest one">
 </p>
 
 Search US ham and GMRS licenses on the phone, with no internet. Log a contact with the time, place and frequency filled in,

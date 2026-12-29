@@ -112,6 +112,7 @@ trademark of ARSFI.
 - Map tiles: [OpenFreeMap](https://openfreemap.org/), data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
 - Place search: [Nominatim](https://nominatim.org/). Routes: [OSRM](https://project-osrm.org/). Both use OpenStreetMap data.
 - Weather radar: [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/), Iowa State University, from NWS NEXRAD data.
+- Aircraft: [adsb.lol](https://www.adsb.lol/) and its contributors, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 - Ground heights: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen, with U.S. 3DEP, global GMTED2010 and SRTM data courtesy of the
   U.S. Geological Survey, ETOPO1 from the U.S. National Oceanic and Atmospheric Administration, Canada data under the Open
   Government Licence – Canada, and Mexico data from INEGI, Continental relief, 2016.

@@ -58,7 +58,8 @@ private val MOVES: Map<String, Map<String, (Any) -> Boolean>> = mapOf(
     ),
     "theme" to mapOf("palette" to ::words, "accent" to ::words, "contours" to ::yesNo, "icons" to ::words),
     "map" to mapOf(
-        "showTopo" to ::yesNo, "showHills" to ::yesNo, "showRadar" to ::yesNo, "coverListener" to ::words, "sightMyFeet" to whole(0..10_000),
+        "showTopo" to ::yesNo, "showHills" to ::yesNo, "showRadar" to ::yesNo, "showAircraft" to ::yesNo,
+        "aircraftSeconds" to { it in com.eastmanlabs.hamcompanion.map.AIRCRAFT_RATES }, "coverListener" to ::words, "sightMyFeet" to whole(0..10_000),
         "sightFeet:" to whole(0..10_000), "coverWatts:" to whole(0..10_000), "coverGain:" to whole(-50..50),
     ),
     "packet" to mapOf(
