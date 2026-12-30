@@ -67,7 +67,7 @@ fun FilterMenuButton(
                 radar?.let { CheckItem("Weather radar", it, onToggle = onRadar) }
                 aircraft?.let { CheckItem("Aircraft", it, onToggle = onAircraft) }
                 ships?.let { CheckItem("Ships (SDR)", it, onToggle = onShips) }
-                balloons?.let { CheckItem("Weather balloons (SDR)", it, onToggle = onBalloons) }
+                balloons?.let { CheckItem("Weather balloons", it, onToggle = onBalloons) }
                 topo?.let { CheckItem("Topo map", it, onToggle = onTopo) }
                 hills?.let { CheckItem("Shaded hills", it, onToggle = onHills) }
                 onClearTrip?.let { DropdownMenuItem(text = { Text("Clear trip") }, onClick = { it(); open = false }) }

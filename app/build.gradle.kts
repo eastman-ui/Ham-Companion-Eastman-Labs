@@ -58,6 +58,7 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.maplibre)
+    implementation(libs.okhttp) // SondeHub's live feed. Already in the app: MapLibre uses it
     implementation(libs.mlkit.text) // reads repeater details from a photo, on the phone
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

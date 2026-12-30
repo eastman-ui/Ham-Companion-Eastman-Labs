@@ -39,7 +39,7 @@ These are in the app but haven't been proven on the air. Reports from real radio
 - **Test it with real SDR receivers.** NOAA weather, APRS and aircraft have worked with one NooElec receiver plugged into a phone. FT8, ships, weather balloons and network receivers haven't been tried yet, and other receivers would be good to hear about.
 - **Hear weaker aircraft** by sampling faster, now that the 1090 MHz decoder has worked with a real receiver.
 - **Where a weather balloon will land,** worked out from its path and the wind, and the iMet-4 transmitter that some US stations fly.
-- **Weather balloons from the internet** with their temperature and humidity, from [SondeHub](https://sondehub.org), for people without a receiver.
+- **Temperature and humidity from balloons you hear yourself,** which the app only shows for balloons from SondeHub.
 - **Aircraft on 978 MHz,** which many small planes in the US use instead of 1090 MHz.
 - **Satellites:** when they pass over, and the receiver tuned to them as they move, for FM satellites and the space station. Weather pictures could follow.
 - **Lower bands (20 m, 40 m)** through an upconverter, by letting you enter how far it moves the frequency.
