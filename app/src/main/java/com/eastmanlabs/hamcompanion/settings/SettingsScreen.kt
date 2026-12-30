@@ -553,7 +553,7 @@ private fun Appearance() {
 @Composable
 private fun IconPreview() {
     val ink = HamColors.onMap
-    @Composable fun item(name: String, icon: @Composable () -> Unit) = Row(Modifier.width(100.dp), verticalAlignment = Alignment.CenterVertically) {
+    @Composable fun item(name: String, icon: @Composable () -> Unit) = Row(Modifier.width(90.dp), verticalAlignment = Alignment.CenterVertically) {
         icon(); Text(name, color = ink.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
     }
     FlowRow(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(MAP_BLACK, RoundedCornerShape(12.dp)).padding(10.dp),
