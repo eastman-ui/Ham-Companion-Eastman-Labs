@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.eastmanlabs.hamcompanion.map.Aircraft
+import com.eastmanlabs.hamcompanion.map.Balloon
+import com.eastmanlabs.hamcompanion.map.Balloons
 import com.eastmanlabs.hamcompanion.map.Ship
 import kotlin.concurrent.thread
 
@@ -65,6 +67,25 @@ class ShipReceiver(private val clock: () -> Long = System::currentTimeMillis) : 
     fun list(me: Pair<Double, Double>?): List<Ship> { ships.me = me; return ships.list(clock()) }
     override fun tune(r: SdrSource) { r.sampleRate(SDR_RATE); r.gain(gain?.takeIf { it < r.tuner.gains }); r.frequency(AIS_TUNED) }
     override fun begin(): (ByteArray) -> Unit { ships.countAgain(); return AisReceiver { ships.add(it, clock()) }::process }
+}
+
+/** Searches for weather balloons and follows one. [gain] is the step picked on the Receiver page. */
+class BalloonReceiver(private val clock: () -> Long = System::currentTimeMillis) : MapReceiver(clock) {
+    private val balloons = Balloons()
+    private var source: SdrSource? = null
+    @Volatile private var search: BalloonSearch? = null
+    var gain: Int? = null
+    override val messages: Long get() = balloons.messages
+    /** The frequency being searched around, or null while following a balloon. */
+    var searching by mutableStateOf<Long?>(null); private set
+    fun list(): List<Balloon> = balloons.list(clock())
+    fun others() { search?.others() }
+    override fun tune(r: SdrSource) { r.sampleRate(SDR_RATE); r.gain(gain?.takeIf { it < r.tuner.gains }); source = r }
+    override fun begin(): (ByteArray) -> Unit {
+        val r = source!!; source = null; balloons.countAgain()
+        val s = BalloonSearch(r::frequency) { f, hz -> balloons.add(f, hz, clock()) }; search = s
+        return { s.process(it); if (searching != s.searching) searching = s.searching }
+    }
 }
 
 /** Where aircraft come from. */

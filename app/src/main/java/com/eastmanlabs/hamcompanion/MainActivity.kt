@@ -198,7 +198,7 @@ class MainActivity : ComponentActivity() {
                         Section.Radio -> RadioScreen(stagingVm, programVm, aprsPrefs, db.stations(), mapVm::mapCenter, gear, here)
                         Section.Receiver -> com.eastmanlabs.hamcompanion.sdr.ReceiverScreen(db.stations(), here, onAprs = { nav.open(Section.Aprs) }, onAircraft = { plugged ->
                             com.eastmanlabs.hamcompanion.map.showOwnAircraft(ctx, plugged); mapVm.aircraft.reset(); nav.open(Section.Map)
-                        }, onShips = { com.eastmanlabs.hamcompanion.map.showOwnShips(ctx); nav.open(Section.Map) })
+                        }, onShips = { com.eastmanlabs.hamcompanion.map.showOwnShips(ctx); nav.open(Section.Map) }, onBalloons = { com.eastmanlabs.hamcompanion.map.showOwnBalloons(ctx); nav.open(Section.Map) })
                         Section.Js8 -> androidx.compose.foundation.layout.Column {
                             com.eastmanlabs.hamcompanion.js8.Js8Page(aprsPrefs, here, rt950, onSdr = { sdrVm.radio.tune(28_078_000, com.eastmanlabs.hamcompanion.sdr.SdrMode.Ssb); nav.open(Section.Receiver) }) {
                                 com.eastmanlabs.hamcompanion.staging.Js8Screen(programVm, aprsPrefs)
