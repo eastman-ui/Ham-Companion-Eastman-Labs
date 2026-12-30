@@ -92,7 +92,7 @@ the phone. Android asks you to allow installs from that source.
 
 ### Known limits
 
-- Winlink by radio (VHF or HF), connected packet sessions and JS8 sending haven't been confirmed on the air.
+- Winlink by radio, connected packet sessions and JS8 sending haven't been confirmed on the air.
 - WXNOW weather replies need a position beacon from you first.
 
 ## What the app connects to
