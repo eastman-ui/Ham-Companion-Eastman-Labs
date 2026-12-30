@@ -136,6 +136,7 @@ none of its code or images are included.
 
 - Map tiles: [OpenFreeMap](https://openfreemap.org/), data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
 - Place search: [Nominatim](https://nominatim.org/). Routes: [OSRM](https://project-osrm.org/). Both use OpenStreetMap data.
+- Airport weather: [US National Weather Service, Aviation Weather Center](https://aviationweather.gov/)
 - Weather radar: [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/), Iowa State University, from NWS NEXRAD data.
 - Aircraft: [adsb.lol](https://www.adsb.lol/) and its contributors, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 - Weather balloons: [SondeHub](https://sondehub.org/) and its contributors, under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).

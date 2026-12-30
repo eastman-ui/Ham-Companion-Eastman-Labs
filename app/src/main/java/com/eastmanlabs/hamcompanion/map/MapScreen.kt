@@ -19,6 +19,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.CellTower
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -107,6 +112,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -299,19 +305,22 @@ fun MapScreen(
             val stepper = @Composable {
                 if (st.query.isNotBlank()) MatchStepper(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) }
             }
-            if (!showSearch) Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Status cards go between the two buttons, so they cover as little of the map as they can.
+            if (!showSearch) Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallFloatingActionButton(onClick = { showSearch = true }, containerColor = HamColors.Panel) {
                     Icon(Icons.Filled.Search, contentDescription = "Search", tint = HamColors.Text)
                 }
-                if (st.query.isNotBlank()) Tag("\"${st.query}\"", HamColors.Accent)
-                if (trip != null) Tag("Trip", HamColors.Blue)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (st.query.isNotBlank() || trip != null) Row(Modifier.heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (st.query.isNotBlank()) Tag("\"${st.query}\"", HamColors.Accent)
+                        if (trip != null) Tag("Trip", HamColors.Blue)
+                    }
+                    if (st.query.isNotBlank()) Box(Modifier.background(HamColors.Panel, RoundedCornerShape(12.dp))) { stepper() }
+                    radar?.let { RadarBar(it) }
+                    airBar(Modifier)
+                }
+                filterMenu()
             }
-            Box(Modifier.background(HamColors.Panel, RoundedCornerShape(16.dp))) { stepper() }
-            radar?.let { RadarBar(it) }
-            airBar(Modifier)
-            }
-            if (!showSearch) Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { filterMenu() }
             // Solid floating card so the search box and chips stay readable over the map.
             if (showSearch) Column(Modifier.fillMaxWidth().padding(10.dp)
                 .background(HamColors.Panel, RoundedCornerShape(16.dp))
@@ -802,22 +811,27 @@ internal fun StationCard(
     // Airports and DMR repeaters have an add button on each of their channels instead.
     val single = s.kind != StationKind.Airport && s.kind != StationKind.Dmr
     val addable = single && s.kind !in APRS_KINDS && com.eastmanlabs.hamcompanion.station.bandOf(s.outputMhz) != com.eastmanlabs.hamcompanion.station.Band.Hf
-    Column {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(remember(s.id) { androidx.compose.foundation.ScrollState(0) })) {
-            StationDetail(n, airport, onAdd) { SameSpot(sameSpot, onOpen) }
-        }
-        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (addable) Button(onClick = { onAdd(s) }) { Text("+ Radio", maxLines = 1) }
-            else if (single) s.callsign?.let { call ->
-                Button(onClick = { onMessage("aprs", call) }) { Text("APRS message", maxLines = 1) }
-                OutlinedButton(onClick = { onMessage("winlink", call) }) { Text("Winlink email", maxLines = 1) }
+    val airportCode = s.callsign?.takeIf { s.kind == StationKind.Airport }?.let { com.eastmanlabs.hamcompanion.weather.airportCode(it) }
+    var weather by remember(s.id) { mutableStateOf(false) }
+    // The usual line height is meant for bigger text; this one follows each line's own size.
+    androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = 1.35.em)) { Column(Modifier.verticalScroll(remember(s.id) { androidx.compose.foundation.ScrollState(0) })) {
+        StationDetail(n, airport, onAdd, sameSpot = { SameSpot(sameSpot, onOpen) }) {
+            // Right under the name, so they show without scrolling however long the rest is.
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                if (addable) Button(onClick = { onAdd(s) }, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.height(36.dp)) { Text("+ Radio", fontSize = 13.sp, maxLines = 1) }
+                else if (single) s.callsign?.let { call ->
+                    ActionButton("APRS message", Icons.AutoMirrored.Filled.Chat) { onMessage("aprs", call) }
+                    ActionButton("Winlink email", Icons.Filled.Email) { onMessage("winlink", call) }
+                }
+                if (airportCode != null) ActionButton("Weather", Icons.Filled.Cloud, on = weather) { weather = !weather }
+                if (canCheckSight(s)) {
+                    ActionButton("Line of sight", Icons.Filled.Visibility, onClick = onSight)
+                    ActionButton("Coverage", Icons.Filled.CellTower, onClick = onCoverage)
+                }
             }
-            if (canCheckSight(s)) {
-                OutlinedButton(onClick = onSight) { Text("Line of sight", maxLines = 1) }
-                OutlinedButton(onClick = onCoverage) { Text("Coverage", maxLines = 1) }
-            }
+            if (weather && airportCode != null) com.eastmanlabs.hamcompanion.weather.AirportReportView(airportCode, title = false)
         }
-    }
+    } }
 }
 
 /** The other stations drawn under the same dot; tapping one opens it. */
@@ -839,14 +853,14 @@ private const val SAME_SPOT_SHOWN = 3
 
 /** Everything we know about one station. */
 @Composable
-private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) -> Unit, sameSpot: @Composable () -> Unit) {
+private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) -> Unit, sameSpot: @Composable () -> Unit, actions: @Composable () -> Unit) {
     val s = n.station
     val aprs = s.kind in APRS_KINDS
     val kind = kindLabel(s.kind)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
         Text(kind.uppercase(), color = HamColors.Secondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
-        if (s.kind == StationKind.Airport) { AirportDetail(n, airport.ifEmpty { listOf(s) }, onAdd); return@Column }
-        if (s.kind == StationKind.Dmr) { sameSpot(); DmrDetail(n, onAdd); return@Column }
+        if (s.kind == StationKind.Airport) { AirportDetail(n, airport.ifEmpty { listOf(s) }, onAdd, actions); return@Column }
+        if (s.kind == StationKind.Dmr) { DmrDetail(n, onAdd) { actions(); sameSpot() }; return@Column }
         Row(Modifier.padding(end = 40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (aprs) s.callsign ?: "?" else freqLabel(s.outputMhz), fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 color = kindColor(s.kind), maxLines = 1, modifier = Modifier.alignByBaseline())
@@ -856,6 +870,7 @@ private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) ->
             receiveToneLabel(s), s.mode).joinToString(" · "), fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
         listOfNotNull(distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, s.city).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp) }
         if (!s.hasLocation) Text("Not on the map: the directory has no real position for it", color = HamColors.Secondary, fontSize = 12.sp)
+        actions()
         sameSpot()
         Text("Data: ${if (s.source == com.eastmanlabs.hamcompanion.station.MY_SOURCE) "added by you" else s.source} · ${s.asOf}", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
         s.notes?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = HamColors.Text) }
@@ -864,12 +879,13 @@ private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) ->
 
 /** An airport and all its frequencies (AM, receive only), each addable to the Radio list. */
 @Composable
-private fun AirportDetail(n: Nearby, freqs: List<Station>, onAdd: (Station) -> Unit) {
+private fun AirportDetail(n: Nearby, freqs: List<Station>, onAdd: (Station) -> Unit, actions: @Composable () -> Unit) {
     val s = n.station
     Text(s.callsign ?: "?", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = kindColor(s.kind))
     Text(s.notes?.split(" · ")?.getOrNull(1).orEmpty(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     Text(listOfNotNull(s.city, distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, "AM · receive only").joinToString(" · "),
         color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+    actions()
     freqs.forEach { f ->
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(f.airportType, color = HamColors.Secondary, fontSize = 14.sp, modifier = Modifier.width(72.dp))
@@ -886,7 +902,7 @@ private fun AirportDetail(n: Nearby, freqs: List<Station>, onAdd: (Station) -> U
 
 /** A DMR repeater: color code, network, and one addable channel per talkgroup and slot. */
 @Composable
-private fun DmrDetail(n: Nearby, onAdd: (Station) -> Unit) {
+private fun DmrDetail(n: Nearby, onAdd: (Station) -> Unit, actions: @Composable () -> Unit) {
     val s = n.station
     val channels = remember(s.id) { com.eastmanlabs.hamcompanion.station.dmrChannels(s) }
     val first = channels.firstNotNullOfOrNull { com.eastmanlabs.hamcompanion.station.dmrTarget(it) }
@@ -896,6 +912,7 @@ private fun DmrDetail(n: Nearby, onAdd: (Station) -> Unit) {
     Text(listOfNotNull("DMR", first?.let { "CC${it.colorCode}" }, offsetLabel(s).ifEmpty { null }, network,
         distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, s.city, "not on the map: no real position in the directory".takeIf { !s.hasLocation }).joinToString(" · "),
         color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+    actions()
     if (first?.guess == true) Text("No talkgroup list published for this repeater. TG 9 on slot 2 (local) is a guess: check with the repeater's owner.",
         color = HamColors.Amber, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
     channels.forEach { c ->

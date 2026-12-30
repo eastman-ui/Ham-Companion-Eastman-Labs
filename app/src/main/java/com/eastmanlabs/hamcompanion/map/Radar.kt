@@ -139,8 +139,7 @@ internal fun radarStatus(shown: Long?, playing: Boolean, failed: Boolean, now: L
 @Composable
 fun RadarBar(radar: RadarState, modifier: Modifier = Modifier) {
     val (text, warn) = radarStatus(radar.frame ?: radar.latest, radar.playing, radar.failed, radar.now)
-    Row(modifier.widthIn(max = 290.dp).background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
-        .padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    StatusFrame(modifier, null, null, start = {
         IconButton(onClick = { radar.playing = !radar.playing }, enabled = radar.playing || (radar.latest != null && !radar.failed)) {
             when {
                 radar.playing && radar.loading -> CircularProgressIndicator(Modifier.size(20.dp).semantics { contentDescription = "Loading the radar loop" }, strokeWidth = 2.dp)
@@ -148,18 +147,18 @@ fun RadarBar(radar: RadarState, modifier: Modifier = Modifier) {
                 else -> Icon(Icons.Filled.PlayArrow, contentDescription = "Play the last 55 minutes of radar", tint = if (radar.failed || radar.latest == null) HamColors.Border else HamColors.Text)
             }
         }
-        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
-            if (radar.failed && radar.latest != null) Text("Can't get newer radar. Check internet.", color = HamColors.Amber, fontSize = 11.sp)
-            Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Light", color = HamColors.Secondary, fontSize = 10.sp)
-                Row(Modifier.weight(1f).padding(horizontal = 6.dp)) { RAMP.forEach { Box(Modifier.weight(1f).height(6.dp).background(it)) } }
-                Text("Heavy", color = HamColors.Secondary, fontSize = 10.sp)
-            }
-            Text("NEXRAD · Iowa State Univ. (IEM)", Modifier.fillMaxWidth(), color = HamColors.Secondary, fontSize = 10.sp)
-        }
+    }, end = {
         InfoButton("Weather radar", "Rain and snow seen by the National Weather Service's radars, as a picture every 5 minutes. It covers the lower 48 states and needs internet. " +
             "Play shows the last 55 minutes, and uses more data.\n\nRadar can miss low rain behind mountains or far from a radar, and it is always a few minutes old. " +
             "Don't use it to decide whether you're safe from a storm: follow official warnings.")
+    }) {
+        StatusLine(text, if (warn) HamColors.Amber else HamColors.Text)
+        if (radar.failed && radar.latest != null) StatusLine("Can't get newer radar. Check internet.", HamColors.Amber, small = true)
+        Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Light", color = HamColors.Secondary, fontSize = 10.sp, lineHeight = 13.sp)
+            Row(Modifier.weight(1f).padding(horizontal = 6.dp)) { RAMP.forEach { Box(Modifier.weight(1f).height(6.dp).background(it)) } }
+            Text("Heavy", color = HamColors.Secondary, fontSize = 10.sp, lineHeight = 13.sp)
+        }
+        Text("NEXRAD · Iowa State Univ. (IEM)", Modifier.fillMaxWidth(), color = HamColors.Secondary, fontSize = 10.sp, lineHeight = 13.sp)
     }
 }

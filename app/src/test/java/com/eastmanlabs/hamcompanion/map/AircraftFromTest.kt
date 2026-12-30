@@ -26,14 +26,14 @@ class AircraftFromTest {
     @Test fun ownReceiverIsMarkedExperimental() {
         val picked = mutableListOf<AirFrom>(); var band by mutableStateOf(AirBand.Mhz1090)
         rule.setContent { ListeningBar(AircraftState(), AirReceiver(), AirFrom.Usb, band, null, null, onFrom = { picked += it }, onBand = { band = it }, onAgain = {}) }
-        rule.onNodeWithText("Your receiver · 1090 MHz · experimental").assertIsDisplayed()
+        rule.onNodeWithText("1090 MHz · experimental").assertIsDisplayed()
         rule.onNodeWithContentDescription("About Aircraft from your receiver").performClick()
         rule.onNodeWithText(TRIED, substring = true).assertIsDisplayed()
         rule.onNodeWithText("OK").performClick()
         rule.onNodeWithContentDescription("Where aircraft come from").performClick()
         rule.onNodeWithText("Experimental").assertIsDisplayed() // only one row: no network receiver is set up here
         rule.onNodeWithText("Both, taking turns").performScrollTo().performClick()
-        rule.onNodeWithText("Your receiver · 1090 + 978 MHz · experimental").assertIsDisplayed()
+        rule.onNodeWithText("1090 + 978 MHz · experimental").assertIsDisplayed()
         rule.onNodeWithContentDescription("Where aircraft come from").performClick()
         rule.onNodeWithText("Internet (adsb.lol)").performScrollTo().performClick()
         assertEquals(listOf(AirFrom.Internet), picked)

@@ -45,8 +45,16 @@ class ShipsTest {
 
     @Test fun barIsMarkedExperimental() {
         rule.setContent { ShipsBar(ShipState(), ShipReceiver(), null) {} }
-        rule.onNodeWithText("Plug in your receiver.").assertIsDisplayed(); rule.onNodeWithText("Your receiver · 162 MHz · experimental").assertIsDisplayed()
+        rule.onNodeWithText("Plug in your receiver.").assertIsDisplayed(); rule.onNodeWithText("162 MHz · experimental").assertIsDisplayed()
         rule.onNodeWithContentDescription("About Ships from your receiver").performClick(); rule.onNodeWithText(UNTESTED, substring = true).assertIsDisplayed()
+    }
+
+    @Test fun longErrorsOpenWithATap() {
+        val whole = "Nothing answers at 10.0.2.2, port 1234. Check that rtl_tcp is running there."; var again = 0
+        assertEquals("Can't get aircraft. Check internet.", shortStatus("Can't get aircraft. Check internet.")); assertEquals("The receiver disconnected.", shortStatus("The receiver disconnected."))
+        rule.setContent { ShipsBar(ShipState(), ShipReceiver().apply { error = whole }, null) { again++ } }
+        rule.onNodeWithText(whole).assertDoesNotExist(); rule.onNodeWithText("Nothing answers at 10.0.2.2, port 1234.").performClick(); rule.onNodeWithText(whole).assertIsDisplayed()
+        rule.onNodeWithText("Close").performClick(); rule.onNodeWithContentDescription("Retry").performClick(); assertEquals(1, again)
     }
 
     @Test fun oneReceiverShowsPlanesOrShips() {

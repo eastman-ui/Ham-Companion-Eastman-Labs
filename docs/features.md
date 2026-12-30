@@ -93,6 +93,9 @@ look and which bands to include, then send the picks to your radio.
 - **Messages:** an inbox, replies, and a mark when the other station confirms it got yours.
 - **Beacon:** send your position once, or automatically.
 - **Weather requests:** ask WXBOT, WXYO or WXNOW. Replies are spelled out in plain words.
+- **Airport weather:** in the weather request, choose **Airport**, then pick one of the nearest or type a code, such as KLAX or EGLL. You get the airport's newest report (METAR) in plain
+  words, over the internet. It works worldwide, needs no callsign and transmits nothing. An airport on the map has a **Weather** button too. A METAR
+  that arrives as an APRS message, such as from MPAD, is also spelled out. **View original** shows it as sent. Not for flight planning.
 - **Quick fills** for texting a phone and for Winlink by APRS.
 - **SSID:** give each phone or radio its own number in **Settings → APRS**.
 

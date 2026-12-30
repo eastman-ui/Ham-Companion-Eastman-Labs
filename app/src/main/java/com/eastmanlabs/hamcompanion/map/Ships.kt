@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SettingsInputAntenna
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -108,15 +110,10 @@ fun ShipsBar(state: ShipState, receiver: ShipReceiver, me: Pair<Double, Double>?
     val ready = pluggedName() != null || networkReceiver(LocalContext.current) != null
     val all = state.ships.all { it.kind == ShipKind.Ship }
     val (text, warn) = listeningStatus(state.ships.size, receiver.messages, receiver.link, receiver.error, ready, receiver.since?.let { state.now - it } ?: 0, if (all) "ship" else "buoy or station", if (all) "ships" else "ships and buoys", "Ships", 60_000)
-    Row(modifier.widthIn(max = 290.dp).background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
-        .padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
-            if (receiver.link == SdrLink.On) Text(listeningDetail(receiver.messages, state.ships.map { it.lat to it.lon }, me), color = HamColors.Secondary, fontSize = 11.sp)
-            Text("Your receiver · 162 MHz · experimental", color = HamColors.Secondary, fontSize = 10.sp)
-        }
-        if (receiver.error != null) TextButton(onClick = onAgain) { Text("Retry") }
-        else InfoButton("Ships from your receiver", "$UNTESTED\n\nShips and boats heard straight from the air (AIS) by your RTL-SDR receiver, with no internet. It listens only while the map is open, and can't be used for anything else at the same time.\n\n" +
+    StatusCard("Ships", Icons.Filled.SettingsInputAntenna, "Ships from your receiver", null, text, warn,
+        listOf((if (receiver.link == SdrLink.On) listeningDetail(receiver.messages, state.ships.map { it.lat to it.lon }, me) else "162 MHz · experimental") to HamColors.Secondary),
+        modifier, onRetry = onAgain.takeIf { receiver.error != null }) {
+        InfoButton("Ships from your receiver", "$UNTESTED\n\nShips and boats heard straight from the air (AIS) by your RTL-SDR receiver, with no internet. It listens only while the map is open, and can't be used for anything else at the same time.\n\n" +
             "The signals travel in straight lines: expect 5 to 40 miles, more from a hill by the sea. Large ships must send their position; many small boats don't. A moving ship sends every few seconds, one at anchor every 3 minutes. Names take up to 6 minutes to come in.\n\n" +
             "Hearing nothing near a harbor? Set the frequency correction in Listen → Receiver → Receiver settings.\n\nDon't use this to steer or to keep clear of ships.")
     }
