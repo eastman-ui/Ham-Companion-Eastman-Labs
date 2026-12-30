@@ -112,6 +112,8 @@ class AdsbReceiver(private val known: (Int) -> Boolean = { false }, private val 
 
 private const val LETTERS = "?ABCDEFGHIJKLMNOPQRSTUVWXYZ????? ???????????????0123456789??????"
 
+private const val UAT_LETTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ  ??"
+
 /** How many longitude zones there are at a latitude. */
 internal fun zones(lat: Double): Int {
     val a = abs(lat)
@@ -208,11 +210,51 @@ class Planes {
             if (e == null || o == null || abs(e.at - o.at) > 10_000) return
             position(e, o, odd) ?: return
         }
+        put(p, at, h.at)
+    }
+
+    private fun put(p: Plane, at: Pair<Double, Double>, now: Long) {
+        val age = now - p.placedAt
         // A third of a mile a second is faster than any airliner.
         val wrong = abs(at.first) > 90 || p.placedAt > 0 && age < 60_000 && distanceMiles(p.lat, p.lon, at.first, at.second) > 1 + age / 3000.0 ||
             me?.let { distanceMiles(it.first, it.second, at.first, at.second) > FARTHEST_MILES } == true
         if (wrong) { p.placedAt = 0; p.even = null; p.odd = null; return }
-        p.lat = at.first; p.lon = at.second; p.placedAt = h.at
+        p.lat = at.first; p.lon = at.second; p.placedAt = now
+    }
+
+    /** [m] is a message from 978 MHz, repaired: see [uatMessage]. */
+    @Synchronized fun addUat(m: ByteArray, now: Long) {
+        fun b(i: Int) = m[i].toInt() and 255
+        val type = b(0) shr 3
+        // 4 and 5 are vehicles and beacons on the ground. From type 11 on, there is no position in it.
+        if (b(0) and 7 in 4..5 || b(0) and 7 == 7 || type > 10) return
+        messages++
+        val key = uatAddress(m); val p = all.getOrPut(key) { Plane((if (key >= UNOFFICIAL) "~" else "") + "%06x".format(address(m))) }
+        p.heardAt = now
+        val moving = b(12) shr 6; p.ground = moving == 2
+        val north = ((b(12) and 31) shl 6) or (b(13) shr 2); val east = ((b(13) and 3) shl 9) or (b(14) shl 1) or (b(15) shr 7); val climb = ((b(15) and 127) shl 4) or (b(16) shr 4)
+        if (moving < 2) {
+            // Each has a sign and then a number, 1 too high so that 0 can mean unknown.
+            fun speed(v: Int) = ((v and 1023) - 1) * (if (v and 1024 != 0) -1 else 1) * if (moving == 1) 4 else 1
+            if (north and 1023 != 0 && east and 1023 != 0) {
+                val n = speed(north).toDouble(); val e = speed(east).toDouble()
+                p.knots = hypot(e, n); p.track = mod(atan2(e, n) * 180 / PI, 360.0)
+            }
+            if (climb and 511 != 0) p.climb = ((climb and 511) - 1) * 64 * if (climb and 512 != 0) -1 else 1
+        }
+        // Height by air pressure is what 1090 MHz gives, so take it when both are sent.
+        fun feet(i: Int) = ((b(i) shl 4) or (b(i + 1) shr 4)).takeIf { it != 0 }?.let { (it - 1) * 25 - 1000 }
+        val byGps = b(9) and 1 == 1; val other = if (type in intArrayOf(1, 2, 5, 6)) feet(29) else null
+        (if (byGps) other ?: feet(10) else feet(10) ?: other)?.let { p.alt = it }
+        if (type == 1 || type == 3) {
+            val name = (17..21 step 2).flatMap { val w = (b(it) shl 8) or b(it + 1); listOf(w / 1600 % 40, w / 40 % 40, w % 40) }.drop(1)
+            val text = name.map { UAT_LETTERS[it] }.joinToString("").trim()
+            if (text.isNotEmpty() && '?' !in text) { if (b(26) and 2 != 0) p.flight = text else if (text.length == 4 && text.all { it in '0'..'7' }) p.squawk = text }
+        }
+        val y = (b(4) shl 15) or (b(5) shl 7) or (b(6) shr 1); val x = ((b(6) and 1) shl 23) or (b(7) shl 15) or (b(8) shl 7) or (b(9) shr 1)
+        if (b(11) and 15 == 0 && y == 0 && x == 0) return
+        val lat = (y * 360.0 / (1 shl 24)).let { if (it > 90) it - 180 else it }; val lon = (x * 360.0 / (1 shl 24)).let { if (it > 180) it - 360 else it }
+        put(p, lat to lon, now)
     }
 
     /** Planes in the air whose position came in the last minute. */

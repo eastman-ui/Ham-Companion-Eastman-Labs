@@ -41,8 +41,9 @@ the others under **Also at this spot**: tap one to switch to it.
   timer to choose how often it updates, from 5 seconds to 2 minutes, and see how long that will last. It only updates while the
   map is open. Not for flying or keeping clear of aircraft: some planes don't show, and positions can be late or wrong.
 - **Aircraft from your own receiver (experimental):** with an RTL-SDR you can hear planes yourself on 1090 MHz, with no internet or daily limit. Turn on
-  Aircraft, tap the button beside the count and choose **My receiver**. It listens only while the map is open. An antenna made for 1090 MHz,
-  up high or by a window, hears much farther. **Experimental: tried with one real receiver**, a NooElec plugged into a phone.
+  Aircraft, tap the button beside the count and choose **My receiver**. It listens only while the map is open. An antenna made for these frequencies,
+  up high or by a window, hears much farther. In the US many small planes use 978 MHz instead: the same button lets you listen there, or on both in turns.
+  **Experimental: 1090 MHz was tried with one real receiver**, a NooElec plugged into a phone. 978 MHz was only tested with simulated signals and recorded messages.
 - **Ships from your own receiver (experimental):** with an RTL-SDR near the water you can hear ships and boats yourself on 162 MHz (AIS), with no internet.
   Turn on **Ships (SDR)** in the filters, or **Listen → Receiver → Ships on the map**. Tap one for its name, type, speed, heading, destination and
   distance. It also shows shore stations, buoys and distress beacons that send their position. It listens only while the map is open. Expect 5 to 40 miles.

@@ -232,7 +232,7 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) ->
     Group {
         GroupRow("FT8 stations", sub = if (ft8) "Ready. It starts on FT8 when you connect above" else "Who's on the air, how far away, on a map", first = true, onClick = { radio.pickBand(SdrBand.Ft8) })
         GroupRow("JS8 messages", sub = if (isJs8(radio.hz, radio.mode)) "Ready. It starts on JS8 when you connect above" else "Short typed messages between stations", onClick = { radio.tune(JS8_SDR.first { it.first == "10 m" }.second, SdrMode.Ssb) })
-        GroupRow("Aircraft on the map", sub = "Planes your own receiver hears on 1090 MHz", onClick = { onAircraft(plugged != null) })
+        GroupRow("Aircraft on the map", sub = "Planes your own receiver hears on 1090 and 978 MHz", onClick = { onAircraft(plugged != null) })
         GroupRow("Ships on the map", sub = "Boats and ships near water, on 162 MHz", onClick = onShips)
         GroupRow("Weather balloons on the map", sub = "They fly twice a day. It finds them on 400 to 406 MHz", onClick = onBalloons)
         GroupRow("Satellites", sub = "When they come over. It stays tuned as they move", onClick = onSatellites)
