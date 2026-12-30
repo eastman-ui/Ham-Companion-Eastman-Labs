@@ -14,6 +14,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -131,7 +132,7 @@ class Js8Phone(private val words: () -> Js8Words?, private val sound: Js8Sound, 
     var listening by mutableStateOf(false); private set
     var source by mutableStateOf(Js8Source.Microphone); private set
     /** What the app set the radio to, or 0 when that is up to the user. */
-    var hz by mutableStateOf(0L); private set
+    var hz by mutableLongStateOf(0L); private set
     var error by mutableStateOf<String?>(null)
     /** Loudness of what comes in: 0 is silence, 1 is as loud as it can be. */
     var level by mutableFloatStateOf(0f); private set

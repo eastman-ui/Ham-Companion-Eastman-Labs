@@ -172,7 +172,7 @@ class BuiltInHfTransportTest {
     @Test fun oneSessionAtATime() = runBlocking {
         val first = link(Modem()); first.connect("N1CALL", "W1AW")
         val c = Cable(); val second = link(Modem(), c)
-        assertEquals("another HF session is still running", reason(runCatching { second.connect("N1CALL", "W1AW") }))
+        assertEquals("the radio's USB cable is still in use", reason(runCatching { second.connect("N1CALL", "W1AW") }))
         second.close(); assertTrue(c.text.isEmpty())
         first.close()
         val third = link(Modem(), Cable()); third.connect("N1CALL", "W1AW"); third.close()
