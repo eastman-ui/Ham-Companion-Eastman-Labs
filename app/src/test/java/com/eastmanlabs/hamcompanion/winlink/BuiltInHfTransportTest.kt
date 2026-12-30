@@ -30,17 +30,18 @@ class BuiltInHfTransportTest {
     private class Cable : RadioCable {
         val sent = ByteArrayOutputStream(); val watch = KeyWatch()
         @Volatile var unplugged = false; @Volatile var closed = false
-        override fun read(buf: ByteArray): Int { Thread.sleep(10); if (unplugged) throw IOException("the USB cable came unplugged"); return 0 }
+        @Volatile var reading = false; @Volatile var closedWhileReading = false
+        override fun read(buf: ByteArray): Int { reading = true; Thread.sleep(80); reading = false; if (unplugged) throw IOException("the USB cable came unplugged"); return 0 }
         @Synchronized override fun write(bytes: ByteArray, n: Int) {
             if (unplugged) throw IOException("the USB cable came unplugged")
             check(!closed); sent.write(bytes, 0, n); watch.sent(bytes, n)
         }
-        override fun close() { closed = true }
+        override fun close() { closedWhileReading = reading; closed = true }
         val text get() = synchronized(this) { sent.toString("ISO-8859-1") }
     }
 
     /** Stands in for the native modem: the same two ports, and it keys the radio while it calls or answers. */
-    private class Modem(val answer: Boolean = true, val tuned: HfModem.Tuned = HfModem.Tuned.Yes, val hangs: Boolean = false) : HfModem {
+    private class Modem(val answer: Boolean = true, val tuned: HfModem.Tuned = HfModem.Tuned.Yes, val hangs: Boolean = false, val silent: Int = 0) : HfModem {
         val heard = CopyOnWriteArrayList<String>(); val tunes = CopyOnWriteArrayList<Long>()
         val out = LinkedBlockingQueue<ByteArray>()
         @Volatile var on = false; @Volatile var lost: String? = null; @Volatile var keying = false
@@ -76,20 +77,20 @@ class BuiltInHfTransportTest {
         override fun fromRadio(bytes: ByteArray, n: Int) = Unit
         override fun toRadio(buf: ByteArray, waitMs: Int): Int { val b = out.poll(waitMs.toLong(), TimeUnit.MILLISECONDS) ?: return 0; b.copyInto(buf); return b.size }
         override fun radioLost(why: String) { lost = why }
-        override fun tune(hz: Long): HfModem.Tuned { tunes += hz; return tuned }
+        override fun tune(hz: Long): HfModem.Tuned { tunes += hz; return if (tunes.size <= silent) HfModem.Tuned.NoReply else tuned }
         override fun nextLog(): String? = null
     }
 
     private val cable = Cable(); private val links = CopyOnWriteArrayList<BuiltInHfTransport>()
     private val log = SessionLog(File.createTempFile("log", ".json"))
     private fun link(m: Modem, c: Cable = cable, callMs: Long = 30_000, txLimitMs: Long = 35_000) =
-        BuiltInHfTransport(7_101_000, 500, log, m, { c }, txLimitMs = txLimitMs, callMs = callMs, hangUpMs = 1_000).also(links::add)
+        BuiltInHfTransport(7_101_000, 500, log, m, { c }, txLimitMs = txLimitMs, callMs = callMs, hangUpMs = 1_000, answerMs = 500).also(links::add)
     @After fun end() = runBlocking { links.forEach { it.abort() } }
     private suspend fun until(what: () -> Boolean) = withTimeout(5_000) { while (!what()) delay(10) }
     private fun reason(e: Result<*>) = e.exceptionOrNull()?.message.orEmpty()
 
     /** However it ended, the radio isn't transmitting, was told so last, and is free for the next session. */
-    private fun released(c: Cable = cable) { assertFalse(c.watch.keyed); assertTrue(c.text.endsWith(";RX;;RX;;RX;UA0;")); assertTrue(c.closed) }
+    private fun released(c: Cable = cable) { assertFalse(c.watch.keyed); assertTrue(c.text.endsWith(";RX;;RX;;RX;UA0;")); assertTrue(c.closed); assertFalse(c.closedWhileReading) }
 
     @Test fun tunesThenCallsPassesMailAndLetsTheRadioGo() = runBlocking {
         val m = Modem(); val t = link(m)
@@ -100,6 +101,13 @@ class BuiltInHfTransportTest {
         assertEquals("[WL2K]\r", buildString { repeat(7) { append(stream.read(5_000).toChar()) } })
         t.close()
         assertTrue("DISCONNECT" in m.heard); assertFalse(m.on); released()
+    }
+
+    @Test fun waitsForARadioThatRestartsWhenThePortOpens() = runBlocking {
+        val m = Modem(silent = 3); val t = link(m)
+        t.connect("N1CALL", "W1AW")
+        assertEquals(4, m.tunes.size); assertEquals("CONNECT N1CALL W1AW", m.heard.last())
+        t.close(); released()
     }
 
     @Test fun neverCallsUntilTheRadioConfirmsItsFrequency() = runBlocking {

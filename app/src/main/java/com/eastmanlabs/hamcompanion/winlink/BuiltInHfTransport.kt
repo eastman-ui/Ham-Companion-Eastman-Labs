@@ -27,6 +27,8 @@ class BuiltInHfTransport(
     private val stallMs: Long = STALL_MS,
     private val txLimitMs: Long = TX_LIMIT_MS,
     private val openMs: Long = 5_000,
+    /** How long the radio has to report its frequency. Opening the port may restart it, which takes a few seconds. */
+    private val answerMs: Long = 8_000,
     callMs: Long = 180_000,
     hangUpMs: Long = 90_000,
     private val status: MutableStateFlow<HfRadio?> = MutableStateFlow(null),
@@ -38,6 +40,7 @@ class BuiltInHfTransport(
 
     private val lock = Any()
     private var cable: RadioCable? = null
+    private var threads = emptyList<Thread>()
     private val watch = KeyWatch()
     @Volatile private var stopped = false
     /** Set with the unkey: nothing reaches the radio after it. */
@@ -53,8 +56,7 @@ class BuiltInHfTransport(
                 if (!modem.start(myCall, bandwidth, port)) throw IOException("the modem is already running")
             } catch (e: Exception) { runCatching { cable?.close() }; cable = null; IN_USE.set(false); throw e }
             val c = cable!!
-            thread(name = "hf-radio-in", isDaemon = true) { listen(c) }
-            thread(name = "hf-radio-out", isDaemon = true) { talk(c) }
+            threads = listOf(thread(name = "hf-radio-in", isDaemon = true) { listen(c) }, thread(name = "hf-radio-out", isDaemon = true) { talk(c) })
         }
         try {
             tune()
@@ -65,13 +67,14 @@ class BuiltInHfTransport(
 
     private fun tune() {
         val until = System.nanoTime() + openMs * 1_000_000
+        val answerBy = System.nanoTime() + answerMs * 1_000_000
         while (true) when (modem.tune(dialHz)) {
             HfModem.Tuned.Yes -> { log.add('*', "Radio set to ${"%.4f".format(java.util.Locale.US, dialHz / 1e6)} MHz"); return }
             HfModem.Tuned.NotOpen -> {
                 if (stopped || fault != null || !modem.running() || System.nanoTime() > until) throw IOException("the modem didn't start")
                 Thread.sleep(50)
             }
-            HfModem.Tuned.NoReply -> throw IOException("the radio didn't answer, so nothing was sent. Check that it's on and that this is a (tr)uSDX with USB sound")
+            HfModem.Tuned.NoReply -> if (!stopped && fault == null && modem.running() && System.nanoTime() < answerBy) Thread.sleep(50) else throw IOException("the radio didn't answer, so nothing was sent. Check that it's on and that this is a (tr)uSDX with USB sound")
             HfModem.Tuned.Elsewhere -> throw IOException("the radio didn't change frequency, so nothing was sent")
         }
     }
@@ -149,6 +152,8 @@ class BuiltInHfTransport(
         try {
             if (!unkey(c)) log.add('*', "Couldn't tell the radio to stop transmitting. Check it, and turn it off if it still is")
             thread(name = "hf-modem-stop", isDaemon = true) { runCatching { modem.stop() } }.join(5_000)
+            // Closing the port under a read that is still waiting can crash Android's USB code.
+            threads.forEach { it.join(2_000) }
         } finally { runCatching { c.close() }; cable = null; synchronized(status) { status.value = null }; IN_USE.set(false) }
     }
 
