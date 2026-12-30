@@ -290,7 +290,7 @@ finds where they were from:
 
 <p>
   <img src="images/settings.jpg" width="230" alt="Settings page, opened with the gear">
-  <img src="images/appearance.jpg" width="230" alt="Themes, accent colors and map icons">
+  <img src="images/appearance.jpg" width="230" alt="The Eastman Labs theme, with accent colors and map icons">
   <img src="images/my-repeaters.jpg" width="230" alt="Adding your own repeaters">
 </p>
 
@@ -314,7 +314,7 @@ finds where they were from:
 
 Top row: Night, Forest, Desert, Ocean, Alpine, Night vision. Bottom row: Ranger, Coyote, Wolf Grey, NVIS Green, Sunlight.
 
-**Eastman Labs** (not pictured) uses the colors of the Eastman Labs patch: navy, cream, compass blue and amber. It comes second in the list and
+**Eastman Labs** (pictured above, under Settings) uses the colors of the Eastman Labs patch: navy, cream, compass blue and amber. It comes second in the list and
 sets its own accent color.
 
 Each theme has its own map icon colors. Shapes help tell icons apart too: circles are voice repeaters, squares are Winlink and packet, hexagons
