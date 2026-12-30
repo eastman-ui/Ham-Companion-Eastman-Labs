@@ -45,5 +45,7 @@ class WinlinkPrefs(ctx: Context, private val box: SecretBox = KeystoreBox()) {
     val hasPassword get() = p.contains("password")
     /** "internet", "radio" or "hf": the Winlink page's Connect via switch. */
     var connectVia: String get() = p.getString("connectVia", "internet")!!; set(v) { p.edit().putString("connectVia", v).apply() }
+    /** The HF modem: the one inside the app, or the separate XARA app. */
+    var hfBuiltIn: Boolean get() = p.getBoolean("hfBuiltIn", true); set(v) { p.edit().putBoolean("hfBuiltIn", v).apply() }
     var hfBand: HfBand get() = HfBand.entries.firstOrNull { it.name == p.getString("hfBand", null) } ?: HfBand.M40; set(v) { p.edit().putString("hfBand", v.name).apply() }
 }

@@ -187,6 +187,41 @@ class BuiltInHfTransportTest {
         db.close()
     }
 
+    @Test fun turningThePhoneKeepsTheSessionWhenThePageComesBack() = runBlocking {
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>(), WinlinkDb::class.java).allowMainThreadQueries().build()
+        val session = WinlinkSession(db.mail(), { "test-password" }, log)
+        session.shown()
+        val job = session.start(link(Modem(answer = false)), "N1CALL", "W1AW", "FN31", this, usesRadio = false)!!
+        assertTrue(session.needsPage)
+        until { cable.watch.keyed }
+        session.hidden(turning = true); session.shown()
+        delay(3_500); assertTrue(job.isActive); assertFalse(cable.closed)
+        session.hidden(turning = true) // and this time it doesn't
+        withTimeout(12_000) { job.join() }
+        released(); assertFalse(session.needsPage)
+        db.close()
+    }
+
+    @Test fun showsWhatTheRadioIsDoingAndNothingAfterwards() = runBlocking {
+        val status = kotlinx.coroutines.flow.MutableStateFlow<HfRadio?>(null)
+        val t = BuiltInHfTransport(7_101_000, 500, log, Modem(answer = false), { cable }, status = status)
+        val call = launch { runCatching { t.connect("N1CALL", "W1AW") } }
+        until { status.value?.sending == true }
+        t.abort(); call.join()
+        assertEquals(null, status.value)
+    }
+
+    @Test fun measuresTheSoundAndNotTheReplies() {
+        val m = RxMeter(); fun hear(b: ByteArray) = m.heard(b, b.size)
+        fun sound(n: Int, v: Int) = ByteArray(n) { (128 + if (it % 2 == 0) v else -v).toByte() }
+        assertEquals(null, hear(";FA00007101000;US".toByteArray()))
+        assertEquals(null, hear(sound(3911, 13)))
+        assertEquals(null, hear(";FA00007101000;U".toByteArray())) // a reply in the middle, cut anywhere
+        val l = hear("S".toByteArray() + sound(1, 13))!!
+        assertEquals(-20, l.db); assertFalse(l.tooLoud || l.tooQuiet)
+        assertTrue(hear(sound(3912, 0))!!.tooQuiet); assertTrue(hear(sound(3912, 127))!!.tooLoud)
+    }
+
     @Test fun followsKeyingAcrossPiecesAndThroughSound() {
         val w = KeyWatch(); fun send(s: String) = s.toByteArray(Charsets.ISO_8859_1).let { w.sent(it, it.size) }
         send("MD2;UA2;;FA00007101000;FA;"); assertFalse(w.keyed)

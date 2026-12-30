@@ -38,6 +38,9 @@ object Winlink {
     fun log(ctx: Context) = parts(ctx).second
     fun prompts(ctx: Context) = WinlinkPrompts({ parts(ctx).third.hasPassword })
 
+    /** What the built-in HF modem's radio is doing; null when no session has it. */
+    val hfRadio = kotlinx.coroutines.flow.MutableStateFlow<HfRadio?>(null)
+
     private fun locator() = lastLocation.value?.let { (la, lo) -> maidenhead(la, lo) }.orEmpty()
 
     /** How the UV-Pro would get to [mhz]; connects the link if needed (left open for the session). Changes nothing on the radio. */
@@ -71,7 +74,9 @@ object Winlink {
         val call = ListenPrefs(c).callsign
         when (target) {
             ConnectTarget.Internet -> session.start(TelnetTransport(log = log), call, "WL2K", locator(), scope, usesRadio = false)
-            is ConnectTarget.Hf -> session.start(HfModemTransport(target.gateway.bandwidth, log), call, target.gateway.call, locator(), scope, usesRadio = false)
+            is ConnectTarget.Hf -> session.start(if (target.builtIn) BuiltInHfTransport(target.gateway.dialHz, target.gateway.bandwidth, log, XaraModem,
+                { Ch340Cable(c, pluggedCh340(c) ?: throw java.io.IOException("the (tr)uSDX isn't plugged in")) }, status = hfRadio)
+                else HfModemTransport(target.gateway.bandwidth, log), call, target.gateway.call, locator(), scope, usesRadio = false)
             is ConnectTarget.Gateway -> if (ListenPrefs(c).radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950) {
                 // RT-950: Hybrid frames go out on the radio's APRS frequency, so move it to the gateway's and always put it back.
                 val link = Radio.aprsLink(c) as com.eastmanlabs.hamcompanion.radio.ferrite.FerriteHybridLink

@@ -97,11 +97,23 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     val listen = remember { ListenPrefs(ctx) }
     val state by session.state.collectAsStateWithLifecycle()
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val activity = androidx.activity.compose.LocalActivity.current
+    fun turning() = activity?.isChangingConfigurations == true
     androidx.compose.runtime.DisposableEffect(lifecycle) {
-        val watch = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) session.hidden() }
+        val watch = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START) session.shown() else if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) session.hidden(turning())
+        }
         lifecycle.addObserver(watch)
-        onDispose { lifecycle.removeObserver(watch); session.hidden() }
+        onDispose { lifecycle.removeObserver(watch); session.hidden(turning()) }
     }
+    // The page has to stay on screen while the built-in modem works, so the screen mustn't turn itself off.
+    val pageNeeded = state is SessionState.Running && session.needsPage
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(pageNeeded, view) {
+        if (pageNeeded) view.keepScreenOn = true
+        onDispose { if (pageNeeded) view.keepScreenOn = false }
+    }
+    val hfRadio by Winlink.hfRadio.collectAsStateWithLifecycle()
     val logLines by log.lines.collectAsStateWithLifecycle()
     val inbox by mail.folder("inbox").collectAsStateWithLifecycle(emptyList())
     val outbox by mail.folder("outbox").collectAsStateWithLifecycle(emptyList())
@@ -123,6 +135,11 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     val hfNear = remember(allHf, band, here) { here?.let { (lat, lon) -> nearestHf(allHf, band, lat, lon) }.orEmpty() }
     var chosenHf by remember { mutableStateOf<HfGateway?>(null) }
     val hf = hfNear.firstOrNull { it.first == chosenHf } ?: hfNear.firstOrNull()
+    var builtIn by remember { mutableStateOf(wlPrefs.hfBuiltIn) }
+    val useBuiltIn = builtIn && XaraModem.available
+    var cableAnswer by remember { mutableStateOf<String?>(null) }
+    var stopAsking by remember { mutableStateOf({}) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { stopAsking() } }
     var chosenId by remember { mutableStateOf<String?>(null) }
     var reading by remember { mutableStateOf<WlMail?>(null) }
     val compose by OpenDraft.current
@@ -171,6 +188,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                         Column(Modifier.weight(1f)) {
                             Text("Working with ${st.target}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             logLines.lastOrNull { it.kind == '*' }?.let { Text(it.text, color = HamColors.Secondary, fontSize = 12.sp) }
+                            hfRadio?.let { HfRadioLine(it) }
                         }
                         if (page != Page.Log) TextButton(onClick = ::showLog) { Text("Log") }
                         Button(onClick = { session.stop() }) { Text("Stop") }
@@ -252,10 +270,22 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                         sub = "%.1f mi · 1200 baud · %s".format(chosen.miles, listen.radioModel.label), first = true)
                 }
                 Spacer(Modifier.height(8.dp))
-                if (via == "hf") HfSetup(hf?.first, here != null)
+                if (via == "hf") HfSetup(hf?.first, here != null, useBuiltIn, XaraModem.available) { builtIn = it; wlPrefs.hfBuiltIn = it; cableAnswer = null }
+                if (via == "hf" && useBuiltIn) cableAnswer?.let { AlertCard(it) }
                 PrimaryButton(when (via) { "radio" -> "Connect to ${chosen?.station?.callsign ?: "a gateway"}"; "hf" -> "Connect to ${hf?.first?.call ?: "an HF gateway"}"; else -> "Connect · Internet (CMS)" },
                     enabled = !running && myCall.isNotBlank() && (via != "radio" || chosen?.station?.callsign != null) && (via != "hf" || hf != null),
-                    onClick = { confirm = when (via) { "radio" -> ConnectTarget.Gateway(chosen!!.station); "hf" -> ConnectTarget.Hf(hf!!.first); else -> ConnectTarget.Internet } })
+                    onClick = {
+                        cableAnswer = null
+                        if (via == "hf" && useBuiltIn) {
+                            // The cable first, so nothing stands between the last yes and the call. Android's answer only opens that question.
+                            val g = hf!!.first; val radio = pluggedCh340(ctx)
+                            stopAsking()
+                            if (radio == null) cableAnswer = "No (tr)uSDX found. Turn it on and plug it into the phone with a USB data cable."
+                            else stopAsking = com.eastmanlabs.hamcompanion.sdr.askForUsb(ctx, radio) { yes ->
+                                if (yes) confirm = ConnectTarget.Hf(g, builtIn = true) else cableAnswer = "Android didn't let the app use the radio's USB cable. Tap Connect and allow it."
+                            }
+                        } else confirm = when (via) { "radio" -> ConnectTarget.Gateway(chosen!!.station); "hf" -> ConnectTarget.Hf(hf!!.first); else -> ConnectTarget.Internet }
+                    })
                 if (outbox.isNotEmpty()) Text("${outbox.size} waiting to send", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp))
                 GroupLabel("More")
                 Group {
@@ -353,23 +383,51 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     }
 }
 
-/** The HF radio's side: which gateway and frequency, and the modem app that runs the radio. */
+/** What the built-in modem's radio is doing, with how loud it hears the band. */
 @Composable
-private fun HfSetup(gateway: HfGateway?, located: Boolean) {
+internal fun HfRadioLine(r: HfRadio) {
+    val l = r.level
+    Text(when {
+        r.sending -> "Transmitting"
+        l == null -> "Listening"
+        l.tooLoud -> "Listening · level ${l.db} dB, too loud: check the radio's volume"
+        l.tooQuiet -> "Listening · hears almost nothing: check the antenna and the radio's volume"
+        else -> "Listening · level ${l.db} dB"
+    }, color = if (r.sending) HamColors.Red else if (l != null && (l.tooLoud || l.tooQuiet)) HamColors.Amber else HamColors.Secondary, fontSize = 12.sp)
+}
+
+/** The HF radio's side: which gateway and frequency, and the modem that runs the radio. */
+@Composable
+internal fun HfSetup(gateway: HfGateway?, located: Boolean, builtIn: Boolean, canBuiltIn: Boolean, onBuiltIn: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     // Looked up again on every return to the app, which may be right after installing it.
     val shown by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val xara = remember(shown) { ctx.packageManager.getLaunchIntentForPackage(XARA_PACKAGE) }
+    var plugged by remember { mutableStateOf(pluggedCh340(ctx) != null) }
+    if (builtIn) LaunchedEffect(shown) { while (true) { plugged = pluggedCh340(ctx) != null; kotlinx.coroutines.delay(1_000) } }
+    if (canBuiltIn) {
+        Segmented(listOf("Built-in modem", "XARA app"), if (builtIn) 0 else 1, { onBuiltIn(it == 0) })
+        Spacer(Modifier.height(8.dp))
+    }
     Group {
         GroupRow(gateway?.let { "${it.call} · ${it.dialMhz} MHz" } ?: if (located) "No gateways listed on this band" else "Open the Map tab once to get your location",
-            sub = gateway?.let { "Set this on the radio yourself, upper sideband (USB)" }, first = true)
-        GroupRow(if (xara != null) "Open the XARA modem" else "Get the XARA modem",
+            sub = gateway?.let { if (builtIn) "The app sets this on the radio, upper sideband (USB)" else "Set this on the radio yourself, upper sideband (USB)" }, first = true)
+        if (builtIn) GroupRow(if (plugged) "Radio plugged in" else "No (tr)uSDX plugged in",
+            sub = if (plugged) "Its frequency is checked before anything is sent" else "Use a USB data cable, and turn the radio on")
+        else GroupRow(if (xara != null) "Open the XARA modem" else "Get the XARA modem",
             sub = if (xara != null) "Pick your radio there and press Start, then come back" else "A separate free app that runs the radio. It isn't installed",
             onClick = { runCatching { ctx.startActivity(xara ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(XARA_URL))) } })
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Experimental: not tried on the air yet", color = HamColors.Amber, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
-        InfoButton("Winlink with a (tr)uSDX", "1. Install XARA. It's a modem compatible with VARA HF.\n\n" +
+        Text("Experimental: not tried with a real radio yet", color = HamColors.Amber, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
+        InfoButton("Winlink with a (tr)uSDX", if (builtIn) "1. Connect an antenna made for the band.\n\n" +
+            "2. Plug the (tr)uSDX into the phone with a USB data cable and turn it on. It needs firmware with sound over USB.\n\n" +
+            "3. Pick a band and a gateway, and listen on its frequency.\n\n" +
+            "4. Tap Connect. The app sets the frequency, checks it and calls.\n\n" +
+            "Stay on this page: leaving it or locking the phone ends the session and stops the radio. Turning the phone is fine.\n\n" +
+            "Keep the radio's power switch in reach. If the USB cable comes loose while it's transmitting, the app can't stop it.\n\n" +
+            "If the built-in modem doesn't work for you, or for another radio, use the separate XARA app. In the US, sending data on these bands takes a General license or higher."
+        else "1. Install XARA. It's a modem compatible with VARA HF.\n\n" +
             "2. Plug the (tr)uSDX into the phone with a USB data cable.\n\n" +
             "3. In XARA, enter your callsign, set Connection to (tr)uSDX and an HF mode, then press Start.\n\n" +
             "4. Set the radio to the gateway's frequency, in upper sideband (USB).\n\n" +

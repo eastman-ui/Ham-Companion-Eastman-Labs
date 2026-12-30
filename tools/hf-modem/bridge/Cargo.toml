@@ -1,0 +1,16 @@
+# Test tool only: runs the modem library as a program, so RealModemTest can use two of them on a computer.
+[package]
+name = "hf-modem-bridge"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[workspace]
+
+[dependencies]
+xara = { path = "../xara/crates/xara", default-features = false }
+xara-ffi = { path = "../xara/crates/xara-ffi" }
+
+[profile.release]
+opt-level = 3

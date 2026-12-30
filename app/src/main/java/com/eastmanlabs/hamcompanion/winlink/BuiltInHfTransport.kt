@@ -2,6 +2,7 @@ package com.eastmanlabs.hamcompanion.winlink
 
 import com.eastmanlabs.hamcompanion.winlink.core.ByteStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.InetAddress
@@ -28,6 +29,7 @@ class BuiltInHfTransport(
     private val openMs: Long = 5_000,
     callMs: Long = 180_000,
     hangUpMs: Long = 90_000,
+    private val status: MutableStateFlow<HfRadio?> = MutableStateFlow(null),
 ) : Transport {
     private val port = freePorts()
     private val link = HfModemTransport(bandwidth, log, port = port, callMs = callMs, hangUpMs = hangUpMs, openMs = openMs)
@@ -79,8 +81,12 @@ class BuiltInHfTransport(
         generateSequence { modem.nextLog() }.lastOrNull { it.startsWith("xara: ") }?.removePrefix("xara: ")?.let { "the modem stopped: $it" }
 
     private fun listen(c: RadioCable) {
-        val buf = ByteArray(4096)
-        try { while (!muted) { val n = c.read(buf); if (n > 0) modem.fromRadio(buf, n) } } catch (e: Exception) { fail(c, e.message ?: "the USB cable failed") }
+        val buf = ByteArray(4096); val meter = RxMeter()
+        try { while (!muted) {
+            val n = c.read(buf); if (n <= 0) continue
+            modem.fromRadio(buf, n)
+            meter.heard(buf, n)?.let { if (!watch.keyed) show(HfRadio(false, it)) }
+        } } catch (e: Exception) { fail(c, e.message ?: "the USB cable failed") }
     }
 
     private fun talk(c: RadioCable) {
@@ -93,6 +99,7 @@ class BuiltInHfTransport(
                     val before = watch.keyed
                     synchronized(c) { if (muted) return; c.write(buf, n); watch.sent(buf, n) }
                     last = System.nanoTime(); if (watch.keyed && !before) since = last
+                    if (watch.keyed != before) show(HfRadio(watch.keyed, null))
                 }
                 if (watch.keyed) {
                     val now = System.nanoTime()
@@ -102,6 +109,8 @@ class BuiltInHfTransport(
             }
         } catch (e: Exception) { fail(c, e.message ?: "the USB cable failed") }
     }
+
+    private fun show(r: HfRadio) = synchronized(status) { if (!muted) status.value = r }
 
     /** Unkeys the radio without waiting for the modem, and sends it nothing the modem says after that. */
     private fun unkey(c: RadioCable): Boolean = synchronized(c) { muted = true; runCatching { c.write(TRUSDX_UNKEY) }.isSuccess }
@@ -140,7 +149,7 @@ class BuiltInHfTransport(
         try {
             if (!unkey(c)) log.add('*', "Couldn't tell the radio to stop transmitting. Check it, and turn it off if it still is")
             thread(name = "hf-modem-stop", isDaemon = true) { runCatching { modem.stop() } }.join(5_000)
-        } finally { runCatching { c.close() }; cable = null; IN_USE.set(false) }
+        } finally { runCatching { c.close() }; cable = null; synchronized(status) { status.value = null }; IN_USE.set(false) }
     }
 
     private companion object {

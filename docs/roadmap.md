@@ -29,8 +29,8 @@ These are in the app but haven't been proven on the air. Reports from real radio
 
 ## HF
 
-- **Try Winlink on HF with a real (tr)uSDX.** The app can send mail through the separate XARA modem app, but this hasn't been on the air yet.
-- **Build the modem in,** so Winlink on HF needs one app, and tune the radio to the gateway from the app.
+- **Try Winlink on HF with a real (tr)uSDX.** The modem is built in and passes mail between simulated radios, but it hasn't
+  met a real one yet. The right transmit level, and what the radio does when its cable comes loose, need checking first.
 
 ## SDR receiver (experimental)
 

@@ -54,6 +54,39 @@ class KeyWatch {
     }
 }
 
+/** What the radio is doing now. [level] is how loud it hears the band, when known. */
+data class HfRadio(val sending: Boolean, val level: RxLevel?)
+
+/** [rms] and [peak] in steps of the radio's 8-bit sound, which goes up to 128. */
+data class RxLevel(val rms: Double, val peak: Int) {
+    val db: Int get() = Math.round(20 * kotlin.math.log10(maxOf(rms, 0.1) / 128)).toInt()
+    val tooLoud: Boolean get() = peak >= 127
+    /** Smaller than one step: the sound is lost in the rounding. */
+    val tooQuiet: Boolean get() = rms < 1
+}
+
+/** Measures the sound a (tr)uSDX sends, about twice a second. Sound comes after "US" and ends at a semicolon; the rest is replies. */
+class RxMeter {
+    private var sound = false; private var at = 0; private var u = false
+    private var n = 0; private var sum = 0.0; private var squares = 0.0; private var peak = 0
+
+    /** The level over the last half second, each time one is complete. */
+    fun heard(bytes: ByteArray, count: Int): RxLevel? {
+        var out: RxLevel? = null
+        for (i in 0 until count) {
+            val b = bytes[i].toInt() and 255
+            if (b == ';'.code) { sound = false; at = 0; u = false; continue }
+            if (!sound) { if (at == 0) u = b == 'U'.code else if (at == 1) sound = u && b == 'S'.code; at++; continue }
+            val v = b - 128; sum += v; squares += v * v; peak = maxOf(peak, kotlin.math.abs(v))
+            if (++n == 3912) { // without any steady offset, which isn't sound
+                val mean = sum / n
+                out = RxLevel(kotlin.math.sqrt(maxOf(0.0, squares / n - mean * mean)), peak); n = 0; sum = 0.0; squares = 0.0; peak = 0
+            }
+        }
+        return out
+    }
+}
+
 /** XARA's modem as a native library (MIT, see THIRD-PARTY-NOTICES.md). [available] is false in a build without it. */
 object XaraModem : HfModem {
     val available: Boolean by lazy { try { System.loadLibrary("xara_ffi"); true } catch (_: UnsatisfiedLinkError) { false } }

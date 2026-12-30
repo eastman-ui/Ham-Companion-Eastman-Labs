@@ -19,7 +19,7 @@
 - **Radio programming:** read your radio over Bluetooth, add channels from the map, and write them back. Every write is
   backed up first and checked afterwards.
 - **APRS:** stations heard, messages, beacons and weather requests, by radio or internet.
-- **Winlink email:** by radio through a nearby gateway, or by internet. On HF with a (tr)uSDX through the separate XARA modem app (experimental).
+- **Winlink email:** by radio through a nearby gateway, or by internet. On HF with a (tr)uSDX on one USB cable, with the modem built in (experimental, not tried with a real radio yet).
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8:** run Hiram's JS8 screen from the phone.
 - **SDR receiver (experimental):** listen with an RTL-SDR USB receiver, plugged in or on your network. It can also hear APRS, decode FT8, and show aircraft on the map, straight from the air. **NOAA weather, APRS and aircraft have been heard with one NooElec receiver; FT8 hasn't been tested with a real one yet.**
@@ -128,6 +128,9 @@ You need JDK 21 and the Android SDK.
 
 The FCC callsign database isn't in the repository. Without it the app builds and runs, but callsign lookup is empty.
 `tools/callsign-db` builds it.
+
+The HF modem is a ready-built library in `app/src/main/jniLibs`. `tools/hf-modem/build.sh` rebuilds it from source; you don't need Rust or
+the Android NDK otherwise.
 
 To sign a release build, put your own key in `keystore.properties` (git ignores it): `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
 Without it, `assembleRelease` builds an unsigned APK.
