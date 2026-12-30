@@ -56,9 +56,9 @@ class SondeTest {
 
     @Test fun repairsUpToTwelveBytes() {
         val rnd = Random(1); val m = IntArray(231) { if (it < 132) rnd.nextInt(256) else 0 }; val c = checks(m) + m.copyOf(132)
-        assertEquals(0, ByteRepair.fix(c.copyOf()))
-        for (n in listOf(1, 5, 12)) { val d = c.copyOf(); c.indices.shuffled(rnd).take(n).forEach { d[it] = d[it] xor (1 + rnd.nextInt(255)) }; assertEquals(n, ByteRepair.fix(d)); assertTrue(d.contentEquals(c)) }
-        repeat(20) { val d = c.copyOf(); c.indices.shuffled(rnd).take(16).forEach { d[it] = d[it] xor (1 + rnd.nextInt(255)) }; assertEquals(-1, ByteRepair.fix(d)) }
+        assertEquals(0, SONDE_REPAIR.fix(c.copyOf()))
+        for (n in listOf(1, 5, 12)) { val d = c.copyOf(); c.indices.shuffled(rnd).take(n).forEach { d[it] = d[it] xor (1 + rnd.nextInt(255)) }; assertEquals(n, SONDE_REPAIR.fix(d)); assertTrue(d.contentEquals(c)) }
+        repeat(20) { val d = c.copyOf(); c.indices.shuffled(rnd).take(16).forEach { d[it] = d[it] xor (1 + rnd.nextInt(255)) }; assertEquals(-1, SONDE_REPAIR.fix(d)) }
     }
 
     @Test fun readsRs41Frames() {

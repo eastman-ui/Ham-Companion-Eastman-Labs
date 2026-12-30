@@ -209,6 +209,21 @@ class SdrRadioTest {
         quiet.dead = true; until("unplugged") { a.error != null }; assertEquals(SdrLink.Off, a.link); a.stop()
     }
 
+    @Test fun smallPlanesComeFromTheReceiver() {
+        val iq = uatSamples(SDR_BLOCK, 0.02, listOf(Triple(900.4, uatPlane(0xa00001, "N123AB", 39.74, -104.99, 8500, 80, -60), 0.3)))
+        val d = FakeDongle(); d.next = { iq }; val a = AirReceiver(); a.band = AirBand.Mhz978
+        a.start(null, 0) { RtlUsb.open(d) }; until("a plane") { a.list(null).isNotEmpty() }
+        assertEquals("N123AB", a.list(39.7 to -105.0).single().flight); a.stop()
+    }
+
+    @Test fun bothFrequenciesTakeTurns() {
+        val turns = ArrayList<Pair<String, Int>>(); fun add(s: String) { if (turns.lastOrNull()?.first == s) turns[turns.size - 1] = s to turns.last().second + 1 else turns += s to 1 }
+        val take = takingTurns({ add(if (it) "to 978" else "to 1090") }, { add("1090") }, { add("978") }); val quarter = ByteArray(2 * 500_000)
+        // The block at the change and the quarter second after it are left out.
+        repeat(32 + 2 + 17 + 2 + 32 + 2 + 1) { take(quarter) }
+        assertEquals(listOf("1090" to 32, "to 978" to 1, "978" to 17, "to 1090" to 1, "1090" to 32, "to 978" to 1, "978" to 1), turns)
+    }
+
     @Test fun shipsComeFromTheReceiver() {
         val iq = aisSamples(2 * SDR_BLOCK, 0.02, listOf(OnAir(aisBytes("177KQJ5000G?tO`K>RA1wUbN0TKH"), 9000.3, 0.3))); val n = AtomicInteger()
         val d = FakeDongle(); d.next = { val k = n.getAndIncrement() % 2; iq.copyOfRange(k * 2 * SDR_BLOCK, (k + 1) * 2 * SDR_BLOCK) }; val s = ShipReceiver()

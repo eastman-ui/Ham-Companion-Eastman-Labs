@@ -54,6 +54,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.eastmanlabs.hamcompanion.geo.bearingCompass
 import com.eastmanlabs.hamcompanion.geo.compassOf
 import com.eastmanlabs.hamcompanion.geo.distanceMiles
+import com.eastmanlabs.hamcompanion.sdr.AirBand
 import com.eastmanlabs.hamcompanion.sdr.AirFrom
 import com.eastmanlabs.hamcompanion.sdr.AirReceiver
 import com.eastmanlabs.hamcompanion.sdr.SdrLink
@@ -229,11 +230,12 @@ fun AircraftUpdates(air: AircraftState, every: Int) {
 
 /** Keeps [air] showing what [receiver] hears, only while the map is on screen. [again] restarts it. */
 @Composable
-fun AircraftListening(air: AircraftState, receiver: AirReceiver, from: AirFrom, plugged: String?, again: Int, me: () -> Pair<Double, Double>?) {
+fun AircraftListening(air: AircraftState, receiver: AirReceiver, from: AirFrom, band: AirBand, plugged: String?, again: Int, me: () -> Pair<Double, Double>?) {
     val ctx = LocalContext.current; val lifecycle = LocalLifecycleOwner.current.lifecycle; val view = LocalView.current
     val where by rememberUpdatedState(me)
-    LaunchedEffect(air, receiver, from, plugged, again, lifecycle) {
+    LaunchedEffect(air, receiver, from, band, plugged, again, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            receiver.band = band
             val stop = startListening(ctx, receiver, from)
             view.keepScreenOn = true
             try { while (true) { air.heard(receiver.list(where())); delay(2_000) } } finally { stop(); view.keepScreenOn = false }
@@ -241,12 +243,14 @@ fun AircraftListening(air: AircraftState, receiver: AirReceiver, from: AirFrom, 
     }
 }
 
+private const val NOTHING = "Nothing heard yet. Move the antenna to a window or outside."
+
 /** The bar's first line while listening with the user's own receiver, and whether it's a warning. */
-internal fun listeningStatus(count: Int, messages: Long, link: SdrLink, error: String?, ready: Boolean, heardFor: Long, one: String = "aircraft", many: String = one, all: String = "Planes", patienceMs: Long = 15_000): Pair<String, Boolean> = when {
+internal fun listeningStatus(count: Int, messages: Long, link: SdrLink, error: String?, ready: Boolean, heardFor: Long, one: String = "aircraft", many: String = one, all: String = "Planes", patienceMs: Long = 15_000, nothing: String = NOTHING): Pair<String, Boolean> = when {
     error != null -> error to true
     link == SdrLink.Connecting -> "Starting your receiver…" to false
     link == SdrLink.Off -> (if (ready) "Waiting for your receiver…" else "Plug in your receiver.") to !ready
-    messages == 0L && heardFor > patienceMs -> "Nothing heard yet. Move the antenna to a window or outside." to true
+    messages == 0L && heardFor > patienceMs -> nothing to true
     messages == 0L -> "Listening…" to false
     count == 0 -> "$all heard, waiting for positions" to false
     else -> "$count ${if (count == 1) one else many} heard" to false
@@ -257,23 +261,39 @@ internal fun listeningDetail(messages: Long, at: List<Pair<Double, Double>>, me:
     listOfNotNull(String.format(Locale.US, "%,d messages", messages), me?.let { (la, lo) -> at.maxOfOrNull { distanceMiles(la, lo, it.first, it.second) }?.let { "farthest ${it.roundToInt()} mi" } }).joinToString(" · ")
 
 @Composable
-fun ListeningBar(air: AircraftState, receiver: AirReceiver, from: AirFrom, plugged: String?, me: Pair<Double, Double>?, modifier: Modifier = Modifier, onFrom: (AirFrom) -> Unit, onAgain: () -> Unit) {
+fun ListeningBar(
+    air: AircraftState, receiver: AirReceiver, from: AirFrom, band: AirBand, plugged: String?, me: Pair<Double, Double>?, modifier: Modifier = Modifier,
+    onFrom: (AirFrom) -> Unit, onBand: (AirBand) -> Unit, onAgain: () -> Unit,
+) {
     var picking by remember { mutableStateOf(false) }
-    val (text, warn) = listeningStatus(air.aircraft.size, receiver.messages, receiver.link, receiver.error, from == AirFrom.Network || plugged != null, receiver.since?.let { air.now - it } ?: 0)
+    val (text, warn) = listeningStatus(air.aircraft.size, receiver.messages, receiver.link, receiver.error, from == AirFrom.Network || plugged != null, receiver.since?.let { air.now - it } ?: 0,
+        nothing = if (band == AirBand.Mhz978) "Nothing heard yet. Few planes use 978 MHz; Both hears more." else NOTHING, patienceMs = if (band == AirBand.Mhz978) 60_000 else 15_000)
     Row(modifier.widthIn(max = 290.dp).background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
         .padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { picking = true }) { Icon(Icons.Filled.SettingsInputAntenna, contentDescription = "Where aircraft come from", tint = HamColors.Text) }
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
             if (receiver.link == SdrLink.On) Text(listeningDetail(receiver.messages, air.aircraft.map { it.lat to it.lon }, me), color = HamColors.Secondary, fontSize = 11.sp)
-            Text("Your receiver · 1090 MHz · experimental", color = HamColors.Secondary, fontSize = 10.sp)
+            Text("Your receiver · ${band.short} · experimental", color = HamColors.Secondary, fontSize = 10.sp)
         }
         if (receiver.error != null) TextButton(onClick = onAgain) { Text("Retry") }
         else InfoButton("Aircraft from your receiver", "$TRIED\n\nPlanes heard straight from the air by your RTL-SDR receiver, with no internet or daily limit. It listens only while the map is open, and can't be used in Listen → Receiver at the same time.\n\n" +
-            "The signals travel in straight lines, so hills and buildings block them. An antenna made for 1090 MHz, up high or by a window, hears much farther. Older planes don't send their position.\n\n" +
+            "Airliners and most planes use 1090 MHz. In the US, many small planes use 978 MHz instead. The antenna button lets you pick one, or both in turns: about 8 seconds on 1090 and 4 on 978. 978 MHz hasn't been tried with a real receiver yet.\n\n" +
+            "The signals travel in straight lines, so hills and buildings block them. An antenna made for these frequencies, up high or by a window, hears much farther. Older planes don't send their position.\n\n" +
             "Don't use this for flying or to keep clear of aircraft.")
     }
-    if (picking) AlertDialog(onDismissRequest = { picking = false }, title = { Text("Aircraft") }, text = { AircraftFrom(from) { onFrom(it); picking = false } },
+    if (picking) AlertDialog(onDismissRequest = { picking = false }, title = { Text("Aircraft") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            AircraftFrom(from) { onFrom(it); picking = false }
+            GroupLabel("Listen on")
+            AirBand.entries.forEach { b ->
+                Row(Modifier.fillMaxWidth().clickable { onBand(b); picking = false }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = b == band, onClick = { onBand(b); picking = false })
+                    Text(b.label, color = HamColors.Text)
+                }
+            }
+        }
+    },
         confirmButton = { TextButton(onClick = { picking = false }) { Text("Close") } })
 }
 

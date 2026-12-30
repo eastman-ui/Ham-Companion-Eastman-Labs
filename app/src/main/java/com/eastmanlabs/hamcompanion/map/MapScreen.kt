@@ -10,6 +10,7 @@ import org.maplibre.android.geometry.LatLngQuad
 import org.maplibre.android.style.sources.ImageSource
 import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
 import org.maplibre.android.style.layers.PropertyFactory.rasterFadeDuration
+import com.eastmanlabs.hamcompanion.sdr.AirBand
 import com.eastmanlabs.hamcompanion.sdr.AirFrom
 import com.eastmanlabs.hamcompanion.sdr.pluggedName
 import com.eastmanlabs.hamcompanion.ui.theme.kindColor
@@ -211,6 +212,7 @@ fun MapScreen(
     var aircraftEvery by remember { mutableStateOf(mapPrefs.getInt("aircraftSeconds", AIRCRAFT_RATE)) }
     val air = vm.aircraft.takeIf { showAircraft }
     var aircraftFrom by remember { mutableStateOf(AirFrom.entries.firstOrNull { it.name == mapPrefs.getString("aircraftFrom", null) } ?: AirFrom.Internet) }
+    var airBand by remember { mutableStateOf(AirBand.entries.firstOrNull { it.name == mapPrefs.getString("aircraftBand", null) } ?: AirBand.Mhz1090) }
     var listenAgain by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val plugged = if (aircraftFrom == AirFrom.Usb) pluggedName() else null
     val here = st.myLat?.let { a -> st.myLon?.let { a to it } }
@@ -221,7 +223,7 @@ fun MapScreen(
     var ownBalloons by remember { mutableStateOf(mapPrefs.getBoolean("ownBalloons", false)) }
     val setAircraft = { on: Boolean -> showAircraft = on; vm.aircraft.selected = null; mapPrefs.edit { putBoolean("showAircraft", on) } }
     val pickFrom = { f: AirFrom -> if (f != AirFrom.Internet) { setShips(false); if (ownBalloons) setBalloons(false) }; if (f != aircraftFrom) { vm.aircraft.reset(); aircraftFrom = f; mapPrefs.edit { putString("aircraftFrom", f.name) } } }
-    air?.let { if (aircraftFrom == AirFrom.Internet) AircraftUpdates(it, aircraftEvery) else AircraftListening(it, vm.airReceiver, aircraftFrom, plugged, listenAgain) { here } }
+    air?.let { if (aircraftFrom == AirFrom.Internet) AircraftUpdates(it, aircraftEvery) else AircraftListening(it, vm.airReceiver, aircraftFrom, airBand, plugged, listenAgain) { here } }
     // One receiver hears planes, ships or balloons, one at a time.
     val ownPlanes = showAircraft && aircraftFrom != AirFrom.Internet
     val ships = vm.ships.takeIf { showShips && !ownPlanes }
@@ -233,7 +235,7 @@ fun MapScreen(
     val airBar = @Composable { m: Modifier ->
         ships?.let { ShipsBar(it, vm.shipReceiver, here, m) { listenAgain++ } }
         balloons?.let { if (ownBalloons) BalloonsBar(it, vm.balloonReceiver, here, m, seeBalloon, pickOwn) { listenAgain++ } else HubBar(it, vm.sondeHub, here, m, seeBalloon, pickOwn) }
-        if (air != null && aircraftFrom != AirFrom.Internet) ListeningBar(air, vm.airReceiver, aircraftFrom, plugged, here, m, pickFrom) { listenAgain++ }
+        if (air != null && aircraftFrom != AirFrom.Internet) ListeningBar(air, vm.airReceiver, aircraftFrom, airBand, plugged, here, m, pickFrom, { b -> airBand = b; mapPrefs.edit { putString("aircraftBand", b.name) } }) { listenAgain++ }
         else air?.let { AircraftBar(it, aircraftEvery, m, pickFrom) { r -> aircraftEvery = r; mapPrefs.edit().putInt("aircraftSeconds", r).apply() } }
     }
     val sight = vm.sight.collectAsStateWithLifecycle().value?.takeIf { it.station.id == selectedId }
