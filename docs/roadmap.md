@@ -26,7 +26,6 @@ These are in the app but haven't been proven on the air. Reports from real radio
   could be drawn in the 3D view and count as obstacles near each end of a path. Many smaller buildings only carry a
   default height, and trees would still be missing, so results would stay estimates.
 - **Try JS8 on the air,** listening and sending, also with a real (tr)uSDX over USB. Then: keying other radios over USB instead of VOX, and the UV-Pro's sound over Bluetooth.
-- **Satellite passes:** when FM satellites come over, with the frequencies ready to add to a radio.
 - **Drones** that broadcast their position (Remote ID), heard with the phone's own Bluetooth and Wi-Fi. An RTL-SDR can't tune that high.
 
 ## HF
@@ -41,7 +40,7 @@ These are in the app but haven't been proven on the air. Reports from real radio
 - **Where a weather balloon will land,** worked out from its path and the wind, and the iMet-4 transmitter that some US stations fly.
 - **Temperature and humidity from balloons you hear yourself,** which the app only shows for balloons from SondeHub.
 - **Free weather from 978 MHz.** In the US, ground stations send radar pictures, airport weather and warnings to planes there, which the receiver could show with no internet.
-- **Satellites:** when they pass over, and the receiver tuned to them as they move, for FM satellites and the space station. Weather pictures could follow.
+- **More from satellites:** try it with real ones, then weather pictures, and satellites for sideband and Morse.
 - **Lower bands (20 m, 40 m)** through an upconverter, by letting you enter how far it moves the frequency.
 
 ## BTECH UV-Pro

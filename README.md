@@ -23,6 +23,7 @@
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8 (experimental):** read and send JS8 messages with the phone's microphone or a radio's USB sound, or a (tr)uSDX on one USB cable, with no interface box, or run Hiram's JS8 screen from the phone.
 - **SDR receiver (experimental):** listen with an RTL-SDR USB receiver, plugged in or on your network. It can also hear APRS, decode FT8, and show aircraft on the map, straight from the air. **NOAA weather, APRS and aircraft have been heard with one NooElec receiver; FT8 hasn't been tested with a real one yet.**
+- **Satellites (experimental):** when FM satellites and the space station come over, with a receiver that stays tuned as they move, and channels for your radio. **Not tried with a real satellite yet.**
 - **Trips, callsign lookup, contact log with a map and ADIF export, HF conditions and ATAK sharing.**
 - **Move to a new phone:** your settings, contacts, presets and own repeaters in one file.
 
@@ -108,6 +109,7 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Weather radar | Iowa State University (IEM) | The area you're viewing |
 | Aircraft | adsb.lol | The area you're viewing, while the layer is on |
 | Weather balloons | SondeHub | The area you're viewing, to about 7 miles, and the balloon you tap, while the layer is on |
+| Satellite orbits | CelesTrak | That you downloaded them |
 | Park and summit lookup | Parks on the Air, Summits on the Air | The park or summit number you logged |
 | Contact log places | Your phone's place lookup, usually Google | The town on a contact's license, and your location when you log |
 | Station data updates | HearHam, RadioID.net, Pat's gateway list, TPRFN, WW2BSA (Google My Maps), FAA, FCC | That you downloaded them |
