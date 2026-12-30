@@ -293,4 +293,9 @@ class MapViewModelTest {
         assertNull(kotlinx.coroutines.withTimeoutOrNull(100) { v.camera.first() })
         assertFalse(canCheckSight(lost))
     }
+
+    @Test fun locateStaysCloseWithEveryStationHidden() {
+        val v = vm(); v.setFilters(emptySet()); val a = kotlinx.coroutines.runBlocking { v.areaWith(39.0, -98.0) }
+        assertEquals(0.2, a.north - a.south, 1e-9)
+    }
 }

@@ -49,4 +49,12 @@ class FilterMenuTest {
         compose.onNodeWithText("Weather radar").performScrollTo().assertIsOff().performClick()
         compose.onNodeWithText("Weather radar").assertIsOn()
     }
+
+    @Test fun allStationsAtOnce() {
+        var kinds by mutableStateOf(AVAILABLE_KINDS - StationKind.Airport)
+        compose.setContent { FilterMenuButton(AVAILABLE_KINDS, kinds, Band.entries.toSet(), { kinds = it }, {}) }
+        compose.onNodeWithContentDescription("Map filters").performClick()
+        compose.onNodeWithText("Show all").performClick(); assertEquals(AVAILABLE_KINDS, kinds)
+        compose.onNodeWithText("Hide all").performClick(); assertEquals(emptySet<StationKind>(), kinds)
+    }
 }

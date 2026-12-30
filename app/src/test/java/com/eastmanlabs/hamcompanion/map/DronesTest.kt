@@ -29,10 +29,17 @@ class DronesTest {
     private val drone = Drone("X1", DroneId("X1", true, 2), spot, "Roof survey", DronePilot(39.74, -104.99, true), 95_000, emptyList())
 
     @Test fun cardSaysWhatItDoes() {
-        assertEquals(listOf("Multirotor or helicopter · \"Roof survey\"", "200 ft above takeoff · descending", "27 mph · heading SW", "0.7 mi N of you", "Pilot 0.0 mi N of you", "Position 5 s old"),
-            droneLines(drone, 39.74 to -104.99, 100_000))
-        val still = droneLines(drone.copy(spot = spot.copy(status = 1, speed = 0.0), pilot = null), null, 100_000); assertTrue("$still", "On the ground" in still && still.none { "Hovering" in it })
-        assertEquals("Emergency", droneLines(drone.copy(spot = spot.copy(status = 3)), null, 0)[0]); assertEquals(72, droneBitmap(true, HamColors.onMap, Density(2f)).width)
+        assertEquals("Multirotor or helicopter · \u201CRoof survey\u201D", droneAbout(drone))
+        assertEquals(listOf(Reading("Height", "200 ft", "descending"), Reading("Speed", "27 mph", "heading SW"), Reading("From you", "0.7 mi", "to the N")), droneReadings(drone, 39.74 to -104.99))
+        assertEquals(Reading("From you", "360 ft", "to the N"), droneReadings(drone, 39.749 to -104.99).last())
+        assertEquals(listOf(Reading("Height", "Landed")), droneReadings(drone.copy(spot = spot.copy(status = 1, speed = 0.0)), null))
+        assertEquals(listOf(Reading("Altitude", "5,487 ft", "above sea level"), Reading("Speed", "Hovering")), droneReadings(drone.copy(spot = spot.copy(height = null, climb = 0.0, speed = 0.0)), null))
+        assertEquals("Emergency", droneAlert(drone.copy(spot = spot.copy(status = 3)))); assertEquals(null, droneAlert(drone)); assertEquals(72, droneBitmap(true, HamColors.onMap, Density(2f)).width)
+    }
+
+    @Test fun cardShowsPilotAndAge() {
+        rule.setContent { DroneCard(drone, 39.74 to -104.97, 100_000) }
+        rule.onNodeWithText("Pilot 1.1 mi W of you").assertIsDisplayed(); rule.onNodeWithText("5 s ago").assertIsDisplayed(); rule.onNodeWithText("200 ft", substring = true).assertIsDisplayed()
     }
 
     @Test fun saysWhatItNeeds() {
