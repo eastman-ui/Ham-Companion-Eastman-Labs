@@ -182,14 +182,14 @@ class MainActivity : ComponentActivity() {
                         // No frame around the map, so nothing should show behind its bar.
                         if (section == Section.Map) androidx.compose.ui.Modifier.background(com.eastmanlabs.hamcompanion.ui.theme.HamColors.Background) else androidx.compose.ui.Modifier)
                     when (section) {
-                        Section.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onAddToStaging = {
+                        Section.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onTrip = { nav.open(Section.Trip) }, onAddToStaging = {
                             stagingVm.add(it)
                             // One toast at a time: "Add all talkgroups" adds several in a row.
                             addedToast?.cancel()
                             addedToast = android.widget.Toast.makeText(ctx, "Added ${com.eastmanlabs.hamcompanion.station.defaultName(it)} to Radio list", android.widget.Toast.LENGTH_SHORT).also { t -> t.show() }
                         })
                         Section.Trip -> com.eastmanlabs.hamcompanion.trip.TripScreen(tripVm, most = programVm.room(programVm.selectedGroup.value).holds,
-                            onShowOnMap = { t, picks -> mapVm.showTrip(t.route.points, picks.map { it.station }); nav.open(Section.Map) },
+                            onShowOnMap = { t, picks -> mapVm.showTrip(t, picks.map { it.station }); nav.open(Section.Map) },
                             onSendToRadio = { picks ->
                                 stagingVm.addAll(picks.map { com.eastmanlabs.hamcompanion.export.Channel(com.eastmanlabs.hamcompanion.station.defaultName(it.station), it.station) })
                                 nav.open(Section.Radio)
