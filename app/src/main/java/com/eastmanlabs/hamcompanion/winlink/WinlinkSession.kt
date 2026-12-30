@@ -24,6 +24,9 @@ import java.io.IOException
  */
 const val CLIENT_NAME = "Pat"
 
+/** How long the page has to come back after the phone was turned. */
+private const val BACK_MS = 3_000L
+
 sealed interface SessionState {
     data object Idle : SessionState
     data class Running(val target: String) : SessionState
@@ -60,6 +63,7 @@ class WinlinkSession(
     ): Job? {
         if (!active.compareAndSet(false, true)) return null
         stopRequested = false
+        current = transport to scope // before anyone can see it running, so Stop and leaving the page always reach it
         _state.value = SessionState.Running(target)
         return scope.launch { try {
             log.start(target)
@@ -71,7 +75,6 @@ class WinlinkSession(
                     busy.value?.let { return@run "The radio is busy ($it). Try again in a moment." to false }
                     if (!busy.compareAndSet(null, "winlink")) return@run "The radio is busy. Try again in a moment." to false
                 }
-                current = transport to scope
                 try {
                     val input = try {
                         prepare()
@@ -85,7 +88,7 @@ class WinlinkSession(
                     stream = input
                     withContext(Dispatchers.IO) { exchange(transport, input, myCall, target, locator, pw, receiveOnly) }
                 } finally {
-                    current = null
+                    // Still reachable while it hangs up, which can transmit.
                     withContext(NonCancellable) { runCatching { transport.close() }; runCatching { restore() } }
                     stream = null
                     if (usesRadio) busy.value = null
@@ -95,6 +98,7 @@ class WinlinkSession(
             log.finish(summary.first)
             _state.value = SessionState.Done(summary.first, summary.second)
         } finally {
+            current = null
             if (_state.value is SessionState.Running) _state.value = SessionState.Done("Stopped", false)
             active.set(false)
         } }
@@ -104,7 +108,25 @@ class WinlinkSession(
     fun stop() {
         stopRequested = true
         stream?.close("Stopped")
-        current?.let { (t, scope) -> scope.launch { runCatching { t.close() } } }
+        current?.let { (t, scope) -> scope.launch { runCatching { t.abort() } } }
+    }
+
+    /** True while a session runs that ends when the Winlink page is hidden. */
+    val needsPage: Boolean get() = current?.first?.stopWhenHidden == true
+    @Volatile private var onPage = false
+
+    fun shown() { onPage = true }
+
+    /**
+     * The Winlink page was closed or hidden: ends a session that mustn't transmit unseen. When the phone is only [turning],
+     * the page is about to be drawn again, so the session ends only if it doesn't come back.
+     */
+    fun hidden(turning: Boolean = false) {
+        onPage = false
+        val (t, scope) = current ?: return
+        if (!t.stopWhenHidden) return
+        if (!turning) return stop()
+        scope.launch { kotlinx.coroutines.delay(BACK_MS); if (!onPage && current?.first === t) stop() }
     }
 
     private fun exchange(t: Transport, input: ByteStream, myCall: String, target: String, locator: String, pw: String, receiveOnly: Boolean): Pair<String, Boolean> {

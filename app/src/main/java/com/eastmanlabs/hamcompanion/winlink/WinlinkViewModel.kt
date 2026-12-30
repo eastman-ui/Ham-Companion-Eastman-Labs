@@ -13,7 +13,8 @@ import java.util.Locale
 sealed class ConnectTarget {
     data class Gateway(val station: Station) : ConnectTarget()
     data object Internet : ConnectTarget()
-    data class Hf(val gateway: HfGateway) : ConnectTarget()
+    /** [builtIn]: with the modem inside the app, not the separate XARA app. */
+    data class Hf(val gateway: HfGateway, val builtIn: Boolean = false) : ConnectTarget()
 }
 
 data class ConnectPrompt(val title: String, val text: String, val warning: String?, val canConnect: Boolean)
@@ -27,7 +28,10 @@ class WinlinkPrompts(private val hasPassword: () -> Boolean) {
         return when (target) {
             is ConnectTarget.Gateway -> ConnectPrompt("Connect over the radio",
                 "Key up on ${mhz(target.station.outputMhz)} MHz and connect to ${target.station.callsign}?", warning, warning == null)
-            is ConnectTarget.Hf -> target.gateway.let { g -> ConnectPrompt("Connect on HF",
+            is ConnectTarget.Hf -> target.gateway.let { g -> if (target.builtIn) ConnectPrompt("Connect on HF",
+                "The app sets the radio to ${g.dialMhz} MHz, upper sideband, and calls ${g.call}. The radio will transmit. Listen there first: don't call over a contact in progress.\n\n" +
+                    "Keep the radio's power switch in reach. If the USB cable comes loose while it's transmitting, the app can't stop it.", warning, warning == null)
+            else ConnectPrompt("Connect on HF",
                 "Set the radio to ${g.dialMhz} MHz, upper sideband, and listen first: don't call over a contact in progress. Then connect to ${g.call}? The radio will transmit.", warning, warning == null) }
             ConnectTarget.Internet -> ConnectPrompt("Connect over the internet",
                 "Send and receive mail through the Winlink server (CMS) over your phone's internet connection? The radio isn't used.", warning, warning == null)

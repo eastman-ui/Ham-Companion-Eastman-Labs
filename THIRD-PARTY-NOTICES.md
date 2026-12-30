@@ -91,8 +91,13 @@ Ham Companion talks to the Winlink system using its published B2F protocol. It i
 or endorsed by the Winlink Development Team or the Amateur Radio Safety Foundation. Winlink is a
 trademark of ARSFI.
 
-Winlink on HF works through the separate [XARA](https://github.com/NR5P/xara) modem app (MIT License, copyright (c) 2026 x0rro, with
-(tr)uSDX support from Shane Curless, VA3SHC). None of its code is included. VARA is a modem by Jose Alberto Nieto Ros, EA5HVK, who
+The HF modem inside the app is [XARA](https://github.com/NR5P/xara) (MIT License, copyright (c) 2026 x0rro, with (tr)uSDX support from
+Shane Curless, VA3SHC): [XARA-MIT.txt](docs/third-party/XARA-MIT.txt). It is compiled without changes from commit d4c1ef74196a as
+`app/src/main/jniLibs/arm64-v8a/libxara_ffi.so` by `tools/hf-modem/build.sh`, and its small interface file `Native.kt` is included, shortened. The library
+leaves out the speeds XARA offers to people with a VARA license, and Hamlib. It also contains Rust packages and the Rust standard
+library, all under the MIT License: [hf-modem-rust-MIT.txt](docs/third-party/hf-modem-rust-MIT.txt). The separate XARA app can be used instead.
+The setup of the radio's USB chip follows [usb-serial-for-android](https://github.com/mik3y/usb-serial-for-android), MIT License:
+[usb-serial-for-android-MIT.txt](docs/third-party/usb-serial-for-android-MIT.txt). VARA is a modem by Jose Alberto Nieto Ros, EA5HVK, who
 isn't connected with either app.
 
 ### SDR receiver

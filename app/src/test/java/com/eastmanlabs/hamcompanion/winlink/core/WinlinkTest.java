@@ -187,10 +187,12 @@ public class WinlinkTest {
     }
 
     /** A server line (CR-terminated). */
+    static int patienceMs = 5000; // Ham Companion: longer when the session runs over a real HF modem
+
     static String srvLine(ByteStream in) throws IOException {
         StringBuilder sb = new StringBuilder();
         for (; ; ) {
-            int c = in.read(5000);
+            int c = in.read(patienceMs);
             if (c == '\r') return sb.toString();
             sb.append((char) c);
         }
@@ -348,23 +350,23 @@ public class WinlinkTest {
 
         byte[] readBlock(int size) throws IOException {
             ByteStream in = p.toServer;
-            if (in.read(5000) != 1) throw new IOException("no SOH");
-            int hl = in.read(5000);
-            for (int i = 0; i < hl; i++) in.read(5000);
+            if (in.read(patienceMs) != 1) throw new IOException("no SOH");
+            int hl = in.read(patienceMs);
+            for (int i = 0; i < hl; i++) in.read(patienceMs);
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             int sum = 0;
             for (; ; ) {
-                int c = in.read(5000);
+                int c = in.read(patienceMs);
                 if (c == 2) {
-                    int n = in.read(5000);
+                    int n = in.read(patienceMs);
                     if (n == 0) n = 256;
                     for (int i = 0; i < n; i++) {
-                        int v = in.read(5000);
+                        int v = in.read(patienceMs);
                         b.write(v);
                         sum += v;
                     }
                 } else if (c == 4) {
-                    sum += in.read(5000);
+                    sum += in.read(patienceMs);
                     if ((sum & 0xff) != 0) throw new IOException("checksum");
                     if (b.size() != size) throw new IOException("size");
                     return b.toByteArray();

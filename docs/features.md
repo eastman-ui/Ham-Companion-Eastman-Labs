@@ -99,21 +99,31 @@ list is sorted closest first. You need a Winlink account and your password, save
 
 ### Winlink on HF with a (tr)uSDX (experimental)
 
-**Not tried on the air yet.** Only tested against a stand-in for the modem. Reports from real radios are welcome.
+**Not tried with a real (tr)uSDX or on the air yet.** Only tested with simulated radios. Reports from real radios are welcome.
 
-Reach a gateway hundreds of miles away with no internet, using a (tr)uSDX and one USB cable. A separate free app,
-[XARA](https://github.com/NR5P/xara), is the modem: it's compatible with VARA HF and carries the radio's sound and keying
-over that cable. Ham Companion handles the mail and the gateways.
+Reach a gateway hundreds of miles away with no internet, using a (tr)uSDX and one USB cable. The modem is
+[XARA](https://github.com/NR5P/xara), built into the app. It's compatible with VARA HF and carries the radio's sound and keying
+over that cable.
 
-1. Install XARA from its [releases page](https://github.com/NR5P/xara/releases) (the Android file is `xara-android.apk`, a test build).
-2. Plug the (tr)uSDX into the phone. It needs DL2MAN / PE1NNZ firmware with audio over USB.
-3. In XARA, enter your callsign, set **Connection** to **(tr)uSDX** and pick an HF mode. Press **Start**.
-4. In Ham Companion, open **Messages → Winlink → HF**. Pick a band and a gateway.
-5. Set the radio to the frequency shown, in upper sideband (USB). The app doesn't tune the radio for you.
-6. Listen first, then **Connect**. The radio transmits only after you confirm. **Stop** ends the call.
+1. Connect an antenna made for the band. Plug the (tr)uSDX into the phone with a USB data cable and turn it on. It needs
+   DL2MAN / PE1NNZ firmware with audio over USB.
+2. Open **Messages → Winlink → HF** and choose **Built-in modem**. Pick a band and a gateway.
+3. Listen on the gateway's frequency first, so you don't call over a contact in progress.
+4. Tap **Connect** and let the app use the radio's USB cable if Android asks. The app sets the frequency and checks it. It
+   transmits only after you confirm, and not at all if the radio doesn't report the right frequency.
 
-Other radios work through a USB sound card such as a Digirig, set up in XARA. In the US, sending data on these bands takes a
-General license or higher. Mail on HF is slow, so keep messages short.
+While it runs, the page shows whether the radio is listening or transmitting and how loud it hears the band. The screen stays
+on. Turning the phone is fine, but leaving the page or locking the phone ends the session. **Stop** ends it straight away.
+
+> **Keep the radio's power switch in reach.** If the USB cable comes loose while the radio is transmitting, the app can't tell
+> it to stop.
+
+**If the built-in modem doesn't work for you,** or for other radios on a USB sound card such as a Digirig, choose **XARA app**.
+Install XARA from its [releases page](https://github.com/NR5P/xara/releases) (the Android file is `xara-android.apk`, a test build),
+enter your callsign and pick your radio and an HF mode there, and press **Start**. Set the radio's frequency yourself, in upper
+sideband (USB), then connect from Ham Companion.
+
+In the US, sending data on these bands takes a General license or higher. Mail on HF is slow, so keep messages short.
 
 ## Packet terminal
 
