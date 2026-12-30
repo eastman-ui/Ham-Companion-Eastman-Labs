@@ -25,6 +25,8 @@ These are in the app but haven't been proven on the air. Reports from real radio
 - **Buildings in 3D and line of sight.** The app's map data already includes building outlines, many with heights. They
   could be drawn in the 3D view and count as obstacles near each end of a path. Many smaller buildings only carry a
   default height, and trees would still be missing, so results would stay estimates.
+- **Try JS8 on the air,** listening and sending. Then: keying the radio over USB instead of VOX, and the UV-Pro's sound over Bluetooth.
+- **Winlink on HF through a (tr)uSDX** over its USB cable, with no interface box.
 - **Satellite passes:** when FM satellites come over, with the frequencies ready to add to a radio.
 
 ## HF
@@ -36,7 +38,6 @@ These are in the app but haven't been proven on the air. Reports from real radio
 
 - **Test it with real SDR receivers.** NOAA weather, APRS and aircraft have worked with one NooElec receiver plugged into a phone. FT8 and network receivers haven't been tried yet, and other receivers would be good to hear about.
 - **Hear weaker aircraft** by sampling faster, now that the 1090 MHz decoder has worked with a real receiver.
-- **JS8 decoding** from the receiver, once FT8 has been tried on the air. JS8Call's code is GPL, so it would need writing from its published protocol.
 - **Lower bands (20 m, 40 m)** through an upconverter, by letting you enter how far it moves the frequency.
 
 ## BTECH UV-Pro

@@ -105,6 +105,9 @@ import com.eastmanlabs.hamcompanion.station.StationQueries
 import com.eastmanlabs.hamcompanion.station.airportType
 import com.eastmanlabs.hamcompanion.ui.Group
 import com.eastmanlabs.hamcompanion.ui.GroupLabel
+import com.eastmanlabs.hamcompanion.js8.JS8_SDR
+import com.eastmanlabs.hamcompanion.js8.Js8Panel
+import com.eastmanlabs.hamcompanion.js8.isJs8
 import com.eastmanlabs.hamcompanion.ui.GroupRow
 import com.eastmanlabs.hamcompanion.ui.InfoButton
 import com.eastmanlabs.hamcompanion.ui.LargeTitle
@@ -227,6 +230,7 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) ->
     val ft8 = isFt8(radio.hz, radio.mode)
     Group {
         GroupRow("FT8 stations", sub = if (ft8) "Ready. It starts on FT8 when you connect above" else "Who's on the air, how far away, on a map", first = true, onClick = { radio.pickBand(SdrBand.Ft8) })
+        GroupRow("JS8 messages", sub = if (isJs8(radio.hz, radio.mode)) "Ready. It starts on JS8 when you connect above" else "Short typed messages between stations", onClick = { radio.tune(JS8_SDR.first { it.first == "10 m" }.second, SdrMode.Ssb) })
         GroupRow("Aircraft on the map", sub = "Planes your own receiver hears on 1090 MHz", onClick = { onAircraft(plugged != null) })
         GroupRow("APRS stations", sub = "Turn on SDR there. It keeps listening with the screen off", onClick = onAprs)
     }
@@ -292,6 +296,7 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
     val packets = radio.packets.filter { abs(it.hz - radio.hz) <= 5_000 }
     if (radio.mode == SdrMode.Fm && (packets.isNotEmpty() || band == SdrBand.Aprs)) Packets(packets, me)
     if (isFt8(radio.hz, radio.mode)) Ft8Panel(radio, me)
+    if (isJs8(radio.hz, radio.mode)) radio.js8?.let { Js8Panel(it, me, radio.hz) { hz -> radio.tune(hz, SdrMode.Ssb) } }
     SignalView(radio, known)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf(-SPAN_HZ, 0, SPAN_HZ).forEach { Text(mhzText(radio.hz + it), color = HamColors.Secondary, fontSize = 11.sp) }
