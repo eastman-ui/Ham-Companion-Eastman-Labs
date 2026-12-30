@@ -99,7 +99,7 @@ internal class SdrScan(val spots: List<SdrSpot>) {
  * The receiver hears [SPAN_HZ] to each side at once, so it checks every channel in view and only then moves on, while [dial] runs through them.
  */
 internal class SdrSweep(private val range: LongRange, private val up: Boolean, start: Long, private val modeOf: (Long) -> SdrMode) {
-    private var at = channel(start, stepAt(start, modeOf(start))); private var before = at
+    private var at = channel(start, sweepStep(start, modeOf(start))); private var before = at
     private var waited = 0; private var looked = 0; private var quiet = 0
     /** Leaving the signal it started on or stayed at; came here for a signal. */
     private var leaving = true; private var came = false
@@ -112,7 +112,7 @@ internal class SdrSweep(private val range: LongRange, private val up: Boolean, s
     fun next(line: FloatArray, neededDb: Float): SdrSpot? {
         val m = modeOf(at)
         // Samples from before the change are still coming in.
-        if (++waited <= SdrScan.SETTLE) { dial = channel(before + (at - before) * waited / SdrScan.SETTLE, stepAt(at, m)); return null }
+        if (++waited <= SdrScan.SETTLE) { dial = channel(before + (at - before) * waited / SdrScan.SETTLE, sweepStep(at, m)); return null }
         if (!heard || looked == 0) for (i in power.indices) power[i] = (if (looked == 0) 0.0 else power[i]) + 10.0.pow(line[i] / 10.0)
         if (heard) {
             if (level(0, m) >= neededDb + ABOVE_FLOOR) { quiet = 0; return null }
@@ -121,8 +121,8 @@ internal class SdrSweep(private val range: LongRange, private val up: Boolean, s
         }
         if (++looked < LOOKS) return null
         looked = 0
-        if (came && level(0, m) >= neededDb + ABOVE_FLOOR) { heard = true; quiet = 0; return null }
-        val found = find(neededDb + ABOVE_FLOOR, m); val step = stepAt(at, m).toLong()
+        if (came && !isClock(at, sweepStep(at, m)) && level(0, m) >= neededDb + ABOVE_FLOOR && !besideStronger(m)) { heard = true; quiet = 0; return null }
+        val found = find(neededDb + ABOVE_FLOOR, m); val step = sweepStep(at, m).toLong()
         var to = found ?: (at + (if (up) 1 else -1) * reach(m, step) * step); came = found != null; before = at
         if (to !in range) { to = if (up) range.first else channel(range.last, step.toInt()); before = to; came = true }
         at = to; leaving = false; waited = 0
@@ -138,6 +138,8 @@ internal class SdrSweep(private val range: LongRange, private val up: Boolean, s
         if (floorFor != waited) { floor = power.copyOf().also { it.sort() }[SPAN_BINS / 10]; floorFor = waited }
         val b = bins(off, m); return (10 * log10(b.sumOf { power[it] } / b.count() / maxOf(floor, 1e-12))).toFloat()
     }
+    /** A strong broadcast station spills into the channels next to it. */
+    private fun besideStronger(m: SdrMode): Boolean { val s = sweepStep(at, m).toLong(); val l = level(0, m); return m == SdrMode.Broadcast && (level(-s, m) > l || level(s, m) > l) }
     private var floor = 0.0; private var floorFor = -1
     private fun bins(off: Long, m: SdrMode): IntRange {
         val mid = SPAN_BINS / 2 + ((off + m.middleHz) * SPAN_BINS / (2 * SPAN_HZ)).toInt(); val half = m.widthHz * SPAN_BINS / (2 * SPAN_HZ) / 2
@@ -146,32 +148,44 @@ internal class SdrSweep(private val range: LongRange, private val up: Boolean, s
 
     /** The next channel in view with something on it. */
     private fun find(needed: Float, m: SdrMode): Long? {
-        val step = stepAt(at, m).toLong(); val way = if (up) step else -step
+        val step = sweepStep(at, m).toLong(); val way = if (up) step else -step
         val first = if (leaving) maxOf(1, (m.widthHz + step - 1) / step) else 1
         for (k in first..reach(m, step)) {
             val off = k * way; val l = level(off, m)
             if (at + off !in range) return null
             // The edge of a strong station is weaker than the channel next to it.
             if (l < needed || l < level(off - step, m) || l < level(off + step, m)) continue
-            if (m == SdrMode.Ssb) return at + off
+            if (m == SdrMode.Ssb) { if (isClock(at + off, step.toInt())) continue; return at + off }
             val b = bins(off, m); var sum = 0.0; var where = 0.0
             for (i in b) { val p = maxOf(0.0, power[i] - 2 * floor); sum += p; where += p * i }
             val middle = if (sum > 0) channel(at + ((where / sum + 0.5 - SPAN_BINS / 2) * 2 * SPAN_HZ / SPAN_BINS).toLong(), step.toInt()) else at + off
-            // The receiver's own clock makes a steady tone at every 28.8 MHz.
-            if (m != SdrMode.Broadcast && kotlin.math.abs(middle - (middle.toDouble() / CLOCK_HZ).roundToLong() * CLOCK_HZ) < step) continue
+            if (m != SdrMode.Broadcast && isClock(middle, step.toInt())) continue
             if (if (up) middle > at else middle < at) return middle
         }
         return null
     }
+
+    /** The receiver's own clock makes a steady tone at every 28.8 MHz, a little off when the clock is. */
+    private fun isClock(hz: Long, step: Int) = kotlin.math.abs(hz - (hz.toDouble() / CLOCK_HZ).roundToLong() * CLOCK_HZ) < maxOf(step, 5_000)
 
     private companion object { const val LOOKS = 4; const val CLOCK_HZ = 28_800_000L
         /** The quietest tenth of the picture is about this far below its average noise. */
         const val ABOVE_FLOOR = 2.5f }
 }
 
-/** What a sweep from [hz] covers: its band, or 1 MHz to each side outside them. Buttons for a single frequency don't count. */
-internal fun sweepRange(hz: Long): LongRange = SdrBand.entries.firstOrNull { it != SdrBand.Ft8 && it != SdrBand.Aprs && hz in it.range }?.range
-    ?: (hz / 1_000_000 * 1_000_000).let { it - 1_000_000..it + 2_000_000 }
+/** How far apart a sweep looks: US broadcast stations are on odd tenths only. */
+internal fun sweepStep(hz: Long, m: SdrMode) = if (m == SdrMode.Broadcast) 200_000 else stepAt(hz, m)
+
+/**
+ * What a sweep from [hz] covers: its band, or 1 MHz to each side outside them. Buttons for a single frequency don't count.
+ * Voice channels and the band's sideband part are swept apart, because steady tones in the sideband part would stop it.
+ */
+internal fun sweepRange(hz: Long): LongRange {
+    var r = SdrBand.entries.firstOrNull { it != SdrBand.Ft8 && it != SdrBand.Aprs && hz in it.range }?.range ?: (hz / 1_000_000 * 1_000_000).let { it - 1_000_000..it + 2_000_000 }
+    if (modeFor(hz) == SdrMode.Broadcast) return 87_700_000L..107_900_000L
+    for (s in SIDEBAND) r = when { hz in s -> maxOf(r.first, s.first)..minOf(r.last, s.last); s.last in r && s.last < hz -> s.last + 5_000..r.last; s.first in r && s.first > hz -> r.first..s.first - 5_000; else -> r }
+    return r
+}
 
 /** The picture of what has been received: newest line first, each spot from 0 (noise) to 63 (very strong). */
 class Waterfall {
@@ -348,7 +362,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     }
     /** Sweeps the band channel by channel, past what is heard here now. */
     @Synchronized fun startSweep(up: Boolean) {
-        val covers = tuner?.range ?: return; val all = sweepRange(hz); val chosen = mode.takeIf { it != modeFor(hz) }
+        val covers = tuner?.range ?: return; val chosen = mode.takeIf { it != modeFor(hz) }; val all = sweepRange(hz)
         scan = null; sweep = SdrSweep(maxOf(all.first, covers.first)..minOf(all.last, covers.last), up, hz) { chosen ?: modeFor(it) }; scanning = true
     }
     @Synchronized fun stopScan() { scan = null; sweep = null; scanning = false; dial = hz }

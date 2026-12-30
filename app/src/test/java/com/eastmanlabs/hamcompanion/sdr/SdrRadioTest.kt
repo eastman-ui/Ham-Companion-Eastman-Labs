@@ -134,10 +134,10 @@ class SdrRadioTest {
 
     @Test fun sweepsABandAndStopsOnEachStation() {
         val stations = mapOf(88_500_000L to 0.05, 91_100_000L to 0.2, 91_900_000L to 0.04, 94_700_000L to 0.1)
-        val (up, dial, _) = sweep(87_500_000L..108_000_000L, 87_500_000, true, SdrMode.Broadcast, stations, 4, 60_000.0)
+        val (up, dial, _) = sweep(87_700_000L..107_900_000L, 87_700_000, true, SdrMode.Broadcast, stations, 4, 60_000.0)
         assertEquals(stations.keys.toList(), up)
-        assertEquals("shows every channel on the way", (87_500_000L..94_700_000L step 100_000).toSet(), dial.filter { it <= 94_700_000 }.toSet())
-        assertEquals(stations.keys.reversed(), sweep(87_500_000L..108_000_000L, 95_500_000, false, SdrMode.Broadcast, stations, 4, 60_000.0).first)
+        assertEquals("shows every channel on the way", (87_700_000L..94_700_000L step 200_000).toSet(), dial.filter { it <= 94_700_000 }.toSet())
+        assertEquals(stations.keys.reversed(), sweep(87_700_000L..107_900_000L, 95_500_000, false, SdrMode.Broadcast, stations, 4, 60_000.0).first)
     }
 
     @Test fun sweepsTwoWayChannelsAndGoesRound() {
@@ -147,8 +147,18 @@ class SdrRadioTest {
         assertTrue("took $blocks blocks of 32 ms", blocks < 900)
     }
 
+    /** Found with a real receiver: it stopped on its own clock's tone after going round, and between two stations at the bottom of the FM band. */
+    @Test fun sweepSkipsWhatIsNotAStation() {
+        val clock = mapOf(144_001_500L to 0.05, 144_390_000L to 0.05)
+        assertEquals(listOf(144_390_000L), sweep(144_000_000L..148_000_000L, 147_500_000, true, SdrMode.Fm, clock, 1, 0.0).first)
+        val low = mapOf(87_700_000L to 0.05, 87_900_000L to 0.1, 88_100_000L to 0.004)
+        val got = sweep(87_700_000L..107_900_000L, 107_300_000, true, SdrMode.Broadcast, low, 1, 60_000.0).first
+        assertEquals(listOf(87_900_000L), got)
+    }
+
     @Test fun sweepStaysOnAStationUntilAskedAgain() {
-        assertEquals(144_000_000L..148_000_000L, sweepRange(APRS_HZ)); assertEquals(28_000_000L..29_700_000L, sweepRange(28_074_000)); assertEquals(150_000_000L..153_000_000L, sweepRange(151_400_000))
+        assertEquals("not the sideband part", 144_305_000L..148_000_000L, sweepRange(APRS_HZ)); assertEquals(144_000_000L..144_300_000L, sweepRange(144_200_000))
+        assertEquals(28_000_000L..29_000_000L, sweepRange(28_074_000)); assertEquals(29_005_000L..29_700_000L, sweepRange(29_600_000)); assertEquals(87_700_000L..107_900_000L, sweepRange(100_100_000)); assertEquals(150_000_000L..153_000_000L, sweepRange(151_400_000))
         val r = SdrRadio(prefs, silent); val d = FakeDongle(); val sky = FakeSky()
         d.next = { sky.block(0.02, *listOf(100_100_000L, 100_900_000L).map { Triple((it - r.hz).toInt(), 0.1, "fm" to { t: Double -> 60_000 * kotlin.math.sin(6283 * t) } as Any) }.filter { kotlin.math.abs(it.first) < 480_000 }.toTypedArray()) }
         r.connectUsb { RtlUsb.open(d) }; until("on") { r.lines > 2 }; r.tune(99_700_000)

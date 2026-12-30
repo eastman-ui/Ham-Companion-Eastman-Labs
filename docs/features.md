@@ -166,7 +166,7 @@ a pin on the map to set the location.
   strong, their grid square and distance, and **All stations and map** draws them on a map. It only listens. It needs an antenna that works on
   the band, and the phone's clock right to about a second. 20 m and 40 m are below what most RTL-SDR receivers can tune.
   **Not yet tested with a real SDR receiver**, only with simulated signals.
-- **Scan** up or down the band you're in. It checks every channel, stops on the first station it hears, and moves on when that one goes quiet.
+- **Scan** up or down the band you're in (on ham bands, the FM voice part or the sideband part). It checks every channel, stops on the first station it hears, and moves on when that one goes quiet.
   A broadcast station never does, so press Scan again for the next one.
 - **Stations** lists your saved frequencies, NOAA weather channels, and airports and FM repeaters within 50 miles. **Scan** there goes
   round one list instead.
