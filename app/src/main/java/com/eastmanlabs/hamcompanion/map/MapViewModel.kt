@@ -141,8 +141,8 @@ class MapViewModel(
     suspend fun areaWith(lat: Double, lon: Double, want: Int = 10): MapArea {
         val kinds = _state.value.filters
         val lonScale = 1 / maxOf(0.2, kotlin.math.cos(Math.toRadians(lat)))
-        // First start: the fix can beat the station list, and "nothing near" would zoom all the way out.
-        val steps = if (stations.asOfBySource().isEmpty()) listOf(0.25) else listOf(0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0)
+        // First start: the fix can beat the station list, and "nothing near" would zoom all the way out. The same goes for a map with every station hidden.
+        val steps = if (kinds.isEmpty()) listOf(0.1) else if (stations.asOfBySource().isEmpty()) listOf(0.25) else listOf(0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0)
         for (h in steps) {
             val w = h * lonScale
             if (stations.inBox(lat - h, lon - w, lat + h, lon + w, kinds, lat, lon, want).size >= want || h == steps.last())
