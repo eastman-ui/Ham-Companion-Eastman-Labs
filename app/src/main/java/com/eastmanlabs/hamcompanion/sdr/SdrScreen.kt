@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
@@ -118,10 +119,12 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /** Shown until the receiver tools have worked with real hardware. */
+/** What has been tried on the Receiver page itself. */
+internal const val RECEIVER_TESTED = "Experimental: NOAA weather has been heard with a NooElec receiver plugged into a phone. The rest isn't tested with a real SDR receiver yet."
 internal const val UNTESTED = "Experimental: not yet tested with a real SDR receiver."
 private const val REPORT_URL = "https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues"
 
-private const val ABOUT = "$UNTESTED So far it has only run with a simulated one, so parts of it may not work.\n\n" +
+private const val ABOUT = "$RECEIVER_TESTED Parts of it may not work.\n\n" +
     "Listens with a USB receiver (RTL-SDR), such as a NooElec NESDR. It can't transmit.\n\n" +
     "• Plugged into this phone: needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free \"SDR driver\" app.\n" +
     "• On the network: a Raspberry Pi or computer running rtl_tcp -a 0.0.0.0. rtl_tcp has no password, so only use it on your own network. " +
@@ -129,7 +132,7 @@ private const val ABOUT = "$UNTESTED So far it has only run with a simulated one
     "Tuning: tap the top or bottom of a digit, slide the picture sideways, or tap a signal.\n\n" +
     "Packets, such as APRS, are decoded on any FM channel. FT8 shows the stations it hears, with their distance.\n\n" +
     "SSB is upper sideband, which hams use for voice on 10 m and up.\n\n" +
-    "Listening stops when you open another tab or leave the app."
+    "Locking the phone or opening another app doesn't stop it, which uses more battery. Stop it here or from the notification. Opening another page in this app stops it too."
 
 /** "162.55", "118.3 MHz" or "162550" (kHz) as Hz. */
 internal fun parseHz(text: String): Long? {
@@ -143,7 +146,7 @@ internal fun mhzText(hz: Long): String = String.format(Locale.US, if (hz % 1000 
 /** The frequency at [x] (0 to 1 across the picture), on the mode's usual steps. */
 internal fun tapped(hz: Long, x: Float, step: Int): Long = ((hz + ((x - 0.5) * 2 * SPAN_HZ)) / step).roundToLong() * step
 
-/** Listen → Receiver. Listening stops on leaving it, so aircraft and APRS can have the receiver. [onAircraft] gets whether one is plugged in. */
+/** Listen → Receiver. Opening another page stops it, so aircraft and APRS can have the receiver; locking the phone doesn't. [onAircraft] gets whether one is plugged in. */
 @Composable
 fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>?, onAircraft: (Boolean) -> Unit, onAprs: () -> Unit) {
     val vm: SdrViewModel = viewModel()
@@ -151,10 +154,21 @@ fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         fun leave() { if (activity?.isChangingConfigurations != true) vm.stop() }
-        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) leave() }
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP && !SdrService.keeps(vm.radio)) leave() }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o); leave() }
     }
-    LaunchedEffect(vm.radio.link) { if (vm.radio.link == SdrLink.On) vm.takeSound() }
+    val ctx = LocalContext.current
+    val askToNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(vm.radio.link) {
+        if (vm.radio.link != SdrLink.On) return@LaunchedEffect
+        SdrService.start(ctx.applicationContext, vm.radio, vm::stop); vm.takeSound()
+        // Asked once: without it listening still goes on, but there is no Stop button outside the app.
+        val asked = ctx.getSharedPreferences("sdr", android.content.Context.MODE_PRIVATE)
+        if (!ctx.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled() && !asked.getBoolean("askedToNotify", false)) {
+            asked.edit { putBoolean("askedToNotify", true) }
+            askToNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     ReceiverPage(vm.radio, queries, location, vm::stop, vm::takeSound, vm::connectUsb, onAircraft, onAprs)
 }
 
@@ -189,7 +203,7 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) ->
         else radio.error = r.data?.getStringExtra("detailed_exception_message")?.let { "The SDR driver says: ${it.take(200)}" } ?: "The SDR driver didn't start. Check that the receiver is plugged in."
     }
     val idle = radio.link == SdrLink.Off
-    Text(UNTESTED, color = HamColors.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+    Text(RECEIVER_TESTED, color = HamColors.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
     TextButton(onClick = {
         try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPORT_URL))) }
         catch (_: ActivityNotFoundException) { radio.error = "Couldn't open a browser. Reports go to $REPORT_URL" }

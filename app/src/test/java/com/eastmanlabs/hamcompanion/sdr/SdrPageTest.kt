@@ -21,10 +21,10 @@ class SdrPageTest {
     @get:Rule val rule = createComposeRule()
     private val ctx = ApplicationProvider.getApplicationContext<android.app.Application>()
 
-    @Test fun saysItIsUntestedAndTakesReports() {
+    @Test fun saysWhatIsTestedAndTakesReports() {
         rule.setContent { ReceiverPage(SdrRadio(ctx.getSharedPreferences("sdr-page", Context.MODE_PRIVATE)), FakeStations(emptyList()), { null }, {}, {}, {}, {}, {}) }
         rule.onNodeWithText("Experimental").assertIsDisplayed()
-        rule.onNodeWithText(UNTESTED).assertIsDisplayed()
+        rule.onNodeWithText(RECEIVER_TESTED).assertIsDisplayed()
         rule.onNodeWithText("Tried it? Tell us how it went").performClick()
         val opened = shadowOf(ctx).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, opened.action)
