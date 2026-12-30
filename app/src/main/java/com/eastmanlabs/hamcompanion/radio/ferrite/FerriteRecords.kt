@@ -6,6 +6,7 @@ import com.eastmanlabs.hamcompanion.radio.ChannelSound
 import com.eastmanlabs.hamcompanion.radio.RadioChannel
 import com.eastmanlabs.hamcompanion.radio.rt950.rtHamTx
 import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.gmrsLowerPower
 import com.eastmanlabs.hamcompanion.station.gmrsTransmit
 import com.eastmanlabs.hamcompanion.station.Tone
 import java.util.Locale
@@ -67,7 +68,7 @@ class FerriteChannel(val number: Int?, val bytes: ByteArray?, val zone: Int) : R
     }
     override val nameText: String get() = bytes?.nameAt(8) ?: ""
 
-    /** High power, scan on; keeps the old record's other settings (mode, step, squelch, flags). */
+    /** High power (middle on GMRS 1–7), scan on; keeps the old record's other settings (mode, step, squelch, flags). */
     override fun withStation(s: Station, name: String, txDisable: Boolean, slot: Int): RadioChannel {
         val b = bytes?.copyOf() ?: ByteArray(FE_CHANNEL_LEN).also { it[35] = 10; it[36] = 10 } // 12.5 kHz step, radio's squelch
         val rx = Math.round(s.outputMhz * 1e6)
@@ -82,7 +83,7 @@ class FerriteChannel(val number: Int?, val bytes: ByteArray?, val zone: Int) : R
         val split = Math.abs(tx - rx) >= 20_000_000
         b.put32(30, if (!txOn) 0 else ((if (split) tx else tx - rx) / 10).toInt())
         b[38] = ((u(b[38]) and 2.inv()) or (if (txOn && split) 2 else 0)).toByte()
-        b[34] = 2 // High
+        b[34] = if (s.gmrsLowerPower) 1 else 2 // middle, high
         b[39] = ((u(b[39]) and (4 or 1 or 0x80).inv()) or (if (txOn) 0 else 4)).toByte()
         return FerriteChannel(number, b, zone)
     }

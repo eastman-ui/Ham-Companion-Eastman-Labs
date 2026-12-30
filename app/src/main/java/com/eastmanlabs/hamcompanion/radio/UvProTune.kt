@@ -11,7 +11,6 @@ import java.util.Locale
 // Puts the UV-Pro on a frequency by selecting a saved channel. Not VFO mode: there it accepts packets and never sends them.
 // Method (channel A, dual watch and scan off, all put back after) as HTCommander does it (Apache-2.0); layout from benlink.
 
-private const val FLAG_HIGH_POWER = 1 shl 10
 private const val SETTINGS_MIN = 10
 private const val POLL_MS = 200L
 private const val POLLS = 10

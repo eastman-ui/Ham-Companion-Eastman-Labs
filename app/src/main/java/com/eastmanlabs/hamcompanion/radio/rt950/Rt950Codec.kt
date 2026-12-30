@@ -8,6 +8,7 @@ import com.eastmanlabs.hamcompanion.radio.ChannelSound
 import com.eastmanlabs.hamcompanion.radio.RadioChannel
 import com.eastmanlabs.hamcompanion.radio.RadioError
 import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.gmrsLowerPower
 import com.eastmanlabs.hamcompanion.station.gmrsTransmit
 import com.eastmanlabs.hamcompanion.station.Tone
 import java.util.Locale
@@ -127,7 +128,7 @@ class Rt950Channel(val index: Int, val bytes: ByteArray) : RadioChannel {
     }
     override val locked: Boolean get() = index >= RT_WRITABLE / RT_CH_SIZE
 
-    /** High power, scan on, wide unless the station is narrow; keeps the old record's other settings. */
+    /** High power (lower on GMRS 1–7), scan on, wide unless the station is narrow; keeps the old record's other settings. */
     override fun withStation(s: Station, name: String, txDisable: Boolean, slot: Int): RadioChannel {
         val b = if (!isEmpty) bytes.copyOf() else ByteArray(RT_CH_SIZE) { 0xFF.toByte() }.also { it.fill(0, 12, 16) }
         val tx = Math.round(s.inputMhz * 1e6)
@@ -136,7 +137,7 @@ class Rt950Channel(val index: Int, val bytes: ByteArray) : RadioChannel {
         bcd(if (txOn) tx else null).copyInto(b, 4)
         toneBytes(s.rxTone).copyInto(b, 8)
         toneBytes(s.txTone).copyInto(b, 10)
-        b[14] = (u(b[14]) and 0xF0).toByte() // High
+        b[14] = ((u(b[14]) and 0xF0) or (if (s.gmrsLowerPower) 1 else 0)).toByte() // 0 is high, 10 W; 1 is lower, 5 W at most
         val narrow = s.notes?.contains("Narrow FM") == true
         b[15] = ((u(b[15]) and 0xB8) or (if (narrow) 0x40 else 0) or 0x04 or (if (txOn) 0x02 else 0)).toByte()
         b.fill(0xFF.toByte(), 20, 32)

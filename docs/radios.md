@@ -227,8 +227,12 @@ tap a GMRS channel in your list or edit one on the radio.
 
 - The FCC requires a GMRS license, and a radio certified for GMRS. The UV-Pro, RT-950 Pro, UV-5R Mini and DM-32UV are
   not certified for it. Turning the switch on is your choice and your responsibility.
-- Channels 8 to 14 stay receive only. They are limited to half a watt, and the app writes channels at high power.
-- Channels 1 to 7 are limited to 5 watts. Lower the power on the radio if yours can go higher.
+- **Channels 1 to 7** are limited to 5 watts. The app writes them at the middle level on the UV-Pro and RT-950 Pro. High on the UV-5R Mini
+  is already 5 watts. An antenna with gain can still put you over the limit, which is measured as radiated power.
+- **Channels 15 to 22 and the repeater channels** allow 50 watts, so they are written at high power.
+- **Channels 8 to 14** stay receive only. They are limited to half a watt, and the lowest level on these radios is about 1 watt or more
+  (not published for the UV-Pro).
+- The DM-32UV and RadioFoundry exports always say high power.
 - The switch sets up the channel. A radio whose own settings block those frequencies still won't transmit there.
 
 ## Before you write to a radio

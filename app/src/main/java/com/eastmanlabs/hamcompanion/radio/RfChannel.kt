@@ -3,6 +3,9 @@ package com.eastmanlabs.hamcompanion.radio
 import com.eastmanlabs.hamcompanion.station.Station
 import com.eastmanlabs.hamcompanion.station.Tone
 import com.eastmanlabs.hamcompanion.station.UV_PRO_NAME_MAX
+import com.eastmanlabs.hamcompanion.station.gmrsFiveWatts
+import com.eastmanlabs.hamcompanion.station.gmrsLowerPower
+import com.eastmanlabs.hamcompanion.station.gmrsTransmit
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -12,6 +15,8 @@ const val RF_CH_LEN = 25
 const val RF_CH_LEN_DMR = 27
 const val FLAG_TALKAROUND = 1 shl 9
 const val FLAG_WIDE = 1 shl 8
+const val FLAG_HIGH_POWER = 1 shl 10
+const val FLAG_MIDDLE_POWER = 1 shl 5 // neither: low
 const val FLAG_TX_DISABLE = 1 shl 4
 
 /** Big-endian MSB-first bit reader. */
@@ -98,12 +103,16 @@ private fun Tone.subAudio(): Int = when (this) {
     is Tone.Ctcss -> (hz * 100).roundToInt()
 }
 
-/** This slot reprogrammed for [s]: FM, frequencies, tones, wide unless the station is narrow, name; talkaround off; every other flag keeps the radio's own value. */
+/** This slot reprogrammed for [s]: FM, frequencies, tones, wide unless the station is narrow, name; talkaround off, power for GMRS; every other flag keeps the radio's own value. */
 fun RfChannel.withStation(s: Station, name: String, txDisable: Boolean): RfChannel {
     val n = name.uppercase().filter { it.code in 32..126 }.take(UV_PRO_NAME_MAX).toByteArray(Charsets.US_ASCII).copyOf(10)
     // Talkaround would transmit on the repeater's output: never carry it into a repeater channel.
     val width = if (s.notes?.contains("narrow", ignoreCase = true) == true) flags and FLAG_WIDE.inv() else flags or FLAG_WIDE
-    val f = width.and(FLAG_TALKAROUND.inv()).let { if (txDisable) it or FLAG_TX_DISABLE else it and FLAG_TX_DISABLE.inv() }
+    val f = width.and(FLAG_TALKAROUND.inv()).let { if (txDisable) it or FLAG_TX_DISABLE else it and FLAG_TX_DISABLE.inv() }.let {
+        // Middle on GMRS 1–7, and back to high when something else takes such a channel's place.
+        val none = it and (FLAG_HIGH_POWER or FLAG_MIDDLE_POWER).inv()
+        if (s.gmrsLowerPower) none or FLAG_MIDDLE_POWER else if (s.gmrsTransmit || flags and FLAG_MIDDLE_POWER != 0 && gmrsFiveWatts(txHz / 1e6)) none or FLAG_HIGH_POWER else it
+    }
     return copy(txMod = 0, rxMod = 0, rxHz = (s.outputMhz * 1e6).roundToLong(), txHz = (s.inputMhz * 1e6).roundToLong(),
         txSub = s.txTone.subAudio(), rxSub = s.rxTone.subAudio(), flags = f, name = n)
 }

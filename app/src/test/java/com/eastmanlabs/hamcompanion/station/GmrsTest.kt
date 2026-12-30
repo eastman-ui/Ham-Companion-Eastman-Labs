@@ -5,7 +5,10 @@ import com.eastmanlabs.hamcompanion.export.ExportResult
 import com.eastmanlabs.hamcompanion.export.dm32Csv
 import com.eastmanlabs.hamcompanion.export.radioFoundryYaml
 import com.eastmanlabs.hamcompanion.export.uvProCsv
+import com.eastmanlabs.hamcompanion.radio.FLAG_HIGH_POWER
+import com.eastmanlabs.hamcompanion.radio.FLAG_MIDDLE_POWER
 import com.eastmanlabs.hamcompanion.radio.RadioChannel
+import com.eastmanlabs.hamcompanion.radio.RfChannel
 import com.eastmanlabs.hamcompanion.radio.RadioGroup
 import com.eastmanlabs.hamcompanion.radio.RadioModel
 import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
@@ -14,6 +17,7 @@ import com.eastmanlabs.hamcompanion.radio.emptyCh
 import com.eastmanlabs.hamcompanion.radio.ferrite.FerriteChannel
 import com.eastmanlabs.hamcompanion.radio.rt950.Rt950Channel
 import com.eastmanlabs.hamcompanion.radio.uv5rmini.MiniChannel
+import com.eastmanlabs.hamcompanion.radio.withStation
 import com.eastmanlabs.hamcompanion.staging.ChannelPlan
 import com.eastmanlabs.hamcompanion.staging.NOTE_GMRS
 import com.eastmanlabs.hamcompanion.staging.NOTE_GMRS_HALF_WATT
@@ -82,5 +86,34 @@ class GmrsTest {
         assertTrue(csv(radioFoundryYaml(listOf(on.last()), null, null)).contains("rxOnly: false"))
         assertTrue(dm32Csv(listOf(set.last())) is ExportResult.Refused); assertTrue(dm32Csv(listOf(on[7])) is ExportResult.Refused)
         assertTrue(dm32Csv(listOf(on.last())) is ExportResult.Ok)
+    }
+
+    /** 0 low, 1 middle, 2 high. */
+    private fun level(m: RadioModel, c: RadioChannel): Int = when (c) {
+        is RfChannel -> if (c.flags and FLAG_HIGH_POWER != 0) 2 else if (c.flags and FLAG_MIDDLE_POWER != 0) 1 else 0
+        is FerriteChannel -> c.bytes!![34].toInt()
+        is Rt950Channel -> if (c.bytes[14].toInt() and 15 == 0) 2 else 1
+        is MiniChannel -> if (c.bytes[14].toInt() and 3 == 0) 2 else 0
+        else -> error("$m")
+    }
+
+    @Test fun powerFitsTheChannel() = radios.keys.forEach { m -> on.forEach { c ->
+        val n = c.name.removePrefix("GMRS").removeSuffix("R").toInt(); val w = put(plan(m), c).after
+        // High is 5 W on the UV-5R Mini, and more on the others.
+        if (!w.txDisabled) assertEquals("$m ${c.name}", if (n <= 7 && m != RadioModel.Uv5rMini) 1 else 2, level(m, w))
+    } }
+
+    @Test fun uvProGoesBackToHighForTheNextChannel() {
+        val ham = Station("h", StationKind.Repeater, "W1XYZ", 146.88, 146.28, Tone.None, Tone.None, "FM", 0.0, 0.0, null, null, "t", java.time.LocalDate.now())
+        val gmrs = emptyCh(0).withStation(on.first().station, "GMRS1", false)
+        assertEquals(1, level(RadioModel.UvPro, gmrs)); assertEquals(2, level(RadioModel.UvPro, gmrs.withStation(ham, "HAM", false)))
+        // A level the user picked for a ham channel stays.
+        val mine = gmrs.withStation(ham, "HAM", false).let { it.copy(flags = it.flags and FLAG_HIGH_POWER.inv() or FLAG_MIDDLE_POWER) }
+        assertEquals(1, level(RadioModel.UvPro, mine.withStation(ham, "HAM", false)))
+    }
+
+    @Test fun uvProExportSaysMiddle() {
+        val csv = (uvProCsv(on.filter { it.station.gmrsTransmit }.take(8)) as ExportResult.Ok).csv.lines().drop(1).filter { it.isNotEmpty() }.map { it.split(",")[5] }
+        assertEquals(List(7) { "M" } + "H", csv)
     }
 }

@@ -4,6 +4,7 @@ import com.eastmanlabs.hamcompanion.staging.savedReceiveOnly
 import com.eastmanlabs.hamcompanion.station.Station
 import com.eastmanlabs.hamcompanion.station.Tone
 import com.eastmanlabs.hamcompanion.station.UV_PRO_NAME_MAX
+import com.eastmanlabs.hamcompanion.station.gmrsLowerPower
 import com.eastmanlabs.hamcompanion.station.gmrsTransmit
 import com.eastmanlabs.hamcompanion.station.isAmateur
 import com.eastmanlabs.hamcompanion.station.nameClashes
@@ -46,7 +47,7 @@ fun uvProCsv(channels: List<Channel>): ExportResult {
     }
     if (reasons.isNotEmpty()) return ExportResult.Refused(reasons)
     val rows = channels.map { (name, s) ->
-        listOf(name, hz(s.inputMhz), hz(s.outputMhz), uvProTone(s.txTone), "0", "H", bandwidth(s),
+        listOf(name, hz(s.inputMhz), hz(s.outputMhz), uvProTone(s.txTone), "0", if (s.gmrsLowerPower) "M" else "H", bandwidth(s),
             1, 0, 0, 0, if (s.gmrsTransmit || isAmateur(s.inputMhz) && !s.savedReceiveOnly) 0 else 1, 0, 0, 0).joinToString(",") // tx_dis: ham, and GMRS when turned on
     }
     return ExportResult.Ok((listOf(UV_PRO_HEADER) + rows).joinToString("\r\n", postfix = "\r\n"))
