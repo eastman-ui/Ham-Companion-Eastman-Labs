@@ -204,7 +204,6 @@ class AisReceiver(private val found: (ByteArray) -> Unit) {
     }
 }
 
-private const val ANY = -1
 /** Lengths in bits a message of each type can have. Together with the check this keeps noise from passing as a ship. */
 internal fun aisFits(m: ByteArray): Boolean = when (bits(m, 0, 6)) {
     1, 2, 3, 4, 9, 11, 18 -> m.size == 21
@@ -245,7 +244,7 @@ class Ships {
         }
         fun Ship.placed(lon: Int, lat: Int): Ship = at(lon, lat)?.let { copy(lat = it.first, lon = it.second, heardAt = now) } ?: this
         fun Ship.moving(speed: Int, course: Int, heading: Int) = copy(knots = bits(m, speed, 10).takeIf { it < 1023 }?.let { it / 10.0 },
-            course = bits(m, course, 12).takeIf { it < 3600 }?.let { it / 10.0 }, heading = if (heading == ANY) null else bits(m, heading, 9).takeIf { it < 360 })
+            course = bits(m, course, 12).takeIf { it < 3600 }?.let { it / 10.0 }, heading = bits(m, heading, 9).takeIf { it < 360 })
         fun Ship.sized(from: Int) = copy(meters = (bits(m, from, 9) + bits(m, from + 9, 9)).takeIf { it > 0 } ?: meters)
         fun type(from: Int) = bits(m, from, 8).takeIf { it > 0 }
         all[id] = when (bits(m, 0, 6)) {

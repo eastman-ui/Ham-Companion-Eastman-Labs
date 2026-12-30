@@ -106,7 +106,8 @@ fun ShipsListening(state: ShipState, receiver: ShipReceiver, again: Int, me: () 
 @Composable
 fun ShipsBar(state: ShipState, receiver: ShipReceiver, me: Pair<Double, Double>?, modifier: Modifier = Modifier, onAgain: () -> Unit) {
     val ready = pluggedName() != null || networkReceiver(LocalContext.current) != null
-    val (text, warn) = listeningStatus(state.ships.size, receiver.messages, receiver.link, receiver.error, ready, receiver.since?.let { state.now - it } ?: 0, "ship", "ships", "Ships", 60_000)
+    val all = state.ships.all { it.kind == ShipKind.Ship }
+    val (text, warn) = listeningStatus(state.ships.size, receiver.messages, receiver.link, receiver.error, ready, receiver.since?.let { state.now - it } ?: 0, if (all) "ship" else "buoy or station", if (all) "ships" else "ships and buoys", "Ships", 60_000)
     Row(modifier.widthIn(max = 290.dp).background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
         .padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {

@@ -23,6 +23,7 @@ Most pictures use Denver as the location and made-up callsigns for people. For w
   <img src="images/weather-radar.jpg" width="230" alt="Weather radar drawn over the map">
   <img src="images/aircraft.jpg" width="230" alt="Live aircraft around Atlanta, with one plane's details">
   <img src="images/aircraft-rate.jpg" width="230" alt="Choosing how often aircraft update, with how long each choice lasts">
+  <img src="images/ships.jpg" width="230" alt="Made-up ships in San Francisco Bay, with one ship's details">
 </p>
 
 Shows repeaters, GMRS, DMR, Winlink gateways, packet BBSes and nodes, APRS stations and airports. Tap one for its
