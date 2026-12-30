@@ -13,6 +13,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,10 +62,15 @@ import com.eastmanlabs.hamcompanion.atak.AtakService
 import com.eastmanlabs.hamcompanion.atak.AtakShare
 import com.eastmanlabs.hamcompanion.callsign.CallsignRepository
 import com.eastmanlabs.hamcompanion.map.ImportedMaps
+import com.eastmanlabs.hamcompanion.map.KindBadge
+import com.eastmanlabs.hamcompanion.map.MAP_BLACK
 import com.eastmanlabs.hamcompanion.map.MapArea
+import com.eastmanlabs.hamcompanion.map.MovingIcon
+import com.eastmanlabs.hamcompanion.map.MovingKind
 import com.eastmanlabs.hamcompanion.map.OfflineMaps
 import com.eastmanlabs.hamcompanion.map.SavedArea
 import com.eastmanlabs.hamcompanion.map.TREX_MAP_SERVER_URL
+import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.station.StationQueries
 import com.eastmanlabs.hamcompanion.station.StationRepository
 import com.eastmanlabs.hamcompanion.ui.AlertCard
@@ -79,6 +85,7 @@ import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import com.eastmanlabs.hamcompanion.ui.theme.ICON_PACKS
 import com.eastmanlabs.hamcompanion.ui.theme.PALETTES
 import com.eastmanlabs.hamcompanion.ui.theme.ThemePrefs
+import com.eastmanlabs.hamcompanion.ui.theme.kindColor
 import com.eastmanlabs.hamcompanion.winlink.WinlinkPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -523,21 +530,36 @@ private fun Appearance() {
         }
         Text("Map icons", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ICON_PACKS.forEach { p ->
-                val on = p.name == HamColors.iconPack.name
+            (listOf(null) + ICON_PACKS).forEach { p ->
+                val on = p?.name == HamColors.iconPack?.name
                 Column(Modifier.background(HamColors.Background, RoundedCornerShape(12.dp))
                     .border(if (on) 2.dp else 1.dp, if (on) HamColors.Accent else HamColors.Border, RoundedCornerShape(12.dp))
-                    .clickable { prefs.saveIcons(p.name) }.padding(10.dp).width(84.dp)) {
+                    .clickable { prefs.saveIcons(p?.name) }.padding(10.dp).width(92.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(p.repeater, p.winlink, p.aprs, p.gmrs).forEach { Box(Modifier.size(14.dp).background(it, CircleShape)) }
+                        listOf(StationKind.Repeater, StationKind.WinlinkGateway, StationKind.AprsDigi, StationKind.Gmrs).forEach { KindBadge(it, fill = kindColor(it, p)) }
                     }
-                    Text(p.name, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    Text(p?.name ?: "Match theme", fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier.padding(top = 6.dp), maxLines = 1)
                 }
             }
         }
-        Text("Repeater · Winlink · APRS · GMRS" + when (HamColors.palette.name) { "Night vision" -> " — night vision uses reds"; "NVIS Green" -> " — NVIS uses greens"; else -> "" },
-            color = HamColors.Secondary, fontSize = 12.sp)
+        if (HamColors.fixedIcons) Text("${HamColors.palette.name} always uses its own, to protect your night vision.", color = HamColors.Secondary, fontSize = 12.sp)
+        IconPreview()
         SwitchRow("Contour lines", "Faint topo lines behind the screens.", HamColors.contours) { save(contours = it) }
+    }
+}
+
+/** Every map icon as it looks now, on the map's own near-black. */
+@Composable
+private fun IconPreview() {
+    val ink = HamColors.onMap
+    @Composable fun item(name: String, icon: @Composable () -> Unit) = Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
+        icon(); Text(name, color = ink.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+    }
+    FlowRow(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(MAP_BLACK, RoundedCornerShape(12.dp)).padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(StationKind.Repeater to "Repeater", StationKind.Gmrs to "GMRS", StationKind.Dmr to "DMR", StationKind.WinlinkGateway to "Winlink", StationKind.PacketBbs to "Packet",
+            StationKind.AprsHeard to "APRS", StationKind.Airport to "Airport").forEach { (k, name) -> item(name) { KindBadge(k, 24.dp) } }
+        MovingKind.entries.forEach { item(it.name) { MovingIcon(it) } }
     }
 }

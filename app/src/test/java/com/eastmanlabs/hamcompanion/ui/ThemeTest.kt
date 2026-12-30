@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.eastmanlabs.hamcompanion.ui.theme.ACCENTS
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import com.eastmanlabs.hamcompanion.ui.theme.ICON_PACKS
+import com.eastmanlabs.hamcompanion.ui.theme.THEME_ICONS
 import com.eastmanlabs.hamcompanion.ui.theme.kindColor
 import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.ui.theme.PALETTES
@@ -19,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ThemeTest {
-    @After fun reset() { HamColors.palette = PALETTES.first(); HamColors.accentChoice = ACCENTS.first().second; HamColors.contours = true; HamColors.iconPack = ICON_PACKS.first() }
+    @After fun reset() { HamColors.palette = PALETTES.first(); HamColors.accentChoice = ACCENTS.first().second; HamColors.contours = true; HamColors.iconPack = null }
 
     private fun contrast(a: Color, b: Color): Double {
         val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
@@ -88,8 +89,19 @@ class ThemeTest {
     @Test fun iconPackPersists() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         ThemePrefs(ctx).saveIcons("Topo")
-        HamColors.iconPack = ICON_PACKS.first()
+        HamColors.iconPack = null
         ThemePrefs(ctx).load()
-        assertEquals("Topo", HamColors.iconPack.name)
+        assertEquals("Topo", HamColors.iconPack?.name)
+        ThemePrefs(ctx).saveIcons("Classic") // picked on purpose: stays, though it was once the default
+        assertEquals(Color(0xFFF2A33A), kindColor(StationKind.Repeater)); assertEquals("Classic", HamColors.iconPack?.name)
+        ThemePrefs(ctx).saveIcons(null)
+        assertEquals(null, HamColors.iconPack)
+    }
+
+    @Test fun iconsMatchTheThemeUntilAPackIsPicked() {
+        ThemePrefs(ApplicationProvider.getApplicationContext()).load()
+        assertEquals(null, HamColors.iconPack)
+        PALETTES.forEach { p -> HamColors.palette = p; StationKind.entries.forEach { assertEquals(kindColor(it, THEME_ICONS.getValue(p.name).stations), kindColor(it)) } }
+        assertEquals(PALETTES.size, PALETTES.map { THEME_ICONS.getValue(it.name).stations.copy(name = "") }.toSet().size)
     }
 }

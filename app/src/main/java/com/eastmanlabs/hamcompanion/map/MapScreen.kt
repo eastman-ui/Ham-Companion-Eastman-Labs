@@ -14,10 +14,10 @@ import com.eastmanlabs.hamcompanion.sdr.AirBand
 import com.eastmanlabs.hamcompanion.sdr.AirFrom
 import com.eastmanlabs.hamcompanion.sdr.pluggedName
 import com.eastmanlabs.hamcompanion.ui.theme.kindColor
+import com.eastmanlabs.hamcompanion.ui.theme.kindTextColor
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.Visibility
@@ -460,7 +460,7 @@ private fun NearbyRow(n: Nearby, onAdd: (Station) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(freqLabel(s.outputMhz), color = kindColor(s.kind), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                Text(freqLabel(s.outputMhz), color = kindTextColor(s.kind), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, softWrap = false)
                 Text(listOfNotNull(offsetLabel(s), s.mode.takeIf { it != "FM" }).joinToString(" · "), color = HamColors.Secondary,
                     fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -555,7 +555,7 @@ private fun StationMap(
                 m.cameraPosition.target?.let { t -> vm.onCameraIdle(t.latitude, t.longitude, m.cameraPosition.zoom) }
             }
             m.setStyle(Style.Builder().fromUri(MAP_STYLE_URL)) { s ->
-                val ink = HamColors.onMap
+                val ink = HamColors.onMap; val icons = HamColors.themeIcons
                 s.addSource(GeoJsonSource("tracks"))
                 s.addLayer(LineLayer("track-lines", "tracks").withProperties(lineColor(hex(ink.green)), lineWidth(2f), lineOpacity(0.7f)))
                 s.addSource(GeoJsonSource("stations"))
@@ -607,20 +607,20 @@ private fun StationMap(
                     textField(step(zoom(), literal(""), stop(9, get("label")))), textSize(11f), textColor(hex(ink.text)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
                     textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.6f)), textOptional(true)), "aircraft")
                 s.addSource(GeoJsonSource("balloon-paths"))
-                s.addLayerBelow(LineLayer("balloon-paths", "balloon-paths").withProperties(lineColor(hex(ink.amber)), lineWidth(3f), lineOpacity(0.8f)), "aircraft")
+                s.addLayerBelow(LineLayer("balloon-paths", "balloon-paths").withProperties(lineColor(hex(icons.balloon)), lineWidth(3f), lineOpacity(0.8f)), "aircraft")
                 s.addSource(GeoJsonSource("balloon-ahead"))
-                s.addLayerBelow(LineLayer("balloon-ahead", "balloon-ahead").withProperties(lineColor(hex(ink.amber)), lineWidth(2f), lineDasharray(arrayOf(2f, 2f))), "aircraft")
+                s.addLayerBelow(LineLayer("balloon-ahead", "balloon-ahead").withProperties(lineColor(hex(icons.balloon)), lineWidth(2f), lineDasharray(arrayOf(2f, 2f))), "aircraft")
                 s.addSource(GeoJsonSource("balloon-landing"))
-                s.addLayer(CircleLayer("balloon-landing", "balloon-landing").withProperties(circleRadius(7f), circleColor(hex(ink.background)), circleStrokeWidth(3f), circleStrokeColor(hex(ink.amber))))
+                s.addLayer(CircleLayer("balloon-landing", "balloon-landing").withProperties(circleRadius(7f), circleColor(hex(ink.background)), circleStrokeWidth(3f), circleStrokeColor(hex(icons.balloon))))
                 s.addSource(GeoJsonSource("balloons"))
                 s.addLayer(SymbolLayer("balloons", "balloons").withProperties(
                     iconImage(get("icon")), iconAllowOverlap(true), iconIgnorePlacement(true),
                     textField(get("label")), textSize(11f), textColor(hex(ink.text)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
                     textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.9f)), textOptional(true)))
                 s.addSource(GeoJsonSource("drone-paths"))
-                s.addLayer(LineLayer("drone-paths", "drone-paths").withProperties(lineColor(hex(ink.amber)), lineWidth(3f), lineOpacity(0.8f)))
+                s.addLayer(LineLayer("drone-paths", "drone-paths").withProperties(lineColor(hex(icons.drone)), lineWidth(3f), lineOpacity(0.8f)))
                 s.addSource(GeoJsonSource("drone-pilot"))
-                s.addLayer(CircleLayer("drone-pilot", "drone-pilot").withProperties(circleRadius(6f), circleColor(hex(ink.background)), circleStrokeWidth(3f), circleStrokeColor(hex(ink.amber))))
+                s.addLayer(CircleLayer("drone-pilot", "drone-pilot").withProperties(circleRadius(6f), circleColor(hex(ink.background)), circleStrokeWidth(3f), circleStrokeColor(hex(icons.drone))))
                 s.addSource(GeoJsonSource("drones"))
                 s.addLayer(SymbolLayer("drones", "drones").withProperties(
                     iconImage(get("icon")), iconAllowOverlap(true), iconIgnorePlacement(true),
@@ -668,7 +668,6 @@ private fun StationMap(
             }
         }))
     }
-    val planeGlyph = rememberVectorPainter(Icons.Filled.Flight)
     LaunchedEffect(map) {
         val m = map ?: return@LaunchedEffect
         vm.camera.collect { a ->
@@ -729,11 +728,11 @@ private fun StationMap(
     val density = LocalDensity.current
     LaunchedEffect(style, HamColors.iconPack, HamColors.palette) {
         val s = style ?: return@LaunchedEffect
-        s.addImage("plane", planeBitmap(planeGlyph, HamColors.onMap.text, HamColors.onMap.background, density))
+        s.addImage("plane", planeBitmap(HamColors.themeIcons.aircraft, HamColors.onMap.background, density))
         for (down in listOf(false, true)) s.addImage(if (down) "balloon-down" else "balloon-up", balloonBitmap(down, HamColors.onMap, density))
         for (bad in listOf(false, true)) s.addImage(if (bad) "drone-emergency" else "drone", droneBitmap(bad, HamColors.onMap, density))
         ShipIcon.entries.forEach { s.addImage(it.name, shipBitmap(it, HamColors.onMap, density)) }
-        StationKind.entries.forEach { s.addImage(it.name, markerBitmap(glyphs.getValue(it), kindColor(it), HamColors.Background, density)) }
+        StationKind.entries.forEach { s.addImage(it.name, markerBitmap(it, glyphs.getValue(it), kindColor(it), HamColors.onMap.background, density)) }
     }
     LaunchedEffect(style, focusLine) {
         val src = style?.getSourceAs<GeoJsonSource>("focus-line") ?: return@LaunchedEffect
@@ -872,7 +871,7 @@ private fun SameSpot(others: List<Station>, onOpen: (Station) -> Unit) {
     (if (all) others else others.take(SAME_SPOT_SHOWN)).forEach { o ->
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { onOpen(o) }, verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(freqLabel(o.outputMhz), color = kindColor(o.kind), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(freqLabel(o.outputMhz), color = kindTextColor(o.kind), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(listOfNotNull(o.callsign, offsetLabel(o), o.mode).joinToString(" · "), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
     }
@@ -892,7 +891,7 @@ private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) ->
         if (s.kind == StationKind.Dmr) { DmrDetail(n, onAdd) { actions(); sameSpot() }; return@Column }
         Row(Modifier.padding(end = 40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (aprs) s.callsign ?: "?" else freqLabel(s.outputMhz), fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                color = kindColor(s.kind), maxLines = 1, modifier = Modifier.alignByBaseline())
+                color = kindTextColor(s.kind), maxLines = 1, modifier = Modifier.alignByBaseline())
             if (!aprs) s.callsign?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline()) }
         }
         if (!aprs) Text(listOfNotNull(offsetLabel(s).ifEmpty { "simplex" }, toneLabel(s.txTone),
@@ -910,7 +909,7 @@ private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) ->
 @Composable
 private fun AirportDetail(n: Nearby, freqs: List<Station>, onAdd: (Station) -> Unit, actions: @Composable () -> Unit) {
     val s = n.station
-    Text(s.callsign ?: "?", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = kindColor(s.kind))
+    Text(s.callsign ?: "?", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = kindTextColor(s.kind))
     Text(s.notes?.split(" · ")?.getOrNull(1).orEmpty(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     Text(listOfNotNull(s.city, distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, "AM · receive only").joinToString(" · "),
         color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
@@ -935,7 +934,7 @@ private fun DmrDetail(n: Nearby, onAdd: (Station) -> Unit, actions: @Composable 
     val s = n.station
     val channels = remember(s.id) { com.eastmanlabs.hamcompanion.station.dmrChannels(s) }
     val first = channels.firstNotNullOfOrNull { com.eastmanlabs.hamcompanion.station.dmrTarget(it) }
-    Text(freqLabel(s.outputMhz), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = kindColor(s.kind))
+    Text(freqLabel(s.outputMhz), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = kindTextColor(s.kind))
     s.callsign?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
     val network = channels.firstOrNull()?.notes?.lineSequence()?.firstOrNull { it.startsWith("Network: ") }?.removePrefix("Network: ")
     Text(listOfNotNull("DMR", first?.let { "CC${it.colorCode}" }, offsetLabel(s).ifEmpty { null }, network,

@@ -20,20 +20,17 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -150,22 +147,23 @@ internal fun ShipCard(s: Ship, me: Pair<Double, Double>?, now: Long) = Column(Mo
 }
 
 /** What is drawn on the map for [icon], pointing up, with a dark edge so it shows on any background. */
-internal fun shipBitmap(icon: ShipIcon, ink: Palette, density: Density): Bitmap {
-    val px = (24 * density.density).toInt(); val img = ImageBitmap(px, px); val u = px / 24f
-    val shape = Path().apply {
+internal fun shipBitmap(icon: ShipIcon, ink: Palette, density: Density): Bitmap = mapPicture(24f, density) {
+    val fill = if (icon == ShipIcon.ShipDistress) ink.red else HamColors.themeIcons.ship; val edge = ink.background
+    movingShape(Path().apply {
         when (icon) {
-            ShipIcon.ShipHull -> { moveTo(12 * u, 2 * u); quadraticTo(17 * u, 7 * u, 17 * u, 12 * u); lineTo(16 * u, 22 * u); lineTo(8 * u, 22 * u); lineTo(7 * u, 12 * u); quadraticTo(7 * u, 7 * u, 12 * u, 2 * u) }
-            ShipIcon.ShipStill -> addOval(androidx.compose.ui.geometry.Rect(7 * u, 7 * u, 17 * u, 17 * u))
-            ShipIcon.ShipMark -> { moveTo(12 * u, 5 * u); lineTo(19 * u, 12 * u); lineTo(12 * u, 19 * u); lineTo(5 * u, 12 * u) }
-            ShipIcon.ShipDistress -> { moveTo(12 * u, 3 * u); lineTo(22 * u, 20 * u); lineTo(2 * u, 20 * u) }
+            ShipIcon.ShipHull -> { moveTo(12f, 2f); quadraticTo(17.5f, 7f, 17.5f, 12f); lineTo(16.5f, 22f); lineTo(7.5f, 22f); lineTo(6.5f, 12f); quadraticTo(6.5f, 7f, 12f, 2f) }
+            ShipIcon.ShipStill -> addOval(Rect(6.5f, 6.5f, 17.5f, 17.5f))
+            ShipIcon.ShipMark -> { moveTo(12f, 4f); lineTo(20f, 12f); lineTo(12f, 20f); lineTo(4f, 12f) }
+            ShipIcon.ShipDistress -> { moveTo(12f, 2.5f); lineTo(22.5f, 21f); lineTo(1.5f, 21f) }
         }
         close()
+    }, fill, edge, 12f, if (icon == ShipIcon.ShipDistress) fill else shade(fill)) // alarms stay plain, full red
+    when (icon) { // the bridge, a hole, or an exclamation mark
+        ShipIcon.ShipHull -> drawRoundRect(edge, Offset(9.2f, 14.5f), Size(5.6f, 3.6f), CornerRadius(1f))
+        ShipIcon.ShipStill -> drawCircle(edge, 2f, Offset(12f, 12f))
+        ShipIcon.ShipMark -> drawPath(Path().apply { moveTo(12f, 8.8f); lineTo(15.2f, 12f); lineTo(12f, 15.2f); lineTo(8.8f, 12f); close() }, edge)
+        ShipIcon.ShipDistress -> { drawLine(edge, Offset(12f, 9f), Offset(12f, 14.2f), 2.4f, StrokeCap.Round); drawCircle(edge, 1.4f, Offset(12f, 17.8f)) }
     }
-    val fill = when (icon) { ShipIcon.ShipDistress -> ink.red; ShipIcon.ShipMark -> ink.amber; else -> ink.blue }
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat())) {
-        drawPath(shape, ink.background, style = Stroke(3 * u, join = StrokeJoin.Round)); drawPath(shape, fill)
-    }
-    return img.asAndroidBitmap()
 }
 
 /** Turns on ships, so the map opens showing them. Aircraft from the same receiver give way. */

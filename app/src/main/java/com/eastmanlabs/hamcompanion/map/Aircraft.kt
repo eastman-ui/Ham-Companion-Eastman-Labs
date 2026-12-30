@@ -32,20 +32,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.inset
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.vector.VectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -369,18 +361,11 @@ internal fun AircraftCard(a: Aircraft, me: Pair<Double, Double>?, now: Long) = C
 }
 
 /** The plane drawn on the map, pointing up, with a dark edge so it shows on any background. */
-internal fun planeBitmap(glyph: VectorPainter, fill: Color, edge: Color, density: Density): Bitmap {
-    val px = (26 * density.density).toInt(); val rim = 1.5f * density.density
-    val img = ImageBitmap(px, px)
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat())) {
-        inset(rim) {
-            with(glyph) {
-                for (x in -1..1) for (y in -1..1) translate(x * rim, y * rim) { draw(size, colorFilter = ColorFilter.tint(edge)) }
-                draw(size, colorFilter = ColorFilter.tint(fill))
-            }
-        }
-    }
-    return img.asAndroidBitmap()
+internal fun planeBitmap(fill: Color, edge: Color, density: Density): Bitmap = mapPicture(26f, density) {
+    val half = listOf(14.9f to 5.6f, 14.9f to 9.8f, 24f to 15.6f, 24f to 18f, 14.9f to 15.4f, 14.5f to 19.8f, 17.8f to 22.2f, 17.8f to 24f, 13f to 22.8f)
+    movingShape(Path().apply {
+        moveTo(13f, 2f); half.forEach { (x, y) -> lineTo(x, y) }; half.dropLast(1).reversed().forEach { (x, y) -> lineTo(26 - x, y) }; close()
+    }, fill, edge, 13f)
 }
 
 /** Turns on aircraft from the user's own receiver, so the map opens showing them. What else uses the receiver gives way. */

@@ -295,7 +295,7 @@ finds where they were from:
   <img src="images/atak.jpg" width="230" alt="Sharing stations with ATAK">
 </p>
 
-- **Appearance:** 11 themes, five accent colors and four sets of map icons.
+- **Appearance:** 11 themes, five accent colors, and map icons that match the theme or come from one of four fixed sets. A preview shows every icon.
 - **ATAK:** share APRS stations with ATAK on the same phone. Nothing is transmitted.
 - **Maps, Station data, Callsigns:** offline copies and their dates, with refresh. [How to update them](data.md).
 - **Move to a new phone:** save your settings, contact log, presets, own repeaters and trips to one file, and restore it on
@@ -307,5 +307,9 @@ finds where they were from:
 ![All 11 themes: Night, Forest, Desert, Ocean, Alpine, Night vision, Ranger, Coyote, Wolf Grey, NVIS Green and Sunlight](images/themes.jpg)
 
 Top row: Night, Forest, Desert, Ocean, Alpine, Night vision. Bottom row: Ranger, Coyote, Wolf Grey, NVIS Green, Sunlight.
+
+Each theme has its own map icon colors. Shapes help tell icons apart too: circles are voice repeaters, squares are Winlink and packet, hexagons
+are APRS and diamonds are airports. Things that move (aircraft, ships, balloons and drones) have no badge, just their own two-tone shape. If you
+picked an icon set before, it stays until you choose **Match theme**.
 
 Night vision uses deep reds only. NVIS Green changes colors only, and doesn't make a phone safe to use with night-vision goggles.

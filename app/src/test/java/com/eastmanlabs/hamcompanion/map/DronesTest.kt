@@ -32,7 +32,7 @@ class DronesTest {
         assertEquals(listOf("Multirotor or helicopter · \"Roof survey\"", "200 ft above takeoff · descending", "27 mph · heading SW", "0.7 mi N of you", "Pilot 0.0 mi N of you", "Position 5 s old"),
             droneLines(drone, 39.74 to -104.99, 100_000))
         val still = droneLines(drone.copy(spot = spot.copy(status = 1, speed = 0.0), pilot = null), null, 100_000); assertTrue("$still", "On the ground" in still && still.none { "Hovering" in it })
-        assertEquals("Emergency", droneLines(drone.copy(spot = spot.copy(status = 3)), null, 0)[0]); assertEquals(52, droneBitmap(true, HamColors.onMap, Density(2f)).width)
+        assertEquals("Emergency", droneLines(drone.copy(spot = spot.copy(status = 3)), null, 0)[0]); assertEquals(72, droneBitmap(true, HamColors.onMap, Density(2f)).width)
     }
 
     @Test fun saysWhatItNeeds() {
