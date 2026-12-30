@@ -148,7 +148,7 @@ internal fun ShipCard(s: Ship, me: Pair<Double, Double>?, now: Long) = Column(Mo
 
 /** What is drawn on the map for [icon], pointing up, with a dark edge so it shows on any background. */
 internal fun shipBitmap(icon: ShipIcon, ink: Palette, density: Density): Bitmap = mapPicture(24f, density) {
-    val fill = if (icon == ShipIcon.ShipDistress) ink.red else HamColors.themeIcons.ship; val edge = ink.background
+    val fill = if (icon == ShipIcon.ShipDistress) ink.red else HamColors.movingIcons.ship; val edge = ink.background
     movingShape(Path().apply {
         when (icon) {
             ShipIcon.ShipHull -> { moveTo(12f, 2f); quadraticTo(17.5f, 7f, 17.5f, 12f); lineTo(16.5f, 22f); lineTo(7.5f, 22f); lineTo(6.5f, 12f); quadraticTo(6.5f, 7f, 12f, 2f) }

@@ -320,5 +320,7 @@ sets its own accent color.
 Each theme has its own map icon colors. Shapes help tell icons apart too: circles are voice repeaters, squares are Winlink and packet, hexagons
 are APRS and diamonds are airports. Things that move (aircraft, ships, balloons and drones) have no badge, just their own two-tone shape. If you
 picked an icon set before, it stays until you choose **Match theme**.
+For something quieter, pick **Muted**, **Grey**, **White**, **Olive**, **Tan** or **Slate** in **Settings → Appearance → Map icons**. These also tone down
+aircraft, ships, balloons and drones. Emergencies stay red.
 
 Night vision uses deep reds only. NVIS Green changes colors only, and doesn't make a phone safe to use with night-vision goggles.

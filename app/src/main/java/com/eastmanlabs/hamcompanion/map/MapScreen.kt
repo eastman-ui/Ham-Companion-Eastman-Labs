@@ -555,7 +555,7 @@ private fun StationMap(
                 m.cameraPosition.target?.let { t -> vm.onCameraIdle(t.latitude, t.longitude, m.cameraPosition.zoom) }
             }
             m.setStyle(Style.Builder().fromUri(MAP_STYLE_URL)) { s ->
-                val ink = HamColors.onMap; val icons = HamColors.themeIcons
+                val ink = HamColors.onMap; val icons = HamColors.movingIcons
                 s.addSource(GeoJsonSource("tracks"))
                 s.addLayer(LineLayer("track-lines", "tracks").withProperties(lineColor(hex(ink.green)), lineWidth(2f), lineOpacity(0.7f)))
                 s.addSource(GeoJsonSource("stations"))
@@ -728,7 +728,7 @@ private fun StationMap(
     val density = LocalDensity.current
     LaunchedEffect(style, HamColors.iconPack, HamColors.palette) {
         val s = style ?: return@LaunchedEffect
-        s.addImage("plane", planeBitmap(HamColors.themeIcons.aircraft, HamColors.onMap.background, density))
+        s.addImage("plane", planeBitmap(HamColors.movingIcons.aircraft, HamColors.onMap.background, density))
         for (down in listOf(false, true)) s.addImage(if (down) "balloon-down" else "balloon-up", balloonBitmap(down, HamColors.onMap, density))
         for (bad in listOf(false, true)) s.addImage(if (bad) "drone-emergency" else "drone", droneBitmap(bad, HamColors.onMap, density))
         ShipIcon.entries.forEach { s.addImage(it.name, shipBitmap(it, HamColors.onMap, density)) }

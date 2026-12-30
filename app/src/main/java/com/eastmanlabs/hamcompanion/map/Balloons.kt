@@ -345,7 +345,7 @@ internal fun balloonBitmap(falling: Boolean, ink: Palette, density: Density): Bi
     val box = Path().apply { addRect(Rect(12f, 22f, 16f, 26f)) }
     for (p in listOf(lines, box)) drawPath(p, ink.background, style = Stroke(4f, join = StrokeJoin.Round))
     drawPath(lines, ink.text, style = Stroke(1.5f)); drawPath(box, ink.text)
-    movingShape(top, HamColors.themeIcons.balloon, ink.background, 14f)
+    movingShape(top, HamColors.movingIcons.balloon, ink.background, 14f)
 }
 
 /** Turns on balloons from the user's own receiver, so the map opens showing them. What else uses the receiver gives way. */

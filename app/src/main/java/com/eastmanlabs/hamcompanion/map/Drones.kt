@@ -165,7 +165,7 @@ internal fun DroneCard(d: Drone, me: Pair<Double, Double>?, now: Long) = Column(
 
 /** Four rotors on two arms, with a dark edge so it shows on any background. An [emergency] is red, bigger and ringed. */
 internal fun droneBitmap(emergency: Boolean, ink: Palette, density: Density): Bitmap = mapPicture(if (emergency) 36f else 26f, density) {
-    val fill = if (emergency) ink.red else HamColors.themeIcons.drone; val mid = if (emergency) 18f else 13f
+    val fill = if (emergency) ink.red else HamColors.movingIcons.drone; val mid = if (emergency) 18f else 13f
     if (emergency) { drawCircle(ink.background, 15.5f, Offset(mid, mid), style = Stroke(5f)); drawCircle(fill, 15.5f, Offset(mid, mid), style = Stroke(2.2f)) }
     val r = if (emergency) 5.6f else 6f; val rotors = listOf(-1 to -1, 1 to 1, 1 to -1, -1 to 1).map { (x, y) -> Offset(mid + x * r, mid + y * r) }
     fun all(c: Color, more: Float) {

@@ -4,11 +4,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
-import com.eastmanlabs.hamcompanion.ui.theme.ICON_PACKS
+import com.eastmanlabs.hamcompanion.ui.theme.ICON_CHOICES
+import com.eastmanlabs.hamcompanion.ui.theme.MUTED_ICONS
 import com.eastmanlabs.hamcompanion.ui.theme.PALETTES
 import com.eastmanlabs.hamcompanion.ui.theme.kindColor
 import com.eastmanlabs.hamcompanion.ui.theme.kindTextColor
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -19,11 +21,11 @@ import kotlin.math.sqrt
 /** Icon colours are checked for every theme and pack, on the lightest thing the dark base map draws: its major roads. */
 class IconColorsTest {
     private val road = Color(0xFF2A2A2A)
-    private val moving get() = HamColors.themeIcons.run { mapOf("aircraft" to aircraft, "ship" to ship, "balloon" to balloon, "drone" to drone) }
+    private val moving get() = HamColors.movingIcons.run { mapOf("aircraft" to aircraft, "ship" to ship, "balloon" to balloon, "drone" to drone) }
 
     @After fun reset() { HamColors.palette = PALETTES.first(); HamColors.iconPack = null }
 
-    private fun everyChoice(check: (String) -> Unit) = PALETTES.forEach { p -> (listOf(null) + ICON_PACKS).forEach { HamColors.palette = p; HamColors.iconPack = it; check("${p.name}/${it?.name}") } }
+    private fun everyChoice(check: (String) -> Unit) = PALETTES.forEach { p -> (listOf(null) + ICON_CHOICES).forEach { HamColors.palette = p; HamColors.iconPack = it; check("${p.name}/${it?.name}") } }
     private fun atLeast(min: Double, what: String, a: Color, b: Color) {
         val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending(); val r = (hi + 0.05) / (lo + 0.05)
         assertTrue("$what: $r", r >= min)
@@ -36,11 +38,10 @@ class IconColorsTest {
         }
     }
 
-    @Test fun movingIconsStandOut() = PALETTES.forEach { p ->
-        HamColors.palette = p
+    @Test fun movingIconsStandOut() = everyChoice { at ->
         // The darker half of the shape must stand out too.
-        moving.forEach { (name, c) -> atLeast(3.0, "${p.name} $name", shade(c), road) }
-        atLeast(3.0, "${p.name} emergency", HamColors.onMap.red, road)
+        moving.forEach { (name, c) -> atLeast(3.0, "$at $name", shade(c), road) }
+        atLeast(3.0, "$at emergency", HamColors.onMap.red, road)
     }
 
     /** How far apart two colours look (OKLab), for normal sight or through a colour-blindness [m]atrix (Machado 2009). */
@@ -54,6 +55,16 @@ class IconColorsTest {
         return sqrt(lab(a).zip(lab(b)).sumOf { (p, q) -> (p - q) * (p - q) })
     }
 
+    @Test fun mutedSetsStayQuietAndTellKindsApart() = MUTED_ICONS.forEach { (name, set) ->
+        val s = set.stations
+        listOf(s.repeater, s.gmrs, s.dmr, s.winlink, s.packet, s.aprs, s.airport, set.aircraft, set.ship, set.balloon, set.drone).forEach { c ->
+            val (lo, hi) = listOf(c.red, c.green, c.blue).sorted().let { it.first() to it.last() }; assertTrue("$name $c", hi - lo < 0.36f)
+        }
+        listOf(s.repeater to s.gmrs, s.repeater to s.dmr, s.gmrs to s.dmr, s.winlink to s.packet).forEach { (a, b) -> assertTrue("$name $a $b", apart(a, b, listOf(1.0, .0, .0, .0, 1.0, .0, .0, .0, 1.0)) >= 0.05) }
+        HamColors.iconPack = s; assertEquals(set.drone, HamColors.movingIcons.drone)
+        HamColors.palette = PALETTES.single { it.name == "Night vision" }; assertEquals(HamColors.themeIcons.drone, HamColors.movingIcons.drone); HamColors.palette = PALETTES.first()
+    }
+
     @Test fun kindsThatShareAShapeDifferForColourBlindEyes() {
         val sight = mapOf("normal" to listOf(1.0, .0, .0, .0, 1.0, .0, .0, .0, 1.0),
             "protanopia" to listOf(.152286, 1.052583, -.204868, .114503, .786281, .099216, -.003882, -.048116, 1.051998),
@@ -62,7 +73,7 @@ class IconColorsTest {
         PALETTES.forEach { p ->
             HamColors.palette = p
             val pairs = listOf(StationKind.Repeater to StationKind.Gmrs, StationKind.Repeater to StationKind.Dmr, StationKind.Gmrs to StationKind.Dmr, StationKind.WinlinkGateway to StationKind.PacketBbs)
-                .map { (a, b) -> "$a/$b" to (kindColor(a) to kindColor(b)) } + ("drone/emergency" to (HamColors.themeIcons.drone to HamColors.onMap.red))
+                .map { (a, b) -> "$a/$b" to (kindColor(a) to kindColor(b)) } + ("drone/emergency" to (HamColors.movingIcons.drone to HamColors.onMap.red))
             // One-hue themes have less room, and rely more on the glyphs and the emergency's ring.
             sight.forEach { (name, m) -> pairs.forEach { (what, c) -> val d = apart(c.first, c.second, m); assertTrue("${p.name} $what $name: $d", d >= if (HamColors.fixedIcons) 0.06 else 0.14) } }
         }

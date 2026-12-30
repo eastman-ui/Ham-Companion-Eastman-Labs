@@ -82,7 +82,7 @@ import com.eastmanlabs.hamcompanion.ui.InfoButton
 import com.eastmanlabs.hamcompanion.ui.PrimaryButton
 import com.eastmanlabs.hamcompanion.ui.theme.ACCENTS
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
-import com.eastmanlabs.hamcompanion.ui.theme.ICON_PACKS
+import com.eastmanlabs.hamcompanion.ui.theme.ICON_CHOICES
 import com.eastmanlabs.hamcompanion.ui.theme.PALETTES
 import com.eastmanlabs.hamcompanion.ui.theme.ThemePrefs
 import com.eastmanlabs.hamcompanion.ui.theme.kindColor
@@ -530,7 +530,7 @@ private fun Appearance() {
         }
         Text("Map icons", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (listOf(null) + ICON_PACKS).forEach { p ->
+            (listOf(null) + ICON_CHOICES).forEach { p ->
                 val on = p?.name == HamColors.iconPack?.name
                 Column(Modifier.background(HamColors.Background, RoundedCornerShape(12.dp))
                     .border(if (on) 2.dp else 1.dp, if (on) HamColors.Accent else HamColors.Border, RoundedCornerShape(12.dp))

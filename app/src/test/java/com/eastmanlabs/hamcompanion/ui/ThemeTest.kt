@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.test.core.app.ApplicationProvider
 import com.eastmanlabs.hamcompanion.ui.theme.ACCENTS
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
-import com.eastmanlabs.hamcompanion.ui.theme.ICON_PACKS
+import com.eastmanlabs.hamcompanion.ui.theme.ICON_CHOICES
 import com.eastmanlabs.hamcompanion.ui.theme.THEME_ICONS
 import com.eastmanlabs.hamcompanion.ui.theme.kindColor
 import com.eastmanlabs.hamcompanion.station.StationKind
@@ -79,9 +79,9 @@ class ThemeTest {
         assertEquals(false, HamColors.contours)
     }
     @Test fun iconPacksCoverEveryKindWithDistinctColours() {
-        assertEquals(listOf("Classic", "High contrast", "Topo", "Colour-blind safe"), ICON_PACKS.map { it.name })
-        assertEquals(Color(0xFFF2A33A), ICON_PACKS.first().repeater) // Classic keeps today's amber repeaters
-        ICON_PACKS.forEach { p ->
+        assertEquals(listOf("Muted", "Grey", "White", "Olive", "Tan", "Slate", "Classic", "High contrast", "Topo", "Colour-blind safe"), ICON_CHOICES.map { it.name })
+        assertEquals(Color(0xFFF2A33A), ICON_CHOICES.single { it.name == "Classic" }.repeater) // Classic keeps today's amber repeaters
+        ICON_CHOICES.forEach { p ->
             val groups = listOf(StationKind.Repeater, StationKind.WinlinkGateway, StationKind.AprsHeard, StationKind.Gmrs)
             HamColors.iconPack = p
             assertEquals(p.name, 4, groups.map { kindColor(it) }.toSet().size)
@@ -91,7 +91,7 @@ class ThemeTest {
     }
 
     @Test fun nightVisionIconsAreRed() {
-        HamColors.iconPack = ICON_PACKS.single { it.name == "High contrast" }
+        HamColors.iconPack = ICON_CHOICES.single { it.name == "High contrast" }
         HamColors.palette = PALETTES.single { it.name == "Night vision" }
         StationKind.entries.forEach { val c = kindColor(it); assertTrue("$it", c.red > 0.6f && c.green < 0.7f && kotlin.math.abs(c.green - c.blue) < 0.1f) }
     }

@@ -104,6 +104,20 @@ val THEME_ICONS = mapOf(
     icons("Sunlight",     0xFF9A00, 0xFFF0A8, 0x6A8CFF, 0xFF5CCB, 0x70F5DC, 0x2FD04A, 0x1FB6FF, 0xFFFFFF, 0x00E0F0, 0xFF9AB8, 0xFFEA00),
 )
 
+/** Quiet choices for any theme, moving things included. The shapes tell kinds apart, and kinds that share one differ in lightness. */
+val MUTED_ICONS = mapOf(
+    //              repeater  GMRS      DMR       Winlink   packet    APRS      airport   aircraft  ship      balloon   drone
+    icons("Muted",  0xC2A27A, 0xD8D2C0, 0x8C98A8, 0xA08A96, 0xBFCBC2, 0x9AA87A, 0x94AAB4, 0xE4E2DC, 0x9DBDB8, 0xCFB0A4, 0xC9C08A),
+    icons("Grey",   0xA8ADB3, 0xD5D8DB, 0x82888F, 0x8E949B, 0xCDD1D5, 0xB5BABF, 0x9BA1A7, 0xE6E8EA, 0xB9BEC3, 0xD0D4D8, 0xC4C8CC),
+    icons("White",  0xEDEDEB, 0xFFFFFF, 0xCFCFCD, 0xDADAD8, 0xFAFAF8, 0xF2F2F0, 0xE4E4E2, 0xFFFFFF, 0xEEEEEC, 0xFAFAF8, 0xE6E6E4),
+    icons("Olive",  0x9BA36B, 0xD2D6AE, 0x7C8455, 0x868E5C, 0xC5CB98, 0xACB47A, 0x929A66, 0xE2E5CC, 0xB9C08C, 0xCFD4A8, 0xBEC56F),
+    icons("Tan",    0xC6A77C, 0xE8D9BC, 0x987D58, 0xA58862, 0xDCC9A4, 0xCDB48C, 0xB39770, 0xF1E8D6, 0xD6C09A, 0xE3CFAE, 0xD0B67E),
+    icons("Slate",  0x8FA3B5, 0xD0DAE3, 0x6F8498, 0x7B90A3, 0xC0CDD8, 0x9DB0C0, 0x879BAD, 0xE3EAF0, 0xACBDCB, 0xC8D4DE, 0xBACAD6),
+)
+
+/** Every set that can be picked instead of matching the theme. */
+val ICON_CHOICES = MUTED_ICONS.values.map { it.stations } + ICON_PACKS
+
 /** Colour for a station type under the chosen [pack], or the theme's own without one. Night vision and NVIS always use their own. */
 fun kindColor(kind: StationKind, pack: IconPack? = HamColors.iconPack): Color {
     val p = pack.takeUnless { HamColors.fixedIcons } ?: HamColors.themeIcons.stations
@@ -133,6 +147,8 @@ object HamColors {
     val onMap get() = if (palette.light) PALETTES.first() else palette
 
     val themeIcons get() = THEME_ICONS.getValue(palette.name)
+    /** Colours for what moves: a muted set brings its own, the others leave them to the theme. */
+    val movingIcons get() = iconPack?.takeUnless { fixedIcons }?.let { MUTED_ICONS[it.name] } ?: themeIcons
     /** One-hue themes keep their own icon colours whatever pack is picked, to protect night vision. */
     val fixedIcons get() = palette.name == "Night vision" || palette.name == "NVIS Green"
 
@@ -162,7 +178,7 @@ class ThemePrefs(ctx: Context) {
         HamColors.palette = PALETTES.firstOrNull { it.name == p.getString("palette", null) } ?: PALETTES.first()
         HamColors.accentChoice = ACCENTS.firstOrNull { it.first == p.getString("accent", null) }?.second ?: ACCENTS.first().second
         HamColors.contours = p.getBoolean("contours", true)
-        HamColors.iconPack = ICON_PACKS.firstOrNull { it.name == p.getString("icons", null) }
+        HamColors.iconPack = ICON_CHOICES.firstOrNull { it.name == p.getString("icons", null) }
     }
     /** Null = match the theme. */
     fun saveIcons(pack: String?) { p.edit().putString("icons", pack).apply(); load() }

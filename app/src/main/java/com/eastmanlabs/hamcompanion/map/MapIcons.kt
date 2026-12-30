@@ -91,7 +91,7 @@ fun MovingIcon(k: MovingKind, size: Dp = 24.dp) = Picture(size) {
     val ink = HamColors.onMap
     fun fit(dp: Float) = Density(density * size.value / dp)
     when (k) {
-        MovingKind.Aircraft -> planeBitmap(HamColors.themeIcons.aircraft, ink.background, fit(26f))
+        MovingKind.Aircraft -> planeBitmap(HamColors.movingIcons.aircraft, ink.background, fit(26f))
         MovingKind.Ship -> shipBitmap(ShipIcon.ShipHull, ink, fit(24f))
         MovingKind.Balloon -> balloonBitmap(false, ink, fit(28f))
         MovingKind.Drone -> droneBitmap(false, ink, fit(26f))
