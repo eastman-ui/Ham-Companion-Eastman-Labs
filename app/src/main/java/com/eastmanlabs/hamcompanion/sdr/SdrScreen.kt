@@ -302,6 +302,11 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
         OutlinedButton(onClick = { if (radio.muted) onSound() else radio.muted = true }, modifier = Modifier.weight(1f)) { Text(if (radio.muted) "Sound on" else "Mute", maxLines = 1) }
         OutlinedButton(onClick = { radio.tune(radio.hz + step, radio.mode) }, modifier = Modifier.weight(1f)) { Text("+$name kHz", Modifier.semantics { contentDescription = "Up $name kHz" }, maxLines = 1) }
     }
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(onClick = { radio.startSweep(false) }, modifier = Modifier.weight(1f)) { Text("◀ Scan", Modifier.semantics { contentDescription = "Scan down" }, maxLines = 1) }
+        if (radio.scanning) OutlinedButton(onClick = radio::stopScan, modifier = Modifier.weight(1f)) { Text("Stop scan", color = HamColors.Amber, maxLines = 1) }
+        OutlinedButton(onClick = { radio.startSweep(true) }, modifier = Modifier.weight(1f)) { Text("Scan ▶", Modifier.semantics { contentDescription = "Scan up" }, maxLines = 1) }
+    }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         SdrBand.entries.forEach { b ->
             val on = b == band
@@ -320,9 +325,8 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
         }
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(onClick = { picking = true }, modifier = Modifier.weight(1f)) { Text("Stations and scan", maxLines = 1) }
-        if (radio.scanning) OutlinedButton(onClick = radio::stopScan, modifier = Modifier.weight(1f)) { Text("Stop scan", color = HamColors.Amber, maxLines = 1) }
-        else OutlinedButton(onClick = { more = !more }, modifier = Modifier.weight(1f)) { Text(if (more) "Hide settings" else "Receiver settings", maxLines = 1) }
+        OutlinedButton(onClick = { picking = true }, modifier = Modifier.weight(1f)) { Text("Stations", maxLines = 1) }
+        OutlinedButton(onClick = { more = !more }, modifier = Modifier.weight(1f)) { Text(if (more) "Hide settings" else "Receiver settings", maxLines = 1) }
     }
     if (more) Settings(radio)
     if (typing) FrequencyDialog(radio) { typing = false }
@@ -367,7 +371,7 @@ private fun Settings(radio: SdrRadio) {
 /** The frequency in MHz down to 100 Hz. The top half of a digit turns it up, the bottom half down. */
 @Composable
 private fun Digits(radio: SdrRadio) {
-    val text = String.format(Locale.US, "%08d", radio.hz / 100); val lead = text.indexOfFirst { it != '0' }
+    val text = String.format(Locale.US, "%08d", radio.dial / 100); val lead = text.indexOfFirst { it != '0' }
     // Sized to fit across the page whatever the phone's text size.
     val size = with(LocalDensity.current) { 34.dp.toSp() }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -478,7 +482,7 @@ private fun StationsDialog(saved: List<SdrSpot>, me: Pair<Double, Double>?, near
     }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Stations") }, confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }, text = {
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-            Text("Scan goes round a list and stops where it hears something.", color = HamColors.Secondary, fontSize = 13.sp)
+            Text("Scan here goes round one list and stops where it hears something. To sweep a whole band, use the Scan buttons on the page.", color = HamColors.Secondary, fontSize = 13.sp)
             section("Saved", saved)
             section("NOAA weather", NOAA.map { it.copy(name = "") })
             for ((kind, label) in listOf(StationKind.Airport to "Airports", StationKind.Repeater to "FM repeaters")) {

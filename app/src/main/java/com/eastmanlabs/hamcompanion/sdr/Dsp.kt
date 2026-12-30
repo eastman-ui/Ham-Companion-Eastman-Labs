@@ -31,7 +31,7 @@ enum class SdrMode(val label: String, val widthHz: Int, val stepHz: Int, val mid
 }
 
 /** Where hams use sideband, FT8 included. */
-private val SIDEBAND = listOf(24_890_000L..24_990_000L, 28_000_000L..29_000_000L, 50_000_000L..50_500_000L, 144_000_000L..144_300_000L, 222_000_000L..222_150_000L, 432_000_000L..432_400_000L)
+internal val SIDEBAND = listOf(24_890_000L..24_990_000L, 28_000_000L..29_000_000L, 50_000_000L..50_500_000L, 144_000_000L..144_300_000L, 222_000_000L..222_150_000L, 432_000_000L..432_400_000L)
 
 /** What most people want to hear at a frequency: broadcast FM, aircraft AM, ham sideband, or two-way FM. */
 fun modeFor(hz: Long): SdrMode = when (hz) {
