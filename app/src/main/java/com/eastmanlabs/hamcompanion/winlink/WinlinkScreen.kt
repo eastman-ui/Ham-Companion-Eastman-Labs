@@ -110,7 +110,13 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     var box by remember { mutableStateOf(0) }
     var pickedVia by remember { mutableStateOf(wlPrefs.connectVia) }
     val hiram = com.eastmanlabs.hamcompanion.radio.ferrite.rememberHiramSelected() // no packet on Hiram: internet only, the saved choice is kept
-    val via = if (hiram) "internet" else pickedVia
+    val via = if (hiram && pickedVia == "radio") "internet" else pickedVia
+    val ways = if (hiram) listOf("internet" to "Internet", "hf" to "HF") else listOf("internet" to "Internet", "radio" to "Radio", "hf" to "HF")
+    var band by remember { mutableStateOf(wlPrefs.hfBand) }
+    var allHf by remember { mutableStateOf<List<HfGateway>>(emptyList()) }
+    val hfNear = remember(allHf, band, here) { here?.let { (lat, lon) -> nearestHf(allHf, band, lat, lon) }.orEmpty() }
+    var chosenHf by remember { mutableStateOf<HfGateway?>(null) }
+    val hf = hfNear.firstOrNull { it.first == chosenHf } ?: hfNear.firstOrNull()
     var chosenId by remember { mutableStateOf<String?>(null) }
     var reading by remember { mutableStateOf<WlMail?>(null) }
     val compose by OpenDraft.current
@@ -141,6 +147,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
         val near = queries.inBox(lat - 1.5, lon - 2.0, lat + 1.5, lon + 2.0, setOf(StationKind.WinlinkGateway), lat, lon, 500)
         gateways = recommendGateways(near, heard.map { it.call }.toSet(), lat, lon)
     }
+    LaunchedEffect(via) { if (via == "hf" && allHf.isEmpty()) allHf = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadHfGateways(ctx) } }
     // Hiram noticed while a radio connect was waiting for the yes: drop it.
     LaunchedEffect(hiram) { if (hiram && confirm is ConnectTarget.Gateway) confirm = null }
     LaunchedEffect(confirm) {
@@ -230,8 +237,8 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                     if (list.size > 3) GroupRow("Show all ${list.size}", onClick = { page = Page.List })
                 }
                 if (hiram) AlertCard(com.eastmanlabs.hamcompanion.radio.ferrite.HIRAM_WINLINK_TEXT)
-                else GroupLabel("Connect via")
-                if (!hiram) Segmented(listOf("Internet", "Radio"), if (via == "radio") 1 else 0, { pickedVia = if (it == 1) "radio" else "internet"; wlPrefs.connectVia = pickedVia })
+                GroupLabel("Connect via")
+                Segmented(ways.map { it.second }, ways.indexOfFirst { it.first == via }.coerceAtLeast(0), { pickedVia = ways[it].first; wlPrefs.connectVia = pickedVia })
                 Spacer(Modifier.height(8.dp))
                 if (via == "radio") Group {
                     if (chosen == null) GroupRow(if (here == null) "Open the Map tab once to get your location" else "No gateways within about 100 mi", first = true)
@@ -239,19 +246,35 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                         sub = "%.1f mi · 1200 baud · %s".format(chosen.miles, listen.radioModel.label), first = true)
                 }
                 Spacer(Modifier.height(8.dp))
-                PrimaryButton(if (via == "radio") "Connect to ${chosen?.station?.callsign ?: "a gateway"}" else "Connect · Internet (CMS)",
-                    enabled = !running && myCall.isNotBlank() && (via != "radio" || chosen?.station?.callsign != null),
-                    onClick = { confirm = if (via == "radio") ConnectTarget.Gateway(chosen!!.station) else ConnectTarget.Internet })
+                if (via == "hf") HfSetup(hf?.first, here != null)
+                PrimaryButton(when (via) { "radio" -> "Connect to ${chosen?.station?.callsign ?: "a gateway"}"; "hf" -> "Connect to ${hf?.first?.call ?: "an HF gateway"}"; else -> "Connect · Internet (CMS)" },
+                    enabled = !running && myCall.isNotBlank() && (via != "radio" || chosen?.station?.callsign != null) && (via != "hf" || hf != null),
+                    onClick = { confirm = when (via) { "radio" -> ConnectTarget.Gateway(chosen!!.station); "hf" -> ConnectTarget.Hf(hf!!.first); else -> ConnectTarget.Internet } })
                 if (outbox.isNotEmpty()) Text("${outbox.size} waiting to send", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp))
                 GroupLabel("More")
                 Group {
                     GroupRow("Check inbox only", first = true, onClick = { if (!running && myCall.isNotBlank()) checkInbox = true })
                     GroupRow("Echo test", onClick = { if (!running && myCall.isNotBlank()) echoTest = true })
                 }
-                if (!hiram) GroupLabel("Gateways nearby") { InfoButton("Gateways", "Winlink gateways aren't APRS iGates: you connect directly on the gateway's " +
+                if (via == "hf") {
+                    GroupLabel("HF gateways · band in meters") { InfoButton("HF gateways", "Public Winlink gateways for VARA HF, nearest first. The nearest isn't always the one you can reach: " +
+                        "as a rule, use 40 or 80 at night or for a few hundred miles, and 20 or higher by day for longer distances. Hours are UTC.\n\n" +
+                        "The frequency shown is the one to set on the radio, in upper sideband (USB).") }
+                    Segmented(HfBand.entries.map { it.label }, band.ordinal, { band = HfBand.entries[it]; wlPrefs.hfBand = band })
+                    Spacer(Modifier.height(8.dp))
+                    Group {
+                        if (hfNear.isEmpty()) GroupRow(if (here == null) "Open the Map tab once to get your location" else "No gateways listed on this band", first = true)
+                        hfNear.forEachIndexed { i, (g, miles) ->
+                            GroupRow(g.call, sub = listOfNotNull("${g.dialMhz} MHz", "%.0f mi".format(miles), "${g.bandwidth} Hz", g.hours.takeIf { it.isNotBlank() && it != "00-23" }?.let { "$it UTC" }).joinToString(" · "),
+                                first = i == 0,
+                                leading = { Icon(Icons.Filled.Check, null, tint = if (g == hf?.first) HamColors.Accent else androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.size(18.dp)) },
+                                trailing = {}, onClick = { chosenHf = g })
+                        }
+                    }
+                } else if (!hiram) GroupLabel("Gateways nearby") { InfoButton("Gateways", "Winlink gateways aren't APRS iGates: you connect directly on the gateway's " +
                     "own packet frequency (on 2 m usually 145.010–145.090), simplex, no tone. Nearest first. Heard means it's on the air near you.\n\n" +
                     "Possible gateways mention Winlink, RMS or WL2K in their APRS comment but aren't in the official list: check the comment for a frequency.") }
-                if (!hiram) Group {
+                if (!hiram && via != "hf") Group {
                     if (gateways.isEmpty() && possible.isEmpty()) GroupRow(if (here == null) "Open the Map tab once to get your location" else "None within about 100 mi", first = true)
                     gateways.forEachIndexed { i, g ->
                         GroupRow(g.station.callsign ?: "?",
@@ -318,9 +341,34 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
             confirmButton = {
                 Button(enabled = p.canConnect && !running && (target !is ConnectTarget.Gateway || tuneDone), onClick = {
                     val plan = tune; confirm = null; Winlink.connect(ctx, target, plan); page = Page.Log; reading = null
-                }) { Text(if (target is ConnectTarget.Gateway) "Key up and connect" else "Connect") }
+                }) { Text(if (target == ConnectTarget.Internet) "Connect" else "Key up and connect") }
             },
             dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } })
+    }
+}
+
+/** The HF radio's side: which gateway and frequency, and the modem app that runs the radio. */
+@Composable
+private fun HfSetup(gateway: HfGateway?, located: Boolean) {
+    val ctx = LocalContext.current
+    // Looked up again on every return to the app, which may be right after installing it.
+    val shown by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val xara = remember(shown) { ctx.packageManager.getLaunchIntentForPackage(XARA_PACKAGE) }
+    Group {
+        GroupRow(gateway?.let { "${it.call} · ${it.dialMhz} MHz" } ?: if (located) "No gateways listed on this band" else "Open the Map tab once to get your location",
+            sub = gateway?.let { "Set this on the radio yourself, upper sideband (USB)" }, first = true)
+        GroupRow(if (xara != null) "Open the XARA modem" else "Get the XARA modem",
+            sub = if (xara != null) "Pick your radio there and press Start, then come back" else "A separate free app that runs the radio. It isn't installed",
+            onClick = { runCatching { ctx.startActivity(xara ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(XARA_URL))) } })
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Experimental: not tried on the air yet", color = HamColors.Amber, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
+        InfoButton("Winlink with a (tr)uSDX", "1. Install XARA. It's a modem compatible with VARA HF.\n\n" +
+            "2. Plug the (tr)uSDX into the phone with a USB data cable.\n\n" +
+            "3. In XARA, enter your callsign, set Connection to (tr)uSDX and an HF mode, then press Start.\n\n" +
+            "4. Set the radio to the gateway's frequency, in upper sideband (USB).\n\n" +
+            "5. Come back here and connect.\n\n" +
+            "Other radios work too, through a USB sound card such as a Digirig. In the US, sending data on these bands takes a General license or higher.")
     }
 }
 

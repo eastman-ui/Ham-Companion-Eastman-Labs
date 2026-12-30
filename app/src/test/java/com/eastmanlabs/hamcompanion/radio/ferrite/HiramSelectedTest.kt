@@ -67,6 +67,7 @@ class HiramSelectedTest {
         compose.onNodeWithText("Connect · Internet (CMS)").assertExists()
         compose.onAllNodesWithText("Radio").assertCountEquals(0)
         compose.onAllNodesWithText("Gateways nearby", ignoreCase = true).assertCountEquals(0)
+        compose.onNodeWithText("HF").assertExists() // a separate HF radio still works
         compose.runOnIdle { listen.radioModel = RadioModel.UvPro }
         compose.onNodeWithText("Connect to a gateway").assertExists()
         assertEquals("radio", WinlinkPrefs(ctx).connectVia)

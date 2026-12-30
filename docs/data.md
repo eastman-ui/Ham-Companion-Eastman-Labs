@@ -15,7 +15,7 @@ as your last update. Before a trip, spend a few minutes on Wi-Fi with this page.
 | --- | --- | --- | --- |
 | Repeaters, including GMRS | **Settings → Station data → Refresh station data** | [HearHam](https://hearham.com/) | Replaces the downloaded list. Repeaters you added yourself stay |
 | DMR talkgroups | Same button | [RadioID.net](https://radioid.net/) | |
-| Winlink gateways | Same button | The list that ships with [Pat](https://github.com/la5nta/pat) | Kept as it is if yours is newer |
+| Winlink gateways, VHF/UHF and HF | Same button | The list that ships with [Pat](https://github.com/la5nta/pat) | Kept as it is if yours is newer |
 | Packet BBSes and nodes | Same button | TPRFN and WW2BSA's packet directory | |
 | Airports | **Settings → Station data → Update airports from FAA** | FAA | About 10 MB. The FAA publishes a new set every 28 days. The screen shows the next date |
 | Callsigns (US ham and GMRS) | **Settings → Callsigns → Update from FCC** | FCC license files | About 0.5 MB. Works only if your copy is less than a week old |
@@ -85,6 +85,7 @@ and each one explains its input files at the top.
 | `hearham.json` | Saved from `https://hearham.com/api/repeaters/v1`. Set `hearham_as_of` in `seed.properties` to that day |
 | `dmr-talkgroups.json` | `tools/dmr/build.py` |
 | `winlink.json` | `tools/winlink/from_macwinlink.py` (needs MacWinlink on a Mac) |
+| `winlink-hf.json` | `tools/winlink/hf_from_pat.py`, with Pat's published list |
 | `tprfn.json` | `tools/tprfn/build.py` |
 | `packet-directory.kml` | `tools/packet-directory/build.py`. Set `packetDirectoryAsOf` in `seed.properties` |
 | `airports.json` | `tools/airports/build.py` |

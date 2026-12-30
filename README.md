@@ -19,7 +19,7 @@
 - **Radio programming:** read your radio over Bluetooth, add channels from the map, and write them back. Every write is
   backed up first and checked afterwards.
 - **APRS:** stations heard, messages, beacons and weather requests, by radio or internet.
-- **Winlink email:** by radio through a nearby gateway, or by internet.
+- **Winlink email:** by radio through a nearby gateway, or by internet. On HF with a (tr)uSDX through the separate XARA modem app (experimental).
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8 (experimental):** read and send JS8 messages with the phone's microphone or a radio's USB sound, with no interface box, or run Hiram's JS8 screen from the phone.
 - **SDR receiver (experimental):** listen with an RTL-SDR USB receiver, plugged in or on your network. It can also hear APRS, decode FT8, and show aircraft on the map, straight from the air. **NOAA weather, APRS and aircraft have been heard with one NooElec receiver; FT8 hasn't been tested with a real one yet.**

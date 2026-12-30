@@ -22,6 +22,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- For listening with an RTL-SDR receiver plugged into the phone. -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <!-- Lets the Winlink page see and open the XARA modem app. -->
+    <queries>
+        <package android:name="io.github.x0rro.xara" />
+    </queries>
     <application
         android:label="Ham Companion"
         android:icon="@mipmap/ic_launcher"

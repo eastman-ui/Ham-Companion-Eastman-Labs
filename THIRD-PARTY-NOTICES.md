@@ -91,6 +91,10 @@ Ham Companion talks to the Winlink system using its published B2F protocol. It i
 or endorsed by the Winlink Development Team or the Amateur Radio Safety Foundation. Winlink is a
 trademark of ARSFI.
 
+Winlink on HF works through the separate [XARA](https://github.com/NR5P/xara) modem app (MIT License, copyright (c) 2026 x0rro, with
+(tr)uSDX support from Shane Curless, VA3SHC). None of its code is included. VARA is a modem by Jose Alberto Nieto Ros, EA5HVK, who
+isn't connected with either app.
+
 ### SDR receiver
 The driver for receivers plugged into the phone is rewritten in Kotlin, with changes, from [Web RTL-SDR](https://github.com/jtarrio/webrtlsdr).
 Copyright 2024 Jacobo Tarrio Barreiro, Copyright 2013 Google Inc. Apache License 2.0: [Apache-2.0.txt](docs/third-party/Apache-2.0.txt).

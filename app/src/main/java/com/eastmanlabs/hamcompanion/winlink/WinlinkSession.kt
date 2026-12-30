@@ -113,7 +113,7 @@ class WinlinkSession(
             override fun trace(line: String, out: Boolean) = log.add(if (out) '>' else '<', line)
             override fun status(text: String) = log.add('*', text)
         }, RoomMailbox(dao, myCall, sendOutbox = !receiveOnly))
-        session.timeoutMs = 180_000
+        session.timeoutMs = t.replyTimeoutMs
         return try {
             val r = session.run()
             if (r.received.isEmpty()) log.add('*', "No incoming messages were offered in this session. Service replies may arrive on a later connection.")
