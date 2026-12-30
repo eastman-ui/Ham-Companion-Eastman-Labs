@@ -4,9 +4,22 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.FlightTakeoff
+import androidx.compose.material.icons.filled.Height
+import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -26,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -44,10 +59,10 @@ import com.eastmanlabs.hamcompanion.geo.distanceMiles
 import com.eastmanlabs.hamcompanion.ui.InfoButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import com.eastmanlabs.hamcompanion.ui.theme.Palette
-import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** The drones layer. Lives with the map's view model, so changing tabs keeps the drones. */
 @Stable
@@ -74,7 +89,7 @@ fun DronesListening(state: DroneState) {
 }
 
 internal fun droneStatus(count: Int, allowed: Boolean, bluetooth: Boolean, wifi: Boolean): Pair<String, Boolean> = when {
-    !allowed -> "Tap to let the app listen for drones" to true
+    !allowed -> "Tap to allow listening" to true
     !bluetooth && !wifi -> "Turn on Bluetooth and Wi-Fi" to true
     count == 0 -> "Listening for drones…" to false
     else -> "$count drone${if (count == 1) "" else "s"} heard" to false
@@ -106,27 +121,50 @@ internal fun droneType(t: Int?): String? = when (t) {
 
 private fun feet(m: Double) = String.format(Locale.US, "%,d ft", (m * FEET).roundToInt())
 
-/** What the card says under the name. */
-internal fun droneLines(d: Drone, me: Pair<Double, Double>?, now: Long): List<String> {
-    val s = d.spot
-    fun away(lat: Double, lon: Double) = me?.let { (la, lo) -> "${distanceLabel(distanceMiles(la, lo, lat, lon), bearingCompass(la, lo, lat, lon))} of you" }
-    val climb = s.climb?.let { if (abs(it) < 0.5) null else if (it > 0) "climbing" else "descending" }
-    return listOfNotNull(
-        when (s.status) { 3 -> "Emergency"; 4 -> "Its ID system reports a fault"; else -> null },
-        listOfNotNull(droneType(d.id?.type), d.text?.let { "\"$it\"" }).joinToString(" · ").ifEmpty { null },
-        if (s.status == 1) "On the ground" else listOfNotNull(s.height?.let { "${feet(it)} above ${if (s.overGround) "the ground" else "takeoff"}" } ?: s.altitude?.let { "${feet(it)} above sea level" }, climb).joinToString(" · ").ifEmpty { null },
-        s.speed?.let { v -> if (v < 0.5) "Hovering".takeIf { s.status != 1 } else "${(v * MPH).roundToInt()} mph" + (s.course?.let { " · heading ${compassOf(it.toDouble())}" } ?: "") },
-        away(s.lat, s.lon),
-        d.pilot?.let { p -> away(p.lat, p.lon)?.let { (if (p.live) "Pilot " else "Took off ") + it } },
-        "Position ${spanText(((now - d.heardAt) / 1000).coerceAtLeast(0))} old",
-    )
+/** Drones are close, so short distances are in feet. */
+private fun near(from: Pair<Double, Double>, lat: Double, lon: Double): Pair<String, String> {
+    val mi = distanceMiles(from.first, from.second, lat, lon)
+    return (if (mi < 0.2) String.format(Locale.US, "%,d ft", (mi * 528).roundToInt() * 10) else String.format(Locale.US, "%.1f mi", mi)) to bearingCompass(from.first, from.second, lat, lon)
 }
 
+internal fun droneAbout(d: Drone): String = listOfNotNull(droneType(d.id?.type), d.text?.let { "\u201C$it\u201D" }).joinToString(" · ").ifEmpty { "Type not sent" }
+
+/** The big numbers: height, speed, and how far away. */
+internal fun droneReadings(d: Drone, me: Pair<Double, Double>?): List<Reading> {
+    val s = d.spot; val climb = s.climb?.let { if (abs(it) < 0.5) null else if (it > 0) "climbing" else "descending" }
+    return listOfNotNull(
+        if (s.status == 1) Reading("Height", "Landed") else s.height?.let { Reading("Height", feet(it), climb ?: if (s.overGround) "above ground" else "above takeoff") }
+            ?: s.altitude?.let { Reading("Altitude", feet(it), climb ?: "above sea level") },
+        if (s.status == 1) null else s.speed?.let { v -> if (v < 0.5) Reading("Speed", "Hovering") else Reading("Speed", "${(v * MPH).roundToInt()} mph", s.course?.let { "heading ${compassOf(it.toDouble())}" }) },
+        me?.let { near(it, s.lat, s.lon) }?.let { (far, way) -> Reading("From you", far, "to the $way") })
+}
+
+internal fun droneAlert(d: Drone): String? = when (d.spot.status) { 3 -> "Emergency"; 4 -> "Its ID system reports a fault"; else -> null }
+
 @Composable
-internal fun DroneCard(d: Drone, me: Pair<Double, Double>?, now: Long) = Column(Modifier.padding(start = 16.dp, end = 48.dp, bottom = 14.dp)) {
-    Text("DRONE", color = HamColors.Secondary, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
-    Text(d.title, color = HamColors.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 24.sp)
-    droneLines(d, me, now).forEach { Text(it, color = if (it == "Emergency") HamColors.Red else HamColors.Secondary, fontSize = 13.sp, lineHeight = 18.sp) }
+internal fun DroneCard(d: Drone, me: Pair<Double, Double>?, now: Long) = Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+    Column(Modifier.padding(end = 32.dp)) {
+        Text(d.title, color = HamColors.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(droneAbout(d), color = HamColors.Secondary, fontSize = 13.sp, lineHeight = 17.sp)
+    }
+    droneAlert(d)?.let { Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Warning, contentDescription = null, tint = HamColors.Red, modifier = Modifier.size(18.dp)); Text(it, color = HamColors.Red, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+    } }
+    Tiles {
+        for (r in droneReadings(d, me)) when (r.label) {
+            "Speed" -> d.spot.course.takeIf { r.more != null }?.let { ReadingTile(r, Icons.Filled.Navigation, HamColors.Blue, it.toFloat()) } ?: ReadingTile(r, Icons.Filled.Speed, HamColors.Blue)
+            "From you" -> ReadingTile(r, Icons.Filled.NearMe, HamColors.Green)
+            else -> ReadingTile(r, when (r.more) { "climbing" -> Icons.Filled.ArrowUpward; "descending" -> Icons.Filled.ArrowDownward; else -> Icons.Filled.Height }, HamColors.Amber)
+        }
+    }
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        d.pilot?.let { p ->
+            Icon(if (p.live) Icons.Filled.Person else Icons.Filled.FlightTakeoff, contentDescription = null, tint = HamColors.Amber, modifier = Modifier.size(18.dp))
+            Text((if (p.live) "Pilot" else "Takeoff") + (me?.let { near(it, p.lat, p.lon) }?.let { (far, way) -> " $far $way of you" } ?: " marked on the map"), color = HamColors.Text, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 6.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        Text("${spanText(((now - d.heardAt) / 1000).coerceAtLeast(0))} ago", color = HamColors.Secondary, fontSize = 12.sp, lineHeight = 16.sp)
+    }
 }
 
 /** Four rotors on two arms, with a dark edge so it shows on any background. */
