@@ -99,6 +99,10 @@ FT8 decoding is rewritten in Kotlin, with changes, from [ft8_lib](https://github
 Copyright (c) 2018 Kārlis Goba. MIT License: [ft8_lib-MIT.txt](docs/third-party/ft8_lib-MIT.txt). FT8 was designed by Joe Taylor, K1JT, Steve Franke, K9AN, and
 the [WSJT-X](https://wsjt.sourceforge.io/) team; none of WSJT-X's code is included.
 
+JS8 is written in Kotlin from the tables and message formats in [JS8Core](https://github.com/JS8Call-improved/JS8Core), and finds signals with the same
+code as FT8. The app also includes JS8's word list (`js8-words.bin`), the same 262,144 words in the same order, repacked from JS8Core. Copyright (c) 2025 js8core contributors, 2018 Jordan Sherer,
+2026 JS8Call (Official). MIT License: [JS8Core-MIT.txt](docs/third-party/JS8Core-MIT.txt). JS8 and JS8Call were created by Jordan Sherer, KN4CRD. This app isn't affiliated with JS8Call.
+
 The SDR receiver page follows the rtl_tcp network protocol of [rtl-sdr](https://github.com/osmocom/rtl-sdr) and starts the separate
 [SDR driver](https://github.com/signalwareltd/rtl_tcp_andro-) app. None of their code is included. Parts of its layout were inspired by [Mayhem Mobile](https://github.com/RocketGod-git/mayhem-mobile);
 none of its code or images are included.

@@ -57,7 +57,7 @@ class Ft8Test {
 
     @Test fun cutsSoundIntoTurns() {
         var now = 1_000_000_020_000L - 9_000; val got = ArrayList<Pair<List<Ft8Decode>, Long>>()
-        val r = Ft8Receiver({ now }, { it() }) { l, at -> got += l to at }
+        val r = ft8Receiver({ now }, { it() }) { l, at -> got += l to at }
         // Joined 6 s into one turn, then one full turn with a message in it.
         val x = FloatArray(AUDIO_RATE * 25); addFt8(x, "CQ K1ABC FN42", 1_000.0, 0.2, 9.5, AUDIO_RATE)
         val noise = Random(3); for (i in x.indices) x[i] += (noise.nextGaussian() * 0.05).toFloat()

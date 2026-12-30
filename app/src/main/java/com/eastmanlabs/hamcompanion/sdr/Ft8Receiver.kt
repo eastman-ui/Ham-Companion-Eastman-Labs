@@ -20,17 +20,16 @@ internal fun ft8Stations(old: List<Ft8Station>, heard: List<Ft8Decode>, at: Long
 }
 
 /**
- * Cuts sideband sound into FT8's 15-second turns by the phone's clock and decodes each on its own thread, so listening never waits.
+ * Cuts sound into turns of [seconds] by the phone's clock and gives each to [decode] on its own thread, so listening never waits.
  * [found] gets what a turn brought, even when that is nothing, and when the turn began.
  */
-internal class Ft8Receiver(private val clock: () -> Long = System::currentTimeMillis,
-    private val run: (() -> Unit) -> Unit = { thread(name = "ft8", priority = Thread.NORM_PRIORITY - 1) { it() } }, private val found: (List<Ft8Decode>, Long) -> Unit) {
-    private val decoder = Ft8Decoder()
+internal class TurnCutter<T>(seconds: Int, private val clock: () -> Long, private val run: (() -> Unit) -> Unit, private val decode: (FloatArray) -> List<T>, private val found: (List<T>, Long) -> Unit) {
+    private val length = FT8_RATE * seconds; private val ms = seconds * 1_000L
     private val slower = Decimator(lowPass(257, 3_150.0 / AUDIO_RATE), BY)
     private val wait = FloatArray(PART * BY); private var waiting = 0
     private val part = FloatArray(PART)
     /** The last turn's worth of sound and a bit more, newest at the end. */
-    private val kept = FloatArray(FT8_SLOT + PART); private var have = 0
+    private val kept = FloatArray(length + PART); private var have = 0
     private var turn = -1L
     private val busy = AtomicBoolean()
     @Volatile private var round = 0
@@ -47,15 +46,18 @@ internal class Ft8Receiver(private val clock: () -> Long = System::currentTimeMi
 
     private fun add() {
         slower.run(wait, wait.size, part)
-        System.arraycopy(kept, PART, kept, 0, FT8_SLOT); part.copyInto(kept, FT8_SLOT); have = minOf(have + PART, kept.size)
-        val now = clock(); val t = now / FT8_SLOT_MS
+        System.arraycopy(kept, PART, kept, 0, length); part.copyInto(kept, length); have = minOf(have + PART, kept.size)
+        val now = clock(); val t = now / ms
         if (t == turn) return
         val before = turn; turn = t
-        val over = (now % FT8_SLOT_MS * FT8_RATE / 1000).toInt().coerceAtMost(PART)
+        val over = (now % ms * FT8_RATE / 1000).toInt().coerceAtMost(PART)
         // Less than half a turn can't hold a message.
-        if (before < 0 || have - over < FT8_SLOT / 2 || !busy.compareAndSet(false, true)) return
-        val sound = kept.copyOfRange(PART - over, PART - over + FT8_SLOT); val r = mine
-        run { try { val l = decoder.decode(sound); if (r == round) found(l, (t - 1) * FT8_SLOT_MS) } finally { busy.set(false) } }
+        if (before < 0 || have - over < length / 2 || !busy.compareAndSet(false, true)) return
+        val sound = kept.copyOfRange(PART - over, PART - over + length); val r = mine
+        run { try { val l = decode(sound); if (r == round) found(l, (t - 1) * ms) } finally { busy.set(false) } }
     }
     private companion object { const val BY = AUDIO_RATE / FT8_RATE; const val PART = 1_024 }
 }
+
+internal fun ft8Receiver(clock: () -> Long = System::currentTimeMillis, run: (() -> Unit) -> Unit = { thread(name = "ft8", priority = Thread.NORM_PRIORITY - 1) { it() } },
+    found: (List<Ft8Decode>, Long) -> Unit): TurnCutter<Ft8Decode> { val d = Ft8Decoder(); return TurnCutter(15, clock, run, d::decode, found) }
