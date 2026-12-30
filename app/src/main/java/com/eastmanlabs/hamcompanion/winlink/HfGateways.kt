@@ -28,6 +28,9 @@ private val STATUS = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss zzz"
 /** Winlink lists the middle of the signal; the dial (USB) goes this far below it. */
 private const val CENTER_HZ = 1500
 
+/** The callsign goes into a command to the modem, so nothing else may be in it. */
+private val CALLSIGN = Regex("[A-Z0-9/-]+")
+
 /** Public VARA HF channels in Winlink's gateway-status JSON, and the date of the newest status in it. */
 fun parseHfGateways(input: InputStream): Pair<LocalDate, List<HfGateway>> {
     val gateways = JSONObject(input.reader().readText()).getJSONArray("Gateways")
@@ -35,7 +38,7 @@ fun parseHfGateways(input: InputStream): Pair<LocalDate, List<HfGateway>> {
     var newest = LocalDate.MIN
     for (i in 0 until gateways.length()) {
         val g = gateways.getJSONObject(i)
-        val call = g.optString("Callsign").trim().uppercase().ifEmpty { continue }
+        val call = g.optString("Callsign").trim().uppercase().takeIf(CALLSIGN::matches) ?: continue
         val lat = g.optDouble("Latitude"); val lon = g.optDouble("Longitude")
         if (lat.isNaN() || lon.isNaN()) continue
         val channels = g.optJSONArray("GatewayChannels") ?: continue

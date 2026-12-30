@@ -26,6 +26,12 @@ class HfGatewaysTest {
         assertEquals(listOf("W1AW 7.1010 2750", "W1AW 3.5857 2300", "W1AW 14.1035 500"), all.map { "${it.call} ${it.dialMhz} ${it.bandwidth}" })
     }
 
+    /** The callsign becomes part of a command to the modem. */
+    @Test fun leavesOutACallsignThatHoldsMoreThanACallsign() {
+        fun calls(call: String) = parseHfGateways(json("Sun, 06 Dec 2026", channel(7_102_500, "VARA")).replace("w1aw ", call).byteInputStream()).second.map { it.call }
+        assertEquals(emptyList<String>(), calls("W1AW\\rCONNECT N0CALL W1AW")); assertEquals(emptyList<String>(), calls("W1AW N0CALL")); assertEquals(listOf("VE3/W1AW-10"), calls("ve3/w1aw-10"))
+    }
+
     @Test fun nearestFirstOnTheChosenBand() {
         fun g(call: String, lat: Double, hz: Long) = HfGateway(call, hz, 500, lat, -83.0, "")
         val all = listOf(g("FAR", 48.0, 7_100_000), g("NEAR", 41.5, 7_101_000), g("OTHER", 41.0, 14_100_000))

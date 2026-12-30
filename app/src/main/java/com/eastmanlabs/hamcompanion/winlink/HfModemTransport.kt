@@ -47,8 +47,11 @@ class HfModemTransport(
     @Volatile private var stopped = false
     private var speed = ""
 
+    /** Takes the modem's two connections, which it gives to one program at a time. Sends nothing. */
+    internal fun attach() { if (commands == null) commands = open(port); if (mail == null) mail = open(port + 1) }
+
     override suspend fun connect(myCall: String, gateway: String): ByteStream = withContext(Dispatchers.IO) {
-        try { commands = open(port); mail = open(port + 1) } catch (e: IOException) {
+        try { attach() } catch (e: IOException) {
             throw IOException("the modem isn't running. Open XARA, pick your radio and press Start. If another mail app is using XARA, close it")
         }
         thread(name = "hf-modem-commands", isDaemon = true) { readCommands(commands!!, gateway) }

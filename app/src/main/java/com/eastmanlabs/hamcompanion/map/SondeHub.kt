@@ -48,9 +48,13 @@ private fun JSONObject.text(k: String) = if (isNull(k)) null else optString(k).t
 private val PLAIN = Regex("[A-Za-z0-9._-]{1,40}")
 private fun time(s: String?): Long? = runCatching { Instant.parse(s).toEpochMilli() }.getOrNull()
 
+/** Null for a place that doesn't exist, which the map can't show. Longitudes may run on to 360. */
+private fun place(lat: Double?, lon: Double?): Pair<Double, Double>? =
+    if (lat == null || lon == null || lat !in -90.0..90.0 || lon !in -180.0..360.0) null else lat to if (lon > 180) lon - 360 else lon
+
 /** One balloon's message. A balloon's clock runs a few seconds ahead, so it is never taken as later than [now]. */
 internal fun parseSonde(o: JSONObject, now: Long): Balloon? {
-    val serial = o.text("serial")?.takeIf(PLAIN::matches) ?: return null; val lat = o.num("lat") ?: return null; val lon = o.num("lon") ?: return null; val alt = o.num("alt") ?: return null
+    val serial = o.text("serial")?.takeIf(PLAIN::matches) ?: return null; val (lat, lon) = place(o.num("lat"), o.num("lon")) ?: return null; val alt = o.num("alt") ?: return null
     val type = o.text("subtype") ?: o.text("type") ?: ""; val maker = o.text("manufacturer")?.takeUnless { type.startsWith(it, true) }
     val fix = BalloonFix(listOfNotNull(maker, type).joinToString(" ").trim().ifEmpty { "Weather balloon" }, serial, lat, lon, alt, o.num("vel_v"), o.num("vel_h"), o.num("heading"))
     val at = minOf(time(o.text("datetime")) ?: return null, now)
@@ -70,8 +74,8 @@ internal class HubPrediction(val serial: String, val lat: Double, val lon: Doubl
 
 internal fun parsePrediction(json: String, now: Long): HubPrediction? {
     val o = JSONObject(json); val p = o.optJSONArray("position") ?: return null; val a = o.optJSONArray("data") ?: o.text("data")?.let { runCatching { JSONArray(it) }.getOrNull() } ?: JSONArray()
-    val ahead = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { q -> q.num("lat")?.let { la -> q.num("lon")?.let { lo -> Triple(la, if (lo > 180) lo - 360 else lo, q.optLong("time") * 1000) } } }
-    val lat = p.optDouble(1); val lon = p.optDouble(0); if (lat.isNaN() || lon.isNaN()) return null
+    val ahead = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { q -> place(q.num("lat"), q.num("lon"))?.let { (la, lo) -> Triple(la, lo, q.optLong("time") * 1000) } }
+    val (lat, lon) = place(p.optDouble(1), p.optDouble(0)) ?: return null
     val down = o.optBoolean("descending")
     return HubPrediction(o.text("serial") ?: return null, lat, lon, o.num("altitude") ?: return null, if (down) o.num("descent_rate")?.let { -Math.abs(it) } else o.num("ascent_rate"), minOf(time(o.text("datetime")) ?: now, now),
         ahead.lastOrNull()?.takeIf { ahead.size > 1 && !o.optBoolean("landed") }?.let { Landing(it.first, it.second, it.third, ahead.map { q -> q.first to q.second }) })

@@ -77,7 +77,12 @@ class BuiltInHfTransportTest {
         override fun fromRadio(bytes: ByteArray, n: Int) = Unit
         override fun toRadio(buf: ByteArray, waitMs: Int): Int { val b = out.poll(waitMs.toLong(), TimeUnit.MILLISECONDS) ?: return 0; b.copyInto(buf); return b.size }
         override fun radioLost(why: String) { lost = why }
-        override fun tune(hz: Long): HfModem.Tuned { tunes += hz; return if (tunes.size <= silent) HfModem.Tuned.NoReply else tuned }
+        /** Whether the app already held both of the modem's connections when it first set the frequency. */
+        @Volatile var heldFirst: Boolean? = null
+        override fun tune(hz: Long): HfModem.Tuned {
+            if (heldFirst == null) { val until = System.nanoTime() + 500_000_000; while (clients.size < 2 && System.nanoTime() < until) Thread.sleep(5); heldFirst = clients.size == 2 }
+            tunes += hz; return if (tunes.size <= silent) HfModem.Tuned.NoReply else tuned
+        }
         override fun nextLog(): String? = null
     }
 
@@ -101,6 +106,13 @@ class BuiltInHfTransportTest {
         assertEquals("[WL2K]\r", buildString { repeat(7) { append(stream.read(5_000).toChar()) } })
         t.close()
         assertTrue("DISCONNECT" in m.heard); assertFalse(m.on); released()
+    }
+
+    /** The modem takes one program at a time, so no other app can get in while the radio is being set up. */
+    @Test fun holdsTheModemBeforeTheRadioIsTuned() = runBlocking {
+        val m = Modem(); val t = link(m); t.connect("N1CALL", "W1AW")
+        assertEquals(true, m.heldFirst)
+        t.close(); released()
     }
 
     @Test fun waitsForARadioThatRestartsWhenThePortOpens() = runBlocking {
