@@ -100,6 +100,10 @@ The setup of the radio's USB chip follows [usb-serial-for-android](https://githu
 [usb-serial-for-android-MIT.txt](docs/third-party/usb-serial-for-android-MIT.txt). VARA is a modem by Jose Alberto Nieto Ros, EA5HVK, who
 isn't connected with either app.
 
+### Drones
+Drone Remote ID messages follow the byte layout documented by [Open Drone ID](https://github.com/opendroneid/opendroneid-core-c) (core library and
+[Android receiver](https://github.com/opendroneid/receiver-android)). Apache-2.0. The app has its own code; the core library's encoder made the test messages.
+
 ### SDR receiver
 The driver for receivers plugged into the phone is rewritten in Kotlin, with changes, from [Web RTL-SDR](https://github.com/jtarrio/webrtlsdr).
 Copyright 2024 Jacobo Tarrio Barreiro, Copyright 2013 Google Inc. Apache License 2.0: [Apache-2.0.txt](docs/third-party/Apache-2.0.txt).

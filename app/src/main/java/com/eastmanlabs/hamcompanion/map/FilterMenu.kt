@@ -1,20 +1,39 @@
 package com.eastmanlabs.hamcompanion.map
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DirectionsBoat
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.SettingsInputAntenna
+import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,7 +41,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eastmanlabs.hamcompanion.station.APRS_KINDS
@@ -37,56 +60,72 @@ private val TYPES = listOf(
 )
 
 /**
- * ☰ button that opens the map filters: a checkbox per station type (with its map icon, so it doubles as the legend),
- * per band, then Weather radar, Aircraft, Ships, Weather balloons, Topo, Shaded hills and Clear trip when they apply. Stays open while ticking; tap outside to close.
+ * ☰ button that opens the map filters: a tile per station type (with its map icon, so it doubles as the legend), per band,
+ * and per map layer that applies. Lit tiles are showing. Stays open while choosing; tap outside to close.
  */
 @Composable
 fun FilterMenuButton(
     available: Set<StationKind>, kinds: Set<StationKind>, bands: Set<Band>,
     onKinds: (Set<StationKind>) -> Unit, onBand: (Band) -> Unit,
     topo: Boolean? = null, onTopo: () -> Unit = {}, hills: Boolean? = null, onHills: () -> Unit = {}, radar: Boolean? = null, onRadar: () -> Unit = {},
-    aircraft: Boolean? = null, onAircraft: () -> Unit = {}, ships: Boolean? = null, onShips: () -> Unit = {}, balloons: Boolean? = null, onBalloons: () -> Unit = {}, onClearTrip: (() -> Unit)? = null,
+    aircraft: Boolean? = null, onAircraft: () -> Unit = {}, ships: Boolean? = null, onShips: () -> Unit = {}, balloons: Boolean? = null, onBalloons: () -> Unit = {}, drones: Boolean? = null, onDrones: () -> Unit = {}, onClearTrip: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         SmallFloatingActionButton(onClick = { open = true }, containerColor = HamColors.Panel) {
             Icon(Icons.Filled.Menu, contentDescription = "Map filters", tint = HamColors.Text)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = HamColors.Panel) {
-            Heading("Stations")
-            TYPES.filter { (_, k) -> k.any { it in available } }.forEach { (label, k) ->
-                val on = k.any { it in kinds }
-                CheckItem(label, on, badge = k.minBy { it.ordinal }) { onKinds(if (on) kinds - k else kinds + k.intersect(available)) }
-            }
-            HorizontalDivider(color = HamColors.Border)
-            Heading("Bands")
-            Band.entries.forEach { b -> CheckItem(b.label, b in bands) { onBand(b) } }
-            if (radar != null || aircraft != null || ships != null || balloons != null || topo != null || hills != null || onClearTrip != null) {
-                HorizontalDivider(color = HamColors.Border)
-                Heading("Map")
-                radar?.let { CheckItem("Weather radar", it, onToggle = onRadar) }
-                aircraft?.let { CheckItem("Aircraft", it, onToggle = onAircraft) }
-                ships?.let { CheckItem("Ships (SDR)", it, onToggle = onShips) }
-                balloons?.let { CheckItem("Weather balloons", it, onToggle = onBalloons) }
-                topo?.let { CheckItem("Topo map", it, onToggle = onTopo) }
-                hills?.let { CheckItem("Shaded hills", it, onToggle = onHills) }
-                onClearTrip?.let { DropdownMenuItem(text = { Text("Clear trip") }, onClick = { it(); open = false }) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = HamColors.Panel, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.width(328.dp).padding(horizontal = 12.dp)) {
+                val every = kinds.containsAll(available)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Heading("Stations", Modifier.weight(1f))
+                    Text(if (every) "Hide all" else "Show all", color = HamColors.Blue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onKinds(if (every) emptySet() else available) }.padding(horizontal = 8.dp, vertical = 8.dp))
+                }
+                Grid(TYPES.filter { (_, k) -> k.any { it in available } }, 2) { (label, k) ->
+                    val on = k.any { it in kinds }
+                    Tile(label, on, { KindBadge(k.minBy { it.ordinal }, 22.dp) }) { onKinds(if (on) kinds - k else kinds + k.intersect(available)) }
+                }
+                Heading("Bands", Modifier.padding(top = 6.dp))
+                Grid(Band.entries, 3) { b -> Tile(b.label, b in bands) { onBand(b) } }
+                val layers = listOfNotNull(
+                    radar?.let { Layer("Weather radar", Icons.Filled.Radar, it, onRadar) }, aircraft?.let { Layer("Aircraft", Icons.Filled.Flight, it, onAircraft) },
+                    ships?.let { Layer("Ships (SDR)", Icons.Filled.DirectionsBoat, it, onShips) }, balloons?.let { Layer("Weather balloons", Icons.Filled.SettingsInputAntenna, it, onBalloons) },
+                    drones?.let { Layer("Drones", Icons.Filled.Sensors, it, onDrones) }, topo?.let { Layer("Topo map", Icons.Filled.Terrain, it, onTopo) }, hills?.let { Layer("Shaded hills", Icons.Filled.Landscape, it, onHills) })
+                if (layers.isNotEmpty()) {
+                    Heading("Map layers", Modifier.padding(top = 6.dp))
+                    Grid(layers, 2) { l -> Tile(l.label, l.on, { Icon(l.icon, contentDescription = null, tint = if (l.on) HamColors.Text else HamColors.Secondary, modifier = Modifier.size(20.dp)) }, l.onToggle) }
+                }
+                onClearTrip?.let { TextButton(onClick = { it(); open = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Clear trip") } }
             }
         }
     }
 }
 
-@Composable
-private fun Heading(text: String) =
-    Text(text.uppercase(), color = HamColors.Secondary, fontSize = 11.sp, letterSpacing = 1.sp,
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
+private class Layer(val label: String, val icon: ImageVector, val on: Boolean, val onToggle: () -> Unit)
 
 @Composable
-private fun CheckItem(label: String, on: Boolean, badge: StationKind? = null, onToggle: () -> Unit) {
-    Row(Modifier.toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle() }).padding(end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = on, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
-        badge?.let { KindBadge(it); Spacer(Modifier.width(8.dp)) }
-        Text(label, fontSize = 15.sp)
+private fun Heading(text: String, modifier: Modifier = Modifier) =
+    Text(text.uppercase(), color = HamColors.Secondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = modifier.padding(start = 2.dp, top = 2.dp, bottom = 4.dp))
+
+/** Rows of [across] equal tiles. */
+@Composable
+private fun <T> Grid(items: List<T>, across: Int, tile: @Composable RowScope.(T) -> Unit) = items.chunked(across).forEach { row ->
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        row.forEach { tile(it) }
+        repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** Lit with a tick when [on], so it doesn't depend on color alone. */
+@Composable
+private fun RowScope.Tile(label: String, on: Boolean, icon: (@Composable () -> Unit)? = null, onToggle: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp).clip(shape).background(if (on) HamColors.Raised else HamColors.Panel).border(1.dp, if (on) HamColors.Secondary else HamColors.Border, shape)
+        .toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle() }).padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        icon?.let { Box(Modifier.alpha(if (on) 1f else 0.55f)) { it() }; Spacer(Modifier.width(8.dp)) }
+        Text(label, color = if (on) HamColors.Text else HamColors.Secondary, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+        if (on) Icon(Icons.Filled.Check, contentDescription = null, tint = HamColors.Text, modifier = Modifier.size(14.dp))
     }
 }

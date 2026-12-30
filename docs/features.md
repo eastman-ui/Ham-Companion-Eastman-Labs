@@ -25,6 +25,7 @@ Most pictures use Denver as the location and made-up callsigns for people. For w
   <img src="images/aircraft-rate.jpg" width="230" alt="Choosing how often aircraft update, with how long each choice lasts">
   <img src="images/ships.jpg" width="230" alt="Made-up ships in San Francisco Bay, with one ship's details">
   <img src="images/sondehub.jpg" width="230" alt="A real weather balloon from SondeHub, with its weather and the dashed line to where it should land">
+  <img src="images/drones.jpg" width="230" alt="Two made-up drones over Denver with their paths, and one drone's height, speed, distance and pilot">
   <img src="images/balloons.jpg" width="230" alt="A made-up weather balloon and its path over the ocean, with its details">
 </p>
 
@@ -32,7 +33,7 @@ Shows repeaters, GMRS, DMR, Winlink gateways, packet BBSes and nodes, APRS stati
 frequency, offset, tone and distance, and **+ Radio** to add it to your channel list. When several share one dot, the card lists
 the others under **Also at this spot**: tap one to switch to it.
 
-- **Filters** (☰): choose station types and bands.
+- **Filters** (☰): choose station types, bands and map layers. Lit tiles are showing. **Hide all** clears the stations when you only want planes, ships, balloons or drones.
 - **Search:** by callsign, town or frequency. It shows "x of n" and steps through the matches.
 - **Nearby:** pull up the bottom sheet for a list, closest first.
 - **Weather radar:** animated US radar from Iowa State University. Needs internet.
@@ -56,6 +57,11 @@ the others under **Also at this spot**: tap one to switch to it.
   400 to 406 MHz with your RTL-SDR, which takes up to half a minute, then follows the first balloon it hears and draws its path, with no internet. Tap the bar to go to it, or **Next** to look for others.
   The mark stays for 6 hours where it was last heard; it lands farther on. This way shows height, speed and position, not temperature or humidity. It reads the Vaisala RS41 and the GRAW DFM-09 and
   DFM-17, but not the iMet-4 that some US stations fly. **Not yet tested with a real SDR receiver**, only with simulated signals.
+- **Drones (experimental):** most drones must broadcast an ID with their position (Remote ID). Turn on **Drones** in the filters and your phone listens with its own Bluetooth and
+  Wi-Fi, with no internet and no extra receiver. Tap a drone for its height, speed, distance and the pilot's or takeoff spot. It listens only while the map is open, sends nothing, and doesn't save or share
+  what it hears. Expect a few hundred yards to about a mile, depending on the phone. Drones that use Wi-Fi update only about every half minute. Small drones flown for fun don't always have to send an ID, and
+  one that breaks the rules may send nothing or something false, so don't count on this to keep clear of drones. Leave pilots alone; if something looks unsafe, call the local police.
+  **Not yet tried with a real drone**, only with simulated Bluetooth signals and sample messages.
 - **Offline maps:** save an area in **Settings → Maps**, or import a topo map from the free T.REX Map Server.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
 
