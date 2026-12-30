@@ -2,6 +2,7 @@ import { Map, Marker, MercatorCoordinate } from './maplibre-gl.mjs';
 
 const note = document.getElementById('note');
 const spin = document.getElementById('spin');
+const compass = document.getElementById('compass');
 const fail = (m) => { note.textContent = m; console.error(m); };
 
 /** The line of sight and a see-through curtain down to the ground, at their real heights above the hills. */
@@ -117,7 +118,7 @@ try {
       const el = document.createElement('div'); el.className = 'end'; el.textContent = name;
       new Marker({ element: el, anchor: 'bottom', opacityWhenCovered: '0.6' }).setLngLat([p.lon, p.lat]).addTo(map);
     }
-    note.remove(); spin.hidden = false; document.getElementById('scale').hidden = false;
+    note.remove(); spin.hidden = compass.hidden = false; document.getElementById('scale').hidden = false;
     // Credits are shown first, then fold to their (i) button.
     setTimeout(() => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 5000);
   });
@@ -137,5 +138,14 @@ try {
     };
     requestAnimationFrame(turn);
   };
+  // The dial turns with the map, and its middle says which way you are looking: up the screen.
+  const point = () => {
+    const [short, long] = [['N', 'north'], ['NE', 'northeast'], ['E', 'east'], ['SE', 'southeast'], ['S', 'south'], ['SW', 'southwest'], ['W', 'west'], ['NW', 'northwest']][Math.round(map.getBearing() / 45 + 8) % 8];
+    document.getElementById('dial').setAttribute('transform', `rotate(${-map.getBearing()})`);
+    document.getElementById('facing').textContent = short;
+    compass.setAttribute('aria-label', `Looking ${long}. Tap to look north`);
+  };
+  map.on('rotate', point); point();
+  compass.onclick = () => { if (stop) stop(); map.easeTo({ bearing: 0 }); };
   map.getCanvasContainer().addEventListener('touchstart', () => stop && stop(), { passive: true }); // a finger on the map takes over
 } catch (e) { fail("The 3D view couldn't start: " + e.message); }
