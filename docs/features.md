@@ -150,7 +150,8 @@ a pin on the map to set the location.
 
 **Listen → Receiver** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
 
-> **Experimental: not yet tested with a real SDR receiver.** So far it has only run with a simulated one, so parts of it may not work.
+> **Experimental.** NOAA weather has been heard with a NooElec receiver plugged into a phone. Everything else on this page has only run with
+> a simulated receiver, so parts of it may not work.
 > If you try it, please [tell us how it went](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues), with your receiver's name and your phone.
 
 - **Plugged into the phone:** needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free
@@ -168,7 +169,10 @@ a pin on the map to set the location.
 - **Stations** lists your saved frequencies, NOAA weather channels, and airports and FM repeaters within 50 miles. **Scan** goes round a list
   and stops where it hears something.
 
-Listening stops when you open another tab or leave the app. The same receiver can also show [aircraft on the map](#map) and [APRS stations](#aprs):
+**Locking the phone or opening another app** doesn't stop the sound. A notification shows the frequency and has a **Stop** button. The phone
+keeps working with the screen off, so this uses more battery. **Not yet tested with a real SDR receiver.**
+
+Opening another page in Ham Companion stops listening, because only one of them can use the receiver at a time. The same receiver can also show [aircraft on the map](#map) and [APRS stations](#aprs):
 both are listed on the page before you connect.
 
 ## HF conditions

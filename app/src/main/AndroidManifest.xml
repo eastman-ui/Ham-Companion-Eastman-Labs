@@ -14,8 +14,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Keeps an RTL-SDR receiver listening for APRS with the screen off. -->
+    <!-- Keeps an RTL-SDR receiver listening with the screen off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- For listening with an RTL-SDR receiver plugged into the phone. -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
@@ -51,6 +52,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-started amateur radio APRS receive-only listener" />
         </service>
+        <!-- Keeps the Receiver page's sound playing with the screen off. Receive only. -->
+        <service
+            android:name=".sdr.SdrService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
         <!-- Publishes heard APRS stations and nearby repeaters to ATAK. Does not transmit on the radio. -->
         <service
             android:name=".atak.AtakService"
