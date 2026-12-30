@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.core.content.edit
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -268,7 +269,7 @@ fun ListeningBar(air: AircraftState, receiver: AirReceiver, from: AirFrom, plugg
             Text("Your receiver · 1090 MHz · experimental", color = HamColors.Secondary, fontSize = 10.sp)
         }
         if (receiver.error != null) TextButton(onClick = onAgain) { Text("Retry") }
-        else InfoButton("Aircraft from your receiver", "$UNTESTED So far it has only run with simulated signals.\n\nPlanes heard straight from the air by your RTL-SDR receiver, with no internet or daily limit. It listens only while the map is open, and can't be used on the SDR page at the same time.\n\n" +
+        else InfoButton("Aircraft from your receiver", "$UNTESTED So far it has only run with simulated signals.\n\nPlanes heard straight from the air by your RTL-SDR receiver, with no internet or daily limit. It listens only while the map is open, and can't be used in Listen → Receiver at the same time.\n\n" +
             "The signals travel in straight lines, so hills and buildings block them. An antenna made for 1090 MHz, up high or by a window, hears much farther. Older planes don't send their position.\n\n" +
             "Don't use this for flying or to keep clear of aircraft.")
     }
@@ -372,4 +373,9 @@ internal fun planeBitmap(glyph: VectorPainter, fill: Color, edge: Color, density
         }
     }
     return img.asAndroidBitmap()
+}
+
+/** Turns on aircraft from the user's own receiver, so the map opens showing them. */
+fun showOwnAircraft(ctx: android.content.Context, plugged: Boolean) = ctx.getSharedPreferences("map", android.content.Context.MODE_PRIVATE).edit {
+    putBoolean("showAircraft", true); putString("aircraftFrom", (if (plugged) AirFrom.Usb else AirFrom.Network).name)
 }

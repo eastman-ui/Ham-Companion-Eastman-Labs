@@ -49,7 +49,7 @@ fun QuickFills(inbox: List<InboxMessage>, onFill: (to: String, text: String) -> 
             val pw = WinlinkPrefs(ctx).password
             when {
                 challenge == null -> onProblem("No message from WLNK-1 yet. Send it L first.")
-                pw == null -> onProblem("Save your Winlink password on the Winlink tab first.")
+                pw == null -> onProblem("Save your Winlink password in Settings → Winlink first.")
                 else -> aprsLinkAnswer(challenge, pw)?.let { onFill("WLNK-1", it) }
                     ?: onProblem("WLNK-1's latest message has no login challenge.")
             }

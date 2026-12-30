@@ -188,7 +188,7 @@ class HrlTncPort(private val context: Context) : KissPort {
     private suspend fun find(): BluetoothDevice? {
         if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED ||
             context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
-            throw RadioError("The app needs Bluetooth permission to find the UV-5R Mini. Turn on Radio in the APRS tab to allow it.")
+            throw RadioError("The app needs Bluetooth permission to find the UV-5R Mini. Turn on Radio in Messages → APRS to allow it.")
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: throw RadioError("No Bluetooth")
         if (!adapter.isEnabled) throw RadioError("Bluetooth is off. Turn it on, then try again.")
         val scanner = adapter.bluetoothLeScanner ?: throw RadioError("Bluetooth is off. Turn it on, then try again.")

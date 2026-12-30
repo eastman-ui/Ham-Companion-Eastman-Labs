@@ -8,14 +8,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.edit
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.eastmanlabs.hamcompanion.callsign.CallsignRepository
 import com.eastmanlabs.hamcompanion.callsign.LookupScreen
 import com.eastmanlabs.hamcompanion.map.MapScreen
 import com.eastmanlabs.hamcompanion.map.OfflineMaps
-import com.eastmanlabs.hamcompanion.settings.MoreScreen
+import com.eastmanlabs.hamcompanion.settings.SettingsScreen
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,8 +35,10 @@ import com.eastmanlabs.hamcompanion.staging.StagingViewModel
 import com.eastmanlabs.hamcompanion.station.StationDb
 import com.eastmanlabs.hamcompanion.station.AVAILABLE_KINDS
 import com.eastmanlabs.hamcompanion.ui.AppNav
-import com.eastmanlabs.hamcompanion.ui.Placeholder
-import com.eastmanlabs.hamcompanion.ui.Tab
+import com.eastmanlabs.hamcompanion.ui.NavState
+import com.eastmanlabs.hamcompanion.ui.Section
+import com.eastmanlabs.hamcompanion.ui.SectionBar
+import com.eastmanlabs.hamcompanion.ui.sectionsOf
 import com.eastmanlabs.hamcompanion.ui.theme.HamTheme
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -88,7 +94,7 @@ class MainActivity : ComponentActivity() {
                 val aprsPrefs = remember { com.eastmanlabs.hamcompanion.aprs.ListenPrefs(ctx) }
                 val terrain = remember { com.eastmanlabs.hamcompanion.geo.Terrain(java.io.File(ctx.filesDir, "terrain")) }
                 val mapVm = viewModel {
-                    // The APRS tab's All/Radio/Internet choice also filters heard stations on the map.
+                    // The APRS page's All/Radio/Internet choice also filters heard stations on the map.
                     MapViewModel(db.stations(), AVAILABLE_KINDS,
                         { s, w, n, e -> aprsDao.inBox(s, w, n, e).filter { it.shownBy(aprsPrefs.heardFilter) } },
                         kotlinx.coroutines.flow.merge(aprsDao.stationsFlow().map { }, aprsPrefs.changes),
@@ -146,56 +152,78 @@ class MainActivity : ComponentActivity() {
                 val importedNow by importedList.collectAsState()
                 androidx.compose.runtime.LaunchedEffect(isSeeded) { if (isSeeded) mapVm.refreshAsOf() }
                 var addedToast by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<android.widget.Toast?>(null) }
-                var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(Tab.Map) }
-                // "APRS message" / "Winlink email" buttons: hand the callsign to the owning tab and switch to it.
-                val quickMessage: (String, String) -> Unit = { via, call ->
-                    if (via == "aprs") { com.eastmanlabs.hamcompanion.ui.QuickMessage.aprs.value = call; tab = Tab.Aprs }
-                    else { com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.value = call; tab = Tab.Winlink }
+                val navPrefs = remember { ctx.getSharedPreferences("nav", MODE_PRIVATE) }
+                val keep = { s: Section -> navPrefs.edit { putString("messages", s.name) } }
+                val nav = androidx.compose.runtime.saveable.rememberSaveable(saver = NavState.saver(keep)) {
+                    NavState(Section.entries.firstOrNull { it.name == navPrefs.getString("messages", null) } ?: Section.Aprs, keep)
                 }
-                AppNav(tab, { tab = it }) { current ->
-                    when (current) {
-                        Tab.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onAddToStaging = {
-                            stagingVm.add(it)
-                            // One toast at a time: "Add all talkgroups" adds several in a row.
-                            addedToast?.cancel()
-                            addedToast = android.widget.Toast.makeText(ctx, "Added ${com.eastmanlabs.hamcompanion.station.defaultName(it)} to Radio list", android.widget.Toast.LENGTH_SHORT).also { t -> t.show() }
-                        })
-                        Tab.Trip -> com.eastmanlabs.hamcompanion.trip.TripScreen(tripVm, most = programVm.room(programVm.selectedGroup.value).holds,
-                            onShowOnMap = { t, picks -> mapVm.showTrip(t.route.points, picks.map { it.station }); tab = Tab.Map },
-                            onSendToRadio = { picks ->
-                                stagingVm.addAll(picks.map { com.eastmanlabs.hamcompanion.export.Channel(com.eastmanlabs.hamcompanion.station.defaultName(it.station), it.station) })
-                                tab = Tab.Radio
-                                android.widget.Toast.makeText(ctx, "Added ${picks.size} in driving order. Pick a group and tap Fill group.", android.widget.Toast.LENGTH_LONG).show()
-                            })
-                        Tab.Radio -> RadioScreen(stagingVm, programVm, aprsPrefs, db.stations(), mapVm::mapCenter) { mapVm.state.value.let { s -> s.myLat?.let { a -> s.myLon?.let { a to it } } } }
-                        Tab.Js8 -> com.eastmanlabs.hamcompanion.staging.Js8Screen(programVm, aprsPrefs)
-                        Tab.Aprs -> com.eastmanlabs.hamcompanion.aprs.AprsScreen(aprsVm, aprsDao, aprsPrefs, onWinlink = { quickMessage("winlink", it) }) { call, lat, lon ->
-                            lifecycleScope.launch {
-                                val heard = aprsDao.station(call)
-                                val s = heard?.asStation()?.copy(lat = lat, lon = lon)
-                                    ?: com.eastmanlabs.hamcompanion.aprs.HeardStation(call, null, lat, lon, null, null, false, false, false, 0).asStation()
-                                mapVm.focus(s); tab = Tab.Map
-                            }
-                        }
-                        Tab.Winlink -> com.eastmanlabs.hamcompanion.winlink.WinlinkScreen(db.stations(), aprsDao, onShowOnMap = { mapVm.focus(it); tab = Tab.Map }, onAprs = { quickMessage("aprs", it) }) {
-                            stagingVm.add(it)
-                            android.widget.Toast.makeText(ctx, "Added ${it.callsign ?: "gateway"} to Radio list", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                        Tab.Lookup -> LookupScreen(callsigns, callLog, db.stations()::townSpot) {
-                            if (aprsPrefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950) programVm.lastKnownMhz.value
-                            else com.eastmanlabs.hamcompanion.radio.Radio.link(ctx).takeIf { it.connectionState.value == com.eastmanlabs.hamcompanion.radio.LinkState.Connected }
-                                ?.currentRxMhz()
-                        }
-                        Tab.More -> MoreScreen(stationRepo, db.stations(), maps, callsigns, mapVm::currentArea, mapVm::refreshAsOf, imported, { importedList.value = imported.list() },
+                val rt950 = programVm.radioModel.collectAsState().value == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950
+                val section = nav.section(rt950)
+                // "APRS message" / "Winlink email" buttons: hand the callsign to the section it belongs to and open that.
+                val quickMessage: (String, String) -> Unit = { via, call ->
+                    if (via == "aprs") { com.eastmanlabs.hamcompanion.ui.QuickMessage.aprs.value = call; nav.open(Section.Aprs) }
+                    else { com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.value = call; nav.open(Section.Winlink) }
+                }
+                val gear: @androidx.compose.runtime.Composable () -> Unit = { com.eastmanlabs.hamcompanion.ui.SettingsGear { nav.settings = true } }
+                val here = { mapVm.state.value.let { s -> s.myLat?.let { a -> s.myLon?.let { a to it } } } }
+                AppNav(nav.tab, nav::open, full = section == Section.Map && !nav.settings) {
+                    if (nav.settings) SettingsScreen(stationRepo, db.stations(), maps, callsigns, mapVm::currentArea, mapVm::refreshAsOf, imported, { importedList.value = imported.list() },
                             move = remember {
                                 com.eastmanlabs.hamcompanion.settings.MoveFile(ctx, callLog,
                                     com.eastmanlabs.hamcompanion.staging.SavedPresets(com.eastmanlabs.hamcompanion.radio.RadioFiles(java.io.File(ctx.filesDir, "radio")).presets),
                                     stationRepo, com.eastmanlabs.hamcompanion.trip.TripStore(java.io.File(ctx.filesDir, "trips")))
                             },
                             // Starts every screen over, so they load the restored presets, trips, settings and colors.
-                            onRestored = { viewModelStore.clear(); recreate() }, scope = lifecycleScope)
+                            onRestored = { viewModelStore.clear(); recreate() }, scope = lifecycleScope, onClose = { nav.settings = false })
+                    else androidx.compose.foundation.layout.Column {
+                    val sections = sectionsOf(nav.tab, rt950)
+                    if (sections.size > 1) SectionBar(sections, section, nav::open, { nav.settings = true },
+                        // No frame around the map, so nothing should show behind its bar.
+                        if (section == Section.Map) androidx.compose.ui.Modifier.background(com.eastmanlabs.hamcompanion.ui.theme.HamColors.Background) else androidx.compose.ui.Modifier)
+                    when (section) {
+                        Section.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onAddToStaging = {
+                            stagingVm.add(it)
+                            // One toast at a time: "Add all talkgroups" adds several in a row.
+                            addedToast?.cancel()
+                            addedToast = android.widget.Toast.makeText(ctx, "Added ${com.eastmanlabs.hamcompanion.station.defaultName(it)} to Radio list", android.widget.Toast.LENGTH_SHORT).also { t -> t.show() }
+                        })
+                        Section.Trip -> com.eastmanlabs.hamcompanion.trip.TripScreen(tripVm, most = programVm.room(programVm.selectedGroup.value).holds,
+                            onShowOnMap = { t, picks -> mapVm.showTrip(t.route.points, picks.map { it.station }); nav.open(Section.Map) },
+                            onSendToRadio = { picks ->
+                                stagingVm.addAll(picks.map { com.eastmanlabs.hamcompanion.export.Channel(com.eastmanlabs.hamcompanion.station.defaultName(it.station), it.station) })
+                                nav.open(Section.Radio)
+                                android.widget.Toast.makeText(ctx, "Added ${picks.size} in driving order. Pick a group and tap Fill group.", android.widget.Toast.LENGTH_LONG).show()
+                            })
+                        Section.Radio -> RadioScreen(stagingVm, programVm, aprsPrefs, db.stations(), mapVm::mapCenter, gear, here)
+                        Section.Receiver -> com.eastmanlabs.hamcompanion.sdr.ReceiverScreen(db.stations(), here, onAprs = { nav.open(Section.Aprs) }, onAircraft = { plugged ->
+                            com.eastmanlabs.hamcompanion.map.showOwnAircraft(ctx, plugged); mapVm.aircraft.reset(); nav.open(Section.Map)
+                        })
+                        Section.Js8 -> com.eastmanlabs.hamcompanion.staging.Js8Screen(programVm, aprsPrefs)
+                        Section.Aprs -> com.eastmanlabs.hamcompanion.aprs.AprsScreen(aprsVm, aprsDao, aprsPrefs, onWinlink = { quickMessage("winlink", it) }) { call, lat, lon ->
+                            lifecycleScope.launch {
+                                val heard = aprsDao.station(call)
+                                val s = heard?.asStation()?.copy(lat = lat, lon = lon)
+                                    ?: com.eastmanlabs.hamcompanion.aprs.HeardStation(call, null, lat, lon, null, null, false, false, false, 0).asStation()
+                                mapVm.focus(s); nav.open(Section.Map)
+                            }
+                        }
+                        Section.Winlink -> com.eastmanlabs.hamcompanion.winlink.WinlinkScreen(db.stations(), aprsDao, onShowOnMap = { mapVm.focus(it); nav.open(Section.Map) }, onAprs = { quickMessage("aprs", it) }) {
+                            stagingVm.add(it)
+                            android.widget.Toast.makeText(ctx, "Added ${it.callsign ?: "gateway"} to Radio list", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        Section.Lookup, Section.Contacts -> LookupScreen(section == Section.Contacts, { nav.open(Section.Contacts) }, callsigns, callLog, db.stations()::townSpot) {
+                            if (aprsPrefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950) programVm.lastKnownMhz.value
+                            else com.eastmanlabs.hamcompanion.radio.Radio.link(ctx).takeIf { it.connectionState.value == com.eastmanlabs.hamcompanion.radio.LinkState.Connected }
+                                ?.currentRxMhz()
+                        }
+                        Section.Hf -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp)) {
+                            com.eastmanlabs.hamcompanion.hf.HfConditionsPage()
+                        }
+                        Section.Packet -> {} // opens on top, below
+                    }
                     }
                 }
+                if (nav.packet) com.eastmanlabs.hamcompanion.packet.PacketDialog(aprsPrefs) { nav.packet = false }
             }
         }
     }

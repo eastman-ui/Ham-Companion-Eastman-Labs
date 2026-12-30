@@ -99,7 +99,7 @@ object Winlink {
                 session.start(RadioTransport(link, scope, log), call, target.station.callsign.orEmpty(), locator(), scope, usesRadio = true,
                     prepare = {
                         if (link.connectionState.value != LinkState.Connected)
-                            link.connect(Radio.aprsAddress(c) ?: throw java.io.IOException("choose your radio first (turn on Radio listening in the APRS tab once)"))
+                            link.connect(Radio.aprsAddress(c) ?: throw java.io.IOException("choose your radio first (turn on Radio in Messages → APRS once)"))
                         // Not confirmed on the frequency: this throws, and nothing is transmitted.
                         if (tune != null && tune !is TunePlan.Cannot) {
                             spot = link.applyTune(tune, learned = { g, l -> link.connectedAddress?.let { RadioFiles(File(c.filesDir, "radio")).updateGroup(it, g, l) } })

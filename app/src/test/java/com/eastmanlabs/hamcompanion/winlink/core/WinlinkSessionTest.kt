@@ -113,7 +113,7 @@ class WinlinkSessionTest {
             override fun write(bytes: ByteArray) = error("must not write")
             override suspend fun close() {}
         })
-        assertEquals(SessionState.Done("Set your Winlink password in More first.", false), done)
+        assertEquals(SessionState.Done("Set your Winlink password in Settings first.", false), done)
     }
 
     @Test fun dropMidSessionKeepsOutbox() {

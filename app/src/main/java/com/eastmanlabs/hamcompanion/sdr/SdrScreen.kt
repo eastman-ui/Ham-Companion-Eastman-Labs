@@ -106,6 +106,7 @@ import com.eastmanlabs.hamcompanion.ui.Group
 import com.eastmanlabs.hamcompanion.ui.GroupLabel
 import com.eastmanlabs.hamcompanion.ui.GroupRow
 import com.eastmanlabs.hamcompanion.ui.InfoButton
+import com.eastmanlabs.hamcompanion.ui.LargeTitle
 import com.eastmanlabs.hamcompanion.ui.OutlinedButton
 import com.eastmanlabs.hamcompanion.ui.PrimaryButton
 import com.eastmanlabs.hamcompanion.ui.Segmented
@@ -128,7 +129,7 @@ private const val ABOUT = "$UNTESTED So far it has only run with a simulated one
     "Tuning: tap the top or bottom of a digit, slide the picture sideways, or tap a signal.\n\n" +
     "Packets, such as APRS, are decoded on any FM channel. FT8 shows the stations it hears, with their distance.\n\n" +
     "SSB is upper sideband, which hams use for voice on 10 m and up.\n\n" +
-    "Listening stops when you close this page or leave the app."
+    "Listening stops when you open another tab or leave the app."
 
 /** "162.55", "118.3 MHz" or "162550" (kHz) as Hz. */
 internal fun parseHz(text: String): Long? {
@@ -142,46 +143,43 @@ internal fun mhzText(hz: Long): String = String.format(Locale.US, if (hz % 1000 
 /** The frequency at [x] (0 to 1 across the picture), on the mode's usual steps. */
 internal fun tapped(hz: Long, x: Float, step: Int): Long = ((hz + ((x - 0.5) * 2 * SPAN_HZ)) / step).roundToLong() * step
 
+/** Listen → Receiver. Listening stops on leaving it, so aircraft and APRS can have the receiver. [onAircraft] gets whether one is plugged in. */
 @Composable
-fun SdrDialog(queries: StationQueries, location: () -> Pair<Double, Double>?, onDismiss: () -> Unit) {
+fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>?, onAircraft: (Boolean) -> Unit, onAprs: () -> Unit) {
     val vm: SdrViewModel = viewModel()
     val activity = LocalActivity.current
     val owner = LocalLifecycleOwner.current
-    val close = { vm.stop(); onDismiss() }
     DisposableEffect(owner) {
-        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) vm.stop() }
-        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
+        fun leave() { if (activity?.isChangingConfigurations != true) vm.stop() }
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) leave() }
+        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o); leave() }
     }
     LaunchedEffect(vm.radio.link) { if (vm.radio.link == SdrLink.On) vm.takeSound() }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        SdrPage(vm.radio, queries, location, close, vm::takeSound, vm::connectUsb)
-    }
+    ReceiverPage(vm.radio, queries, location, vm::stop, vm::takeSound, vm::connectUsb, onAircraft, onAprs)
 }
 
 @Composable
-internal fun SdrPage(radio: SdrRadio, queries: StationQueries, location: () -> Pair<Double, Double>?, onClose: () -> Unit, onSound: () -> Unit, onUsb: () -> Unit) {
+internal fun ReceiverPage(
+    radio: SdrRadio, queries: StationQueries, location: () -> Pair<Double, Double>?, onStop: () -> Unit, onSound: () -> Unit, onUsb: () -> Unit,
+    onAircraft: (Boolean) -> Unit, onAprs: () -> Unit,
+) {
     val view = LocalView.current
     DisposableEffect(radio.link) { view.keepScreenOn = radio.link == SdrLink.On; onDispose { view.keepScreenOn = false } }
-    Column(Modifier.fillMaxSize().background(HamColors.Background).safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("SDR receiver", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = HamColors.Text)
-                    Tag("Experimental", HamColors.Amber)
-                }
-                Text(when (radio.link) { SdrLink.Off -> "Not connected"; SdrLink.Connecting -> "Connecting…"; SdrLink.On -> "Connected · ${radio.tuner?.name}" }, color = HamColors.Secondary, fontSize = 13.sp)
-            }
-            InfoButton("SDR receiver", ABOUT)
-            TextButton(onClick = onClose) { Text("Close") }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        LargeTitle("Receiver") {
+            Tag("Experimental", HamColors.Amber)
+            InfoButton("Receiver", ABOUT)
+            if (radio.link == SdrLink.On) TextButton(onClick = onStop) { Text("Stop") }
         }
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            if (radio.link == SdrLink.On) Listening(radio, queries, location, onSound) else Connect(radio, onUsb)
+        Text(when (radio.link) { SdrLink.Off -> "Not connected"; SdrLink.Connecting -> "Connecting…"; SdrLink.On -> "Connected · ${radio.tuner?.name}" }, color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+            if (radio.link == SdrLink.On) Listening(radio, queries, location, onSound) else Connect(radio, onUsb, onAircraft, onAprs)
         }
     }
 }
 
 @Composable
-private fun Connect(radio: SdrRadio, onUsb: () -> Unit) {
+private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) -> Unit, onAprs: () -> Unit) {
     val ctx = LocalContext.current
     val plugged = pluggedName()
     var address by rememberSaveable { mutableStateOf(radio.host) }
@@ -209,9 +207,13 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
     if (radio.link == SdrLink.Connecting) OutlinedButton(onClick = radio::stop, modifier = Modifier.padding(top = 8.dp)) { Text("Cancel") }
     else OutlinedButton(onClick = { radio.connectNetwork(address) }, enabled = address.isNotBlank(), modifier = Modifier.padding(top = 8.dp)) { Text("Connect to network receiver") }
-    Text("For aircraft from this receiver, open the Map, turn on Aircraft in the ☰ menu, then tap the button beside the aircraft count.\n\n" +
-        "To keep listening for APRS stations with the screen off, turn on SDR on the APRS tab.",
-        color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp))
+    GroupLabel("Also from this receiver")
+    val ft8 = isFt8(radio.hz, radio.mode)
+    Group {
+        GroupRow("FT8 stations", sub = if (ft8) "Ready. It starts on FT8 when you connect above" else "Who's on the air, how far away, on a map", first = true, onClick = { radio.pickBand(SdrBand.Ft8) })
+        GroupRow("Aircraft on the map", sub = "Planes your own receiver hears on 1090 MHz", onClick = { onAircraft(plugged != null) })
+        GroupRow("APRS stations", sub = "Turn on SDR there. It keeps listening with the screen off", onClick = onAprs)
+    }
     if (getDriver) AlertDialog(onDismissRequest = { getDriver = false }, title = { Text("Get the SDR driver app") },
         text = { Text("Most receivers work without it. If yours doesn't, install the free \"SDR driver\" app by SDRtouch, plug in the receiver, then come back here.") },
         confirmButton = { TextButton(onClick = {
@@ -313,7 +315,7 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
 /** The last packets decoded. */
 @Composable
 private fun Packets(radio: SdrRadio) = Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(HamColors.Panel).padding(horizontal = 12.dp, vertical = 8.dp)) {
-    if (radio.packets.isEmpty()) Text("Listening for packets. Stations you hear also show on the APRS tab.", color = HamColors.Secondary, fontSize = 13.sp)
+    if (radio.packets.isEmpty()) Text("Listening for packets. Stations you hear also show in Messages → APRS.", color = HamColors.Secondary, fontSize = 13.sp)
     radio.packets.take(3).forEach { p ->
         Text(buildAnnotatedString { withStyle(SpanStyle(HamColors.Green, fontWeight = FontWeight.SemiBold)) { append(p.from) }; append("  ${p.text.replace('\n', ' ')}") },
             color = HamColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

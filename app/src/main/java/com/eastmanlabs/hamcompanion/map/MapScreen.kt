@@ -622,7 +622,7 @@ private fun StationMap(
             }
         }))
     }
-    // Recolour dots when the icon pack or theme changes in More → Appearance.
+    // Recolour dots when the icon pack or theme changes in Settings → Appearance.
     val glyphs = StationKind.entries.associateWith { rememberVectorPainter(kindIcon(it)) }
     val density = LocalDensity.current
     LaunchedEffect(style, HamColors.iconPack, HamColors.palette) {

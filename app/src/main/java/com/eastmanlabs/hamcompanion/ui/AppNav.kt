@@ -12,7 +12,7 @@ import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,49 +23,44 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SettingsInputAntenna
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    Map("Map", Icons.Filled.Map),
-    Trip("Trip", Icons.Filled.Route),
-    Radio("Radio", Icons.Filled.Radio),
-    Js8("JS8", Icons.Filled.GraphicEq),
-    Aprs("APRS", Icons.Filled.SettingsInputAntenna),
-    Winlink("Winlink", Icons.Filled.Email),
-    Lookup("Lookup", Icons.Filled.Search),
-    More("More", Icons.Filled.MoreHoriz),
-}
-
-/** Compact bottom bar: small icon + label per tab so eight fit on a phone. */
+/** The gear that opens Settings, at the top right of every tab. */
 @Composable
-fun AppNav(tab: Tab, onTab: (Tab) -> Unit, content: @Composable (Tab) -> Unit) {
+fun SettingsGear(onClick: () -> Unit) = IconButton(onClick = onClick) { Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = HamColors.Secondary) }
+
+/** Switches between the sections of a tab, with the gear beside them. */
+@Composable
+fun SectionBar(sections: List<Section>, current: Section, onSection: (Section) -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) =
+    Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Segmented(sections.map { it.label }, sections.indexOf(current), { onSection(sections[it]) }, Modifier.weight(1f), pad = 9.dp)
+        SettingsGear(onSettings)
+    }
+
+/** The bottom bar and the topo-sheet background. [full] is for the map, which covers the frame. */
+@Composable
+fun AppNav(tab: Tab, onTab: (Tab) -> Unit, full: Boolean, content: @Composable () -> Unit) {
     Scaffold(bottomBar = {
         Row(Modifier.fillMaxWidth().background(HamColors.Panel).navigationBarsPadding().padding(vertical = 4.dp)) {
             Tab.entries.forEach {
                 val on = it == tab
-                Column(Modifier.weight(1f).clickable { onTab(it) }.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.background(if (on) HamColors.Raised else HamColors.Panel, RoundedCornerShape(12.dp)).padding(horizontal = 6.dp, vertical = 3.dp)) {
-                        Icon(it.icon, contentDescription = it.label, tint = if (on) HamColors.Text else HamColors.Secondary, modifier = Modifier.size(20.dp))
+                Column(Modifier.weight(1f).selectable(selected = on, role = Role.Tab) { onTab(it) }.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.background(if (on) HamColors.Raised else HamColors.Panel, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 3.dp)) {
+                        Icon(it.icon, contentDescription = null, tint = if (on) HamColors.Text else HamColors.Secondary, modifier = Modifier.size(22.dp))
                     }
-                    Text(it.label, fontSize = 9.sp, maxLines = 1, color = if (on) HamColors.Text else HamColors.Secondary,
+                    Text(it.label, fontSize = 11.sp, maxLines = 1, color = if (on) HamColors.Text else HamColors.Secondary,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
                 }
             }
@@ -74,8 +69,8 @@ fun AppNav(tab: Tab, onTab: (Tab) -> Unit, content: @Composable (Tab) -> Unit) {
         val art = ImageBitmap.imageResource(com.eastmanlabs.hamcompanion.R.drawable.topo_lines)
         Box(Modifier.padding(pad).fillMaxSize().drawBehind { if (HamColors.contours) drawTopo(art, HamColors.palette.topo) }) {
             // Content stays inside the ruled frame, so titles don't sit on the line and lists don't scroll across it. The map covers the frame.
-            val framed = HamColors.contours && tab != Tab.Map
-            Box(Modifier.fillMaxSize().padding(vertical = if (framed) FrameInset + 1.dp else 0.dp)) { content(tab) }
+            val framed = HamColors.contours && !full
+            Box(Modifier.fillMaxSize().padding(vertical = if (framed) FrameInset + 1.dp else 0.dp)) { content() }
         }
     }
 }

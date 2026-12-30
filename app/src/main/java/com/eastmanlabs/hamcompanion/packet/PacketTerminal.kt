@@ -111,7 +111,7 @@ class PacketTerminal(
     @Synchronized fun open(address: String?) {
         leaving?.cancel()
         if (listening?.isActive == true) return
-        if (address == null) { _status.value = PacketStatus(note = "Choose your radio first: turn on Radio listening in the APRS tab once."); return }
+        if (address == null) { _status.value = PacketStatus(note = "Choose your radio first: turn on Radio in Messages → APRS once."); return }
         if (!busy.compareAndSet(null, PACKET_BUSY)) {
             _status.value = PacketStatus(note = "The radio is busy (${busy.value ?: "just now"}). Try again in a moment."); return
         }
@@ -202,7 +202,7 @@ class PacketTerminal(
         if (_tuning.value) return "Wait until the radio is tuned."
         val target = packetCall(to) ?: return "Enter a callsign or node name, like KE6ONV-2."
         val digis = packetVia(via) ?: return "Via must be callsigns separated by commas, like N6BFG-1."
-        val me = packetCall(if (set.ssid == 0) myCall else "$myCall-${set.ssid}") ?: return "Set your callsign in More first."
+        val me = packetCall(if (set.ssid == 0) myCall else "$myCall-${set.ssid}") ?: return "Set your callsign in Settings first."
         if (target == me) return "That's your own callsign."
         log.start(if (digis.isEmpty()) target else "$target via ${digis.joinToString()}")
         val lines = LineAssembler()

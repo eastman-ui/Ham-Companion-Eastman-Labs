@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/** What the APRS tab shows about the two sources. */
+/** What the APRS page shows about the two sources. */
 data class ListenStatus(
     val radio: LinkState = LinkState.Off,
     val internet: LinkState = LinkState.Off,
@@ -70,7 +70,7 @@ data class ListenStatus(
  */
 class AprsService : Service() {
     companion object {
-        /** Why radio listening stopped by itself (e.g. the RT-950 has a PIN); outlives the service so the APRS tab can show it. */
+        /** Why radio listening stopped by itself (e.g. the RT-950 has a PIN); outlives the service so the APRS page can show it. */
         val radioProblem = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
         /** The same for the SDR receiver. */
         val sdrProblem = MutableStateFlow<String?>(null)
@@ -255,7 +255,7 @@ class AprsService : Service() {
             while (true) {
                 SdrTurn.pages.first { it == 0 }
                 try {
-                    val open = aprsSource(this, network) ?: throw IOException(if (network) "Set the network receiver's address on the SDR page first." else "Plug in the receiver, then tap SDR.")
+                    val open = aprsSource(this, network) ?: throw IOException(if (network) "Set the network receiver's address in Listen → Receiver first." else "Plug in the receiver, then tap SDR.")
                     staysAwake { listenForPackets(open, receiverPpm(this), receiverGain(this), { attempt = 0; sdrProblem.value = null; show(LinkState.Connected) }) { f ->
                         decodeAx25(f)?.let { p -> _status.update { it.copy(sdrHeard = it.sdrHeard + 1) }; scope.launch { repo.ingest(p) } }
                     } }
@@ -358,5 +358,5 @@ class AprsService : Service() {
     }
 }
 
-/** Last known position from the listening service, for distances in the APRS tab. */
+/** Last known position from the listening service, for distances in the APRS page. */
 val lastLocation = MutableStateFlow<Pair<Double, Double>?>(null)

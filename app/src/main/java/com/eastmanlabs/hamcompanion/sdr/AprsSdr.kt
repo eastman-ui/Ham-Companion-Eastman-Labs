@@ -41,7 +41,7 @@ internal suspend fun listenForPackets(open: () -> SdrSource, ppm: Int, gain: Int
     } finally { watch.cancel() }
 }
 
-/** The receiver APRS uses: the one plugged in, or the network one from the SDR page. Null when it isn't there. */
+/** The receiver APRS uses: the one plugged in, or the network one from the Receiver page. Null when it isn't there. */
 internal fun aprsSource(ctx: Context, network: Boolean): (() -> SdrSource)? =
     if (network) networkReceiver(ctx)?.let { at -> { RtlTcp.connect(at) } }
     else pluggedReceiver(ctx)?.takeIf { ctx.getSystemService(android.hardware.usb.UsbManager::class.java).hasPermission(it) }?.let { d -> { RtlUsb.open(PhoneUsb(ctx, d)) } }

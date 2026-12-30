@@ -19,10 +19,10 @@ data class ConnectPrompt(val title: String, val text: String, val warning: Strin
 
 private fun mhz(v: Double) = String.format(Locale.US, "%.3f", v)
 
-/** What the Winlink tab asks before connecting, and how the radio gets to the gateway's frequency. */
+/** What the Winlink page asks before connecting, and how the radio gets to the gateway's frequency. */
 class WinlinkPrompts(private val hasPassword: () -> Boolean) {
     fun connectPrompt(target: ConnectTarget): ConnectPrompt {
-        val warning = if (hasPassword()) null else "Set your Winlink password in More first"
+        val warning = if (hasPassword()) null else "Set your Winlink password in Settings first"
         return when (target) {
             is ConnectTarget.Gateway -> ConnectPrompt("Connect over the radio",
                 "Key up on ${mhz(target.station.outputMhz)} MHz and connect to ${target.station.callsign}?", warning, warning == null)

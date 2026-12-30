@@ -66,7 +66,7 @@ class WinlinkSession(
             val summary: Pair<String, Boolean> = try { run {
                 if (myCall.isBlank()) return@run com.eastmanlabs.hamcompanion.aprs.NO_CALLSIGN to false
                 val pw = password()
-                if (pw.isNullOrEmpty()) return@run "Set your Winlink password in More first." to false
+                if (pw.isNullOrEmpty()) return@run "Set your Winlink password in Settings first." to false
                 if (usesRadio) {
                     busy.value?.let { return@run "The radio is busy ($it). Try again in a moment." to false }
                     if (!busy.compareAndSet(null, "winlink")) return@run "The radio is busy. Try again in a moment." to false

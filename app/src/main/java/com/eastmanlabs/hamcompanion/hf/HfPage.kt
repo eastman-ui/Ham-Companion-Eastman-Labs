@@ -78,7 +78,7 @@ fun HfConditionsPage() {
         GroupLabel("Space weather")
         Group {
             GroupRow("Solar flux (SFI)", sub = solar?.sfi?.toString() ?: "—", first = true)
-            GroupRow("Kp now", sub = listOfNotNull(solar?.kIndex?.toString() ?: "—", solar?.geomag?.lowercase()).joinToString(" · "))
+            GroupRow("Kp now", sub = listOfNotNull(solar?.kIndex?.toString() ?: "—", solar?.geomag?.let(::geomagText)).joinToString(" · "))
             GroupRow("Kp next 24 h (NOAA)", sub = kp?.let { "Up to %.1f".format(it) + if (it >= 5) " · storm, HF poor" else "" } ?: "—")
             GroupRow("X-ray", sub = solar?.xray ?: "—")
             GroupRow("Noise", sub = solar?.noise ?: "—")
@@ -103,6 +103,11 @@ fun HfConditionsPage() {
             .joinToString(" · ") + "\nData: N0NBH (hamqsl.com), NOAA SWPC, KC2G / GIRO.",
             color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
     }
+}
+
+/** N0NBH shortens these to eight letters: "UNSETTLD" is unsettled, "MIN STRM" a minor storm. */
+internal fun geomagText(s: String) = s.trim().lowercase().split(Regex("\\s+")).joinToString(" ") {
+    when (it) { "unsettld" -> "unsettled"; "vr" -> "very"; "strm" -> "storm"; "min" -> "minor"; "maj" -> "major"; "sev" -> "severe"; "ext" -> "extreme"; else -> it }
 }
 
 private fun ratingColor(r: String) = when (r.lowercase()) { "good" -> HamColors.Green; "fair" -> HamColors.Amber; else -> HamColors.Red }

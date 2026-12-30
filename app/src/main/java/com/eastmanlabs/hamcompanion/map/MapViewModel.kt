@@ -284,7 +284,7 @@ class MapViewModel(
             val all = (found.filterNot { it.source == "aprs-is" && it.callsign in liveCalls } + live)
                 .filter { com.eastmanlabs.hamcompanion.station.bandOf(it.outputMhz) in s.bands }
             val reason = when {
-                asOf.isEmpty() -> "No station data yet — refresh station data in More"
+                asOf.isEmpty() -> "No station data yet — refresh station data in Settings"
                 all.isEmpty() && s.query.isNotBlank() -> "Nothing matches \"${s.query.trim()}\""
                 all.isEmpty() -> "No stations here — zoom out or change filters"
                 else -> null

@@ -21,7 +21,7 @@ These are in the app but haven't been proven on the air. Reports from real radio
 - **Setup help inside the app:** steps for your radio and firmware, with ⓘ tips next to the settings that cause trouble.
 - **One "Update everything" button,** with a reminder when a list gets old.
 - **Callsign catch-up:** download a full newer copy when yours is more than a week old.
-- **Open a map straight from Downloads:** share an `.mbtiles` file to the app, instead of finding it from More → Maps.
+- **Open a map straight from Downloads:** share an `.mbtiles` file to the app, instead of finding it from Settings → Maps.
 - **Buildings in 3D and line of sight.** The app's map data already includes building outlines, many with heights. They
   could be drawn in the 3D view and count as obstacles near each end of a path. Many smaller buildings only carry a
   default height, and trees would still be missing, so results would stay estimates.

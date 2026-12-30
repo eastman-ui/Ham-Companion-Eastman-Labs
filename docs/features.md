@@ -1,9 +1,17 @@
 # Features
 
-A tour of the app, tab by tab. The pictures use Denver as the location and made-up callsigns for people. For what works with your radio, see [Radios and firmware](radios.md).
+A tour of the app, tab by tab. There are five tabs along the bottom, and the switch at the top of a tab changes between its pages. **Settings** is the gear at the top right.
 
-[Map](#map) · [Trip](#trip) · [Radio](#radio) · [JS8](#js8) · [APRS](#aprs) · [Packet](#packet-terminal) ·
-[Winlink](#winlink) · [Lookup](#lookup) · [More](#more)
+Most pictures use Denver as the location and made-up callsigns for people. For what works with your radio, see [Radios and firmware](radios.md).
+
+| Tab | Pages |
+|---|---|
+| **Map** | [Map](#map) · [Trip](#trip) |
+| **Messages** | [APRS](#aprs) · [Winlink](#winlink) · [Packet](#packet-terminal), or [JS8](#js8) with the RT-950 Pro |
+| **Radio** | [Radio](#radio) |
+| **Listen** | [Receiver](#receiver-experimental) · [HF conditions](#hf-conditions) |
+| **Log** | [Lookup](#lookup) · [Contacts](#contacts) |
+| Gear | [Settings](#settings) |
 
 ## Map
 
@@ -32,7 +40,7 @@ the others under **Also at this spot**: tap one to switch to it.
 - **Aircraft from your own receiver (experimental):** with an RTL-SDR you can hear planes yourself on 1090 MHz, with no internet or daily limit. Turn on
   Aircraft, tap the button beside the count and choose **My receiver**. It listens only while the map is open. An antenna made for 1090 MHz,
   up high or by a window, hears much farther. **Experimental: not yet tested with a real SDR receiver**, only with simulated signals.
-- **Offline maps:** save an area in **More → Maps**, or import a topo map from the free T.REX Map Server.
+- **Offline maps:** save an area in **Settings → Maps**, or import a topo map from the free T.REX Map Server.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
 
 ### Line of sight, coverage and 3D
@@ -57,6 +65,55 @@ These are estimates from ground heights. They don't know about trees or building
 Enter where you're going. The app finds the route, then lists repeaters along it in driving order. Set how far from the road to
 look and which bands to include, then send the picks to your radio.
 
+## APRS
+
+<p>
+  <img src="images/aprs.jpg" width="230" alt="Stations heard on APRS">
+  <img src="images/aprs-send.jpg" width="230" alt="Sending an APRS message, with quick fills">
+  <img src="images/aprs-settings.jpg" width="230" alt="APRS settings: callsign, SSID and listening area">
+</p>
+
+- **Listen** by radio, internet or both. A station heard both ways shows once.
+- **Messages:** an inbox, replies, and a mark when the other station confirms it got yours.
+- **Beacon:** send your position once, or automatically.
+- **Weather requests:** ask WXBOT, WXYO or WXNOW. Replies are spelled out in plain words.
+- **Quick fills** for texting a phone and for Winlink by APRS.
+- **SSID:** give each phone or radio its own number in **Settings → APRS**.
+
+**With an RTL-SDR receiver (experimental):** tap **SDR** to hear APRS on 144.390 MHz without tying up a radio. The button shows when a receiver is
+plugged in or the Receiver page has a network receiver's address. It keeps listening with the screen off, which uses more battery, and pauses
+while the Receiver page or the map's aircraft use the receiver. It only receives; sending still needs a radio or the internet.
+**Experimental: not yet tested with a real SDR receiver**, only with simulated signals.
+
+Sending by internet needs an APRS-IS passcode for your callsign. You enter it once, on your phone.
+
+## Winlink
+
+<p>
+  <img src="images/winlink.jpg" width="230" alt="Winlink inbox and nearby gateways">
+  <img src="images/winlink-message.jpg" width="230" alt="Reading a Winlink message">
+</p>
+
+Inbox, outbox and sent mail, with secure login. Connect by internet, or by radio through a 1200-baud gateway. The gateway
+list is sorted closest first. You need a Winlink account and your password, saved in **Settings → Winlink**.
+
+## Packet terminal
+
+<p>
+  <img src="images/packet-terminal.jpg" width="230" alt="Packet terminal, ready to connect">
+</p>
+
+**Messages → Packet.** Connect to a packet node or BBS, type commands and read replies. It has saved routes, digipeater paths, stations
+heard and raw frames. Opening it only listens. **Connect** transmits. Works with the UV-Pro, and the UV-5R Mini on HRL
+firmware.
+
+## JS8
+
+Runs the JS8 screen of an RT-950 Pro on [Hiram](radios.md#hiram) from the phone. It shows decoded text, and lets you change band, send, answer
+and call CQ.
+
+> **Send, Answer and CQ transmit** on the radio's next 15-second slot, with no second confirmation.
+
 ## Radio
 
 <p>
@@ -80,18 +137,18 @@ import a CSV. DMR, YSF and NXDN channels are left out, and the app tells you whi
 
 **Also here:** rename and delete groups, tune the radio, backups, a radio log, and exports for the UV-Pro and DM-32UV.
 
-**My repeaters** (in **More**): add repeaters the public lists are missing. Type them in, scan a photo or screenshot, or import a CHIRP CSV. Drop
+**My repeaters** (in **Settings**): add repeaters the public lists are missing. Type them in, scan a photo or screenshot, or import a CHIRP CSV. Drop
 a pin on the map to set the location.
 
-### SDR receiver (experimental)
+## Receiver (experimental)
 
 <p>
-  <img src="images/sdr.jpg" width="230" alt="SDR page tuned to a weather channel, with signals in the picture (simulated receiver)">
+  <img src="images/sdr.jpg" width="230" alt="Receiver page tuned to a weather channel, with signals in the picture (simulated receiver)">
   <img src="images/ft8.jpg" width="230" alt="FT8 stations heard, with their distance and signal strength (simulated receiver, example callsigns)">
   <img src="images/ft8-map.jpg" width="230" alt="FT8 stations on a map, with lines from your location (simulated receiver, example callsigns)">
 </p>
 
-**Radio → SDR** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
+**Listen → Receiver** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
 
 > **Experimental: not yet tested with a real SDR receiver.** So far it has only run with a simulated one, so parts of it may not work.
 > If you try it, please [tell us how it went](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues), with your receiver's name and your phone.
@@ -111,81 +168,47 @@ a pin on the map to set the location.
 - **Stations** lists your saved frequencies, NOAA weather channels, and airports and FM repeaters within 50 miles. **Scan** goes round a list
   and stops where it hears something.
 
-Listening stops when you close the page or leave the app. The same receiver can also [show aircraft on the map](#map).
+Listening stops when you open another tab or leave the app. The same receiver can also show [aircraft on the map](#map) and [APRS stations](#aprs):
+both are listed on the page before you connect.
 
-## JS8
-
-Runs the JS8 screen of an RT-950 Pro on [Hiram](radios.md#hiram) from the phone. It shows decoded text, and lets you change band, send, answer
-and call CQ.
-
-> **Send, Answer and CQ transmit** on the radio's next 15-second slot, with no second confirmation.
-
-## APRS
+## HF conditions
 
 <p>
-  <img src="images/aprs.jpg" width="230" alt="Stations heard on APRS">
-  <img src="images/aprs-send.jpg" width="230" alt="Sending an APRS message, with quick fills">
-  <img src="images/aprs-settings.jpg" width="230" alt="APRS settings: callsign, SSID and listening area">
+  <img src="images/hf-conditions.jpg" width="230" alt="HF band conditions and space weather">
 </p>
 
-- **Listen** by radio, internet or both. A station heard both ways shows once.
-- **Messages:** an inbox, replies, and a mark when the other station confirms it got yours.
-- **Beacon:** send your position once, or automatically.
-- **Weather requests:** ask WXBOT, WXYO or WXNOW. Replies are spelled out in plain words.
-- **Quick fills** for texting a phone and for Winlink by APRS.
-- **SSID:** give each phone or radio its own number in **More → APRS**.
-
-**With an RTL-SDR receiver (experimental):** tap **SDR** to hear APRS on 144.390 MHz without tying up a radio. The button shows when a receiver is
-plugged in or the SDR page has a network receiver's address. It keeps listening with the screen off, which uses more battery, and pauses
-while the SDR page or the map's aircraft use the receiver. It only receives; sending still needs a radio or the internet.
-**Experimental: not yet tested with a real SDR receiver**, only with simulated signals.
-
-Sending by internet needs an APRS-IS passcode for your callsign. You enter it once, on your phone.
-
-## Packet terminal
-
-<p>
-  <img src="images/packet-terminal.jpg" width="230" alt="Packet terminal, ready to connect">
-</p>
-
-**APRS → Packet.** Connect to a packet node or BBS, type commands and read replies. It has saved routes, digipeater paths, stations
-heard and raw frames. Opening it only listens. **Connect** transmits. Works with the UV-Pro, and the UV-5R Mini on HRL
-firmware.
-
-## Winlink
-
-<p>
-  <img src="images/winlink.jpg" width="230" alt="Winlink inbox and nearby gateways">
-  <img src="images/winlink-message.jpg" width="230" alt="Reading a Winlink message">
-</p>
-
-Inbox, outbox and sent mail, with secure login. Connect by internet, or by radio through a 1200-baud gateway. The gateway
-list is sorted closest first. You need a Winlink account and your password, saved in **More → Winlink**.
+Band ratings, Kp, and the maximum usable frequency from the nearest ionosonde. Needs internet, and shows the last reading without it.
 
 ## Lookup
 
 <p>
   <img src="images/callsign-lookup.jpg" width="230" alt="Looking up W1AW">
+</p>
+
+Search US ham and GMRS licenses on the phone, with no internet. Tap **Log contact** to save one with the time, place and frequency filled in,
+pick the mode, and add the signal reports you sent and received (5-5, 599 or -12).
+
+## Contacts
+
+<p>
   <img src="images/contact-log.jpg" width="230" alt="Contact log">
   <img src="images/contact-map.jpg" width="230" alt="Contacts on a map, with lines and the farthest one">
 </p>
 
-Search US ham and GMRS licenses on the phone, with no internet. Log a contact with the time, place and frequency filled in,
-pick the mode, and add the signal reports you sent and received (5-5, 599 or -12). Export the log from **⋯** as ADIF, the format most logging programs read, or as a CSV.
+Everyone you've logged, newest first. Tap one to change it. Export the log from **⋯** as ADIF, the format most logging programs read, or as a CSV.
 
-**Contact map:** tap **Map** above the log to see your contacts, with lines from where you were and the distance to each. The app
+**Contact map:** tap **Map** above the list to see your contacts, with lines from where you were and the distance to each. The app
 finds where they were from:
 
 1. a grid square you type, or a pin you drop
 2. their park (POTA) or summit (SOTA) number, which needs internet
 3. otherwise the town on their license, shown as a hollow dot. Logging programs don't get this one, because it's only a guess
 
-## More
+## Settings
 
 <p>
-  <img src="images/more-menu.jpg" width="230" alt="The More tab">
+  <img src="images/settings.jpg" width="230" alt="Settings page, opened with the gear">
   <img src="images/appearance.jpg" width="230" alt="Themes, accent colors and map icons">
-  <img src="images/hf-conditions.jpg" width="230" alt="HF band conditions and space weather">
   <img src="images/my-repeaters.jpg" width="230" alt="Adding your own repeaters">
 </p>
 
@@ -197,7 +220,6 @@ finds where they were from:
 </p>
 
 - **Appearance:** 11 themes, five accent colors and four sets of map icons.
-- **HF conditions:** band ratings, Kp, and the maximum usable frequency from the nearest ionosonde.
 - **ATAK:** share APRS stations with ATAK on the same phone. Nothing is transmitted.
 - **Maps, Station data, Callsigns:** offline copies and their dates, with refresh. [How to update them](data.md).
 - **Move to a new phone:** save your settings, contact log, presets, own repeaters and trips to one file, and restore it on

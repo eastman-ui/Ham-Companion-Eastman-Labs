@@ -68,16 +68,15 @@ private val CLASS_NAMES = mapOf("T" to "Technician", "G" to "General", "E" to "E
 private val WHEN = SimpleDateFormat("MMM d h:mm a", Locale.US)
 
 /**
- * Callsign lookup plus the call log. [townSpot] finds a town without the internet. [knownMhz] gives the radio's last known frequency without opening a connection.
+ * The Log tab: callsign lookup, or the contacts when [contacts]. [onContacts] opens those. [townSpot] finds a town without the internet. [knownMhz] gives the radio's last known frequency without opening a connection.
  */
 @Composable
-fun LookupScreen(repo: CallsignRepository, log: CallLog, townSpot: suspend (String) -> Spot?, knownMhz: suspend () -> Double?) {
+fun LookupScreen(contacts: Boolean, onContacts: () -> Unit, repo: CallsignRepository, log: CallLog, townSpot: suspend (String) -> Spot?, knownMhz: suspend () -> Double?) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<CallsignRecord?>(null) }
     var asOf by remember { mutableStateOf<LocalDate?>(null) }
-    var showLog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CallLogEntry?>(null) }
     val entries by log.entries.collectAsStateWithLifecycle()
     suspend fun find(town: String) = geocodeTown(ctx, town) ?: townSpot(town)
@@ -113,12 +112,16 @@ fun LookupScreen(repo: CallsignRepository, log: CallLog, townSpot: suspend (Stri
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+        if (contacts) Contacts(entries, onEdit = { editing = it }, onMap = { showMap = true }, onAdif = { saveAdif.launch("contacts-${LocalDate.now()}.adi") }, onCsv = {
+            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/csv")
+                .putExtra(Intent.EXTRA_SUBJECT, "Call log").putExtra(Intent.EXTRA_TEXT, log.csv()), "Export call log"))
+        }) else {
         LargeTitle("Lookup")
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Callsign") },
             leadingIcon = { Icon(Icons.Filled.Search, null, tint = HamColors.Secondary) })
         Spacer(Modifier.height(12.dp))
         when {
-            asOf == null -> Text("Import the callsign database in More → Callsigns.", color = HamColors.Secondary)
+            asOf == null -> Text("Import the callsign database in Settings → Callsigns.", color = HamColors.Secondary)
             result != null -> RecordCard(result!!)
             query.length >= 3 -> Text("No active US license for ${query.trim().uppercase()}", color = HamColors.Secondary)
         }
@@ -126,27 +129,29 @@ fun LookupScreen(repo: CallsignRepository, log: CallLog, townSpot: suspend (Stri
             Spacer(Modifier.height(10.dp))
             PrimaryButton("Log contact", onClick = { startLog(result?.call ?: query.trim().uppercase(), result?.name) })
         }
-        GroupLabel("Call log · ${entries.size}") {
-            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                if (entries.isNotEmpty()) TextButton(onClick = { showLog = !showLog }) { Text(if (showLog) "Hide" else "Show") }
-                if (entries.isNotEmpty()) TextButton(onClick = { showMap = true }, modifier = Modifier.padding(start = 6.dp)) { Text("Map") }
-                if (entries.isNotEmpty()) MoreMenu(listOf("Export ADIF" to { saveAdif.launch("contacts-${LocalDate.now()}.adi") }, "Export CSV" to {
-                    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/csv")
-                        .putExtra(Intent.EXTRA_SUBJECT, "Call log").putExtra(Intent.EXTRA_TEXT, log.csv()), "Export call log"))
-                }))
-            }
-        }
-        if (!showLog) entries.firstOrNull()?.let { Text("Last: ${it.call} · ${WHEN.format(Date(it.at))}", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp)) }
-        else Group {
-            entries.forEachIndexed { i, e ->
-                GroupRow(e.call, sub = contactLine(e), first = i == 0, onClick = { editing = e })
-            }
+        entries.firstOrNull()?.let {
+            GroupLabel("Last contact")
+            Group { GroupRow(it.call, sub = contactLine(it), first = true, onClick = { editing = it }) }
         }
         asOf?.let { Text("Callsign data · as of $it", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp)) }
+        }
     }
     if (showMap) ContactMap(entries, "Finding where they were…".takeIf { placing }, onDismiss = { showMap = false }, onEdit = { editing = it })
-    editing?.let { e -> LogSheet(e, town = { withContext(Dispatchers.IO) { runCatching { repo.lookup(e.call)?.town()?.let { find(it) } }.getOrNull() } }, onDismiss = { editing = null }, onSave = { if (it.id == 0L) log.add(it) else log.update(it); editing = null; showLog = true },
+    editing?.let { e -> LogSheet(e, town = { withContext(Dispatchers.IO) { runCatching { repo.lookup(e.call)?.town()?.let { find(it) } }.getOrNull() } }, onDismiss = { editing = null }, onSave = { if (it.id == 0L) log.add(it) else log.update(it); editing = null; onContacts() },
         onDelete = if (e.id != 0L) ({ log.delete(e.id); editing = null }) else null) }
+}
+
+@Composable
+private fun Contacts(entries: List<CallLogEntry>, onEdit: (CallLogEntry) -> Unit, onMap: () -> Unit, onAdif: () -> Unit, onCsv: () -> Unit) {
+    LargeTitle("Contacts") {
+        if (entries.isNotEmpty()) {
+            TextButton(onClick = onMap) { Text("Map") }
+            MoreMenu(listOf("Export ADIF" to onAdif, "Export CSV" to onCsv))
+        }
+    }
+    if (entries.isEmpty()) Text("None yet. Look up a callsign, then tap Log contact.", color = HamColors.Secondary)
+    else Group { entries.forEachIndexed { i, e -> GroupRow(e.call, sub = contactLine(e), first = i == 0, onClick = { onEdit(e) }) } }
+    Spacer(Modifier.height(24.dp))
 }
 
 /** "Dec 29 10:16 AM · 14.250 MHz · SSB · 2,481 mi NE · Sent 5-5" */
