@@ -110,6 +110,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -217,18 +218,21 @@ fun MapScreen(
     val setShips = { on: Boolean -> showShips = on; vm.ships.selected = null; mapPrefs.edit { putBoolean("showShips", on) } }
     var showBalloons by remember { mutableStateOf(mapPrefs.getBoolean("showBalloons", false)) }
     val setBalloons = { on: Boolean -> showBalloons = on; vm.balloons.selected = null; mapPrefs.edit { putBoolean("showBalloons", on) } }
+    var ownBalloons by remember { mutableStateOf(mapPrefs.getBoolean("ownBalloons", false)) }
     val setAircraft = { on: Boolean -> showAircraft = on; vm.aircraft.selected = null; mapPrefs.edit { putBoolean("showAircraft", on) } }
-    val pickFrom = { f: AirFrom -> if (f != AirFrom.Internet) { setShips(false); setBalloons(false) }; if (f != aircraftFrom) { vm.aircraft.reset(); aircraftFrom = f; mapPrefs.edit { putString("aircraftFrom", f.name) } } }
+    val pickFrom = { f: AirFrom -> if (f != AirFrom.Internet) { setShips(false); if (ownBalloons) setBalloons(false) }; if (f != aircraftFrom) { vm.aircraft.reset(); aircraftFrom = f; mapPrefs.edit { putString("aircraftFrom", f.name) } } }
     air?.let { if (aircraftFrom == AirFrom.Internet) AircraftUpdates(it, aircraftEvery) else AircraftListening(it, vm.airReceiver, aircraftFrom, plugged, listenAgain) { here } }
     // One receiver hears planes, ships or balloons, one at a time.
     val ownPlanes = showAircraft && aircraftFrom != AirFrom.Internet
     val ships = vm.ships.takeIf { showShips && !ownPlanes }
-    val balloons = vm.balloons.takeIf { showBalloons && !showShips && !ownPlanes }
-    balloons?.let { BalloonsListening(it, vm.balloonReceiver, listenAgain) }
+    val balloons = vm.balloons.takeIf { showBalloons && !(ownBalloons && (showShips || ownPlanes)) }
+    balloons?.let { if (ownBalloons) BalloonsListening(it, vm.balloonReceiver, listenAgain) else BalloonUpdates(it, vm.sondeHub, vm.aircraft.view) }
+    val pickOwn = { own: Boolean -> if (own != ownBalloons) { ownBalloons = own; vm.balloons.reset(); mapPrefs.edit { putBoolean("ownBalloons", own) }; if (own) { setShips(false); if (aircraftFrom != AirFrom.Internet) setAircraft(false) } } }
+    val seeBalloon = { b: Balloon -> vm.clearFocus(); vm.balloons.selected = b.id; vm.show(b) }
     ships?.let { ShipsListening(it, vm.shipReceiver, listenAgain) { here } }
     val airBar = @Composable { m: Modifier ->
         ships?.let { ShipsBar(it, vm.shipReceiver, here, m) { listenAgain++ } }
-        balloons?.let { BalloonsBar(it, vm.balloonReceiver, here, m, onSee = { b -> vm.clearFocus(); it.selected = b.id; vm.show(b) }) { listenAgain++ } }
+        balloons?.let { if (ownBalloons) BalloonsBar(it, vm.balloonReceiver, here, m, seeBalloon, pickOwn) { listenAgain++ } else HubBar(it, vm.sondeHub, here, m, seeBalloon, pickOwn) }
         if (air != null && aircraftFrom != AirFrom.Internet) ListeningBar(air, vm.airReceiver, aircraftFrom, plugged, here, m, pickFrom) { listenAgain++ }
         else air?.let { AircraftBar(it, aircraftEvery, m, pickFrom) { r -> aircraftEvery = r; mapPrefs.edit().putInt("aircraftSeconds", r).apply() } }
     }
@@ -279,11 +283,11 @@ fun MapScreen(
                 radar = showRadar,
                 onRadar = { showRadar = !showRadar; mapPrefs.edit().putBoolean("showRadar", showRadar).apply() },
                 aircraft = showAircraft,
-                onAircraft = { setAircraft(!showAircraft); if (showAircraft && aircraftFrom != AirFrom.Internet) { setShips(false); setBalloons(false) } },
+                onAircraft = { setAircraft(!showAircraft); if (showAircraft && aircraftFrom != AirFrom.Internet) { setShips(false); if (ownBalloons) setBalloons(false) } },
                 ships = showShips,
-                onShips = { setShips(!showShips); if (showShips) { setBalloons(false); if (aircraftFrom != AirFrom.Internet) setAircraft(false) } },
+                onShips = { setShips(!showShips); if (showShips) { if (ownBalloons) setBalloons(false); if (aircraftFrom != AirFrom.Internet) setAircraft(false) } },
                 balloons = showBalloons,
-                onBalloons = { setBalloons(!showBalloons); if (showBalloons) { setShips(false); if (aircraftFrom != AirFrom.Internet) setAircraft(false) } },
+                onBalloons = { setBalloons(!showBalloons); if (showBalloons && ownBalloons) { setShips(false); if (aircraftFrom != AirFrom.Internet) setAircraft(false) } },
                 onClearTrip = vm::clearTrip.takeIf { trip != null })
         }
         Box(Modifier.padding(pad).fillMaxSize()) {
@@ -327,7 +331,7 @@ fun MapScreen(
                 LocateButton(permitted, Modifier.padding(16.dp)) { lat, lon -> vm.locate(lat, lon) }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp)
                     .background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp)).padding(top = 10.dp)) {
-                    if (plane != null) AircraftCard(plane, here, air.now) else if (ship != null) ShipCard(ship, here, ships.now) else if (balloon != null) BalloonCard(balloon, here, balloons.now)
+                    if (plane != null) AircraftCard(plane, here, air.now) else if (ship != null) ShipCard(ship, here, ships.now) else if (balloon != null) BalloonCard(balloon, here, balloons.now, if (ownBalloons) null else ({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, "https://sondehub.org/${Uri.encode(balloon.title)}".toUri())) } }))
                     IconButton(onClick = { vm.aircraft.selected = null; vm.ships.selected = null; vm.balloons.selected = null }, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 }
             } else (st.nearby.firstOrNull { it.station.id == selectedId }
@@ -584,6 +588,10 @@ private fun StationMap(
                     textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.6f)), textOptional(true)), "aircraft")
                 s.addSource(GeoJsonSource("balloon-paths"))
                 s.addLayerBelow(LineLayer("balloon-paths", "balloon-paths").withProperties(lineColor(hex(ink.amber)), lineWidth(3f), lineOpacity(0.8f)), "aircraft")
+                s.addSource(GeoJsonSource("balloon-ahead"))
+                s.addLayerBelow(LineLayer("balloon-ahead", "balloon-ahead").withProperties(lineColor(hex(ink.amber)), lineWidth(2f), lineDasharray(arrayOf(2f, 2f))), "aircraft")
+                s.addSource(GeoJsonSource("balloon-landing"))
+                s.addLayer(CircleLayer("balloon-landing", "balloon-landing").withProperties(circleRadius(7f), circleColor(hex(ink.background)), circleStrokeWidth(3f), circleStrokeColor(hex(ink.amber))))
                 s.addSource(GeoJsonSource("balloons"))
                 s.addLayer(SymbolLayer("balloons", "balloons").withProperties(
                     iconImage(get("icon")), iconAllowOverlap(true), iconIgnorePlacement(true),
@@ -606,6 +614,11 @@ private fun StationMap(
                 addStringProperty("mmsi", "${it.mmsi}"); addStringProperty("label", it.title); addStringProperty("icon", it.icon.name); addNumberProperty("way", it.way ?: 0.0)
             }
         }))
+    }
+    LaunchedEffect(style, balloons?.shown?.landing) {
+        val l = balloons?.shown?.landing
+        style?.getSourceAs<GeoJsonSource>("balloon-ahead")?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(l?.let { Feature.fromGeometry(LineString.fromLngLats(it.path.map { p -> Point.fromLngLat(p.second, p.first) })) })))
+        style?.getSourceAs<GeoJsonSource>("balloon-landing")?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(l?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })))
     }
     LaunchedEffect(style, balloons, balloons?.balloons) {
         val l = balloons?.balloons.orEmpty()

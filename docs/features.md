@@ -24,6 +24,7 @@ Most pictures use Denver as the location and made-up callsigns for people. For w
   <img src="images/aircraft.jpg" width="230" alt="Live aircraft around Atlanta, with one plane's details">
   <img src="images/aircraft-rate.jpg" width="230" alt="Choosing how often aircraft update, with how long each choice lasts">
   <img src="images/ships.jpg" width="230" alt="Made-up ships in San Francisco Bay, with one ship's details">
+  <img src="images/sondehub.jpg" width="230" alt="A real weather balloon from SondeHub, with its weather and the dashed line to where it should land">
   <img src="images/balloons.jpg" width="230" alt="A made-up weather balloon and its path over the ocean, with its details">
 </p>
 
@@ -46,10 +47,14 @@ the others under **Also at this spot**: tap one to switch to it.
   Turn on **Ships (SDR)** in the filters, or **Listen → Receiver → Ships on the map**. Tap one for its name, type, speed, heading, destination and
   distance. It also shows shore stations, buoys and distress beacons that send their position. It listens only while the map is open. Expect 5 to 40 miles.
   One receiver hears planes, ships or balloons, one at a time. Not for steering or keeping clear of ships. **Not yet tested with a real SDR receiver**, only with simulated signals.
-- **Weather balloons (experimental):** weather services send up balloons twice a day, each with a small transmitter. Turn on **Weather balloons (SDR)** in the
-  filters, or **Listen → Receiver → Weather balloons on the map**. The app searches 400 to 406 MHz with your RTL-SDR, which takes up to half a minute, then follows the
-  first balloon it hears and draws its path. Tap the bar to go to it, or **Next** to look for others. Tap one for its height, how fast it rises or falls, speed, distance and position. The mark stays for 6 hours where
-  it was last heard, to help you look for it; it lands farther on. It reads the Vaisala RS41 and the GRAW DFM-09 and DFM-17, but not the iMet-4 that some US stations fly. **Not yet tested with a real SDR receiver**, only with simulated signals.
+- **Weather balloons:** weather services send up balloons twice a day, and volunteers' receivers share them on [SondeHub](https://sondehub.org/). Turn on **Weather balloons**
+  in the filters to see those within about 500 miles of the middle of the map, from the last 3 hours. Tap one for the temperature, humidity, air pressure and wind where it is
+  (not every kind sends all of them), its height, and when and where it should land, with a dashed line to the spot. Landing predictions take a minute or two to come in and can be miles off.
+  Needs internet. The list is loaded once, then follows SondeHub's live feed while the map is open.
+- **Weather balloons from your own receiver (experimental):** tap the button on the balloon bar and choose **My receiver**, or use **Listen → Receiver → Weather balloons on the map**. The app searches
+  400 to 406 MHz with your RTL-SDR, which takes up to half a minute, then follows the first balloon it hears and draws its path, with no internet. Tap the bar to go to it, or **Next** to look for others.
+  The mark stays for 6 hours where it was last heard; it lands farther on. This way shows height, speed and position, not temperature or humidity. It reads the Vaisala RS41 and the GRAW DFM-09 and
+  DFM-17, but not the iMet-4 that some US stations fly. **Not yet tested with a real SDR receiver**, only with simulated signals.
 - **Offline maps:** save an area in **Settings → Maps**, or import a topo map from the free T.REX Map Server.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
 

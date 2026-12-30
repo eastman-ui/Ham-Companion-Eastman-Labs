@@ -115,8 +115,13 @@ class MapViewModel(
     private var fittedOnce = false
     /** True once anything has asked the map to move (a fix, Locate, See on map, a trip); the map then skips its own start-up jump. */
     var hasCameraTarget = false; private set
-    /** Moves the map to [b], close enough to see its path. */
-    fun show(b: Balloon) = move(MapArea("Balloon", b.fix.lat - 0.12, b.fix.lon - 0.15, b.fix.lat + 0.12, b.fix.lon + 0.15))
+    /** Moves the map to [b] and where it should land. */
+    fun show(b: Balloon) {
+        val all = listOf(b.fix.lat to b.fix.lon) + listOfNotNull(b.landing?.let { it.lat to it.lon }); val lats = all.map { it.first }; val lons = all.map { it.second }
+        // The card covers the lower half of the map, so the balloon goes in the upper half.
+        val tall = maxOf(lats.max() - lats.min() + 0.24, (lons.max() - lons.min()) * 0.8)
+        move(MapArea("Balloon", lats.min() - 0.12 - tall * 1.3, lons.min() - 0.15, lats.max() + 0.12 + tall * 0.4, lons.max() + 0.15))
+    }
     private fun move(a: MapArea) { hasCameraTarget = true; viewModelScope.launch { cameraMoves.send(a) } }
 
     fun onLocation(lat: Double, lon: Double) {
@@ -166,6 +171,7 @@ class MapViewModel(
     val ships = ShipState()
     val shipReceiver = com.eastmanlabs.hamcompanion.sdr.ShipReceiver()
     val balloons = BalloonState()
+    val sondeHub = SondeHub()
     val balloonReceiver = com.eastmanlabs.hamcompanion.sdr.BalloonReceiver()
     val selectedId = MutableStateFlow<String?>(null)
 

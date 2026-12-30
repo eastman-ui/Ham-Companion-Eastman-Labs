@@ -68,7 +68,7 @@ class SondeTest {
             for (i in 1000 until 1100) b[i] = !b[i] // 13 bytes spoiled, in both halves
             assertEquals(0, Rs41.read(b) { got = it }); val f = got!!
             assertEquals("X1234567", f.serial); assertEquals(39.75, f.lat, 1e-6); assertEquals(-104.9, f.lon, 1e-6); assertEquals(12_000.0, f.meters, 0.1)
-            assertEquals(5.0, f.climb, 0.03); assertEquals(20.0, f.speed, 0.03); assertEquals(90.0, f.course, 0.1)
+            assertEquals(5.0, f.climb!!, 0.03); assertEquals(20.0, f.speed!!, 0.03); assertEquals(90.0, f.course!!, 0.1)
         }
         // From the published description of a real frame.
         assertEquals(listOf(0x10, 0xb6, 0xca, 0x11, 0x22, 0x96, 0x12, 0xf8), Rs41.HEADER.chunked(8).map { it.reversed().toInt(2) })
@@ -77,7 +77,7 @@ class SondeTest {
     @Test fun readsDfmFrames() {
         val l = ArrayList<BalloonFix>(); val d = Dfm { l += it }; dfmFrames().chunked(560).forEach { b -> d.read(FloatArray(560) { if (b[it] != (it / 2 == 100)) 1f else -1f }) }
         assertTrue("${l.size}", l.size >= 2); val f = l.last(); assertEquals(39.75, f.lat, 1e-6); assertEquals(-104.9, f.lon, 1e-6); assertEquals(12_000.0, f.meters, 0.01)
-        assertEquals(5.0, f.climb, 0.0); assertEquals(20.0, f.speed, 0.0); assertEquals(90.0, f.course, 0.0); assertEquals("23012345", f.serial); assertEquals("GRAW DFM-17", f.model)
+        assertEquals(5.0, f.climb!!, 0.0); assertEquals(20.0, f.speed!!, 0.0); assertEquals(90.0, f.course!!, 0.0); assertEquals("23012345", f.serial); assertEquals("GRAW DFM-17", f.model)
         val rnd = Random(3); var made = 0; val e = Dfm { made++ }; repeat(100_000) { e.read(FloatArray(560) { rnd.nextFloat() }) }; assertEquals("noise is no balloon", 0, made)
     }
 

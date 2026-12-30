@@ -52,7 +52,7 @@ class BalloonsTest {
 
     @Test fun cardSaysWhatIsKnown() {
         val b = Balloon(1, up, 403_502_300, 0, 5, listOf(39.75 to -104.9), 12_000.0)
-        assertEquals(listOf("Vaisala RS41 · 403.50 MHz", "39,370 ft · rising 980 ft a minute", "45 mph · heading E", "6.9 mi N of you", "39.75000, -104.90000 · 5 s ago"), balloonLines(b, 39.65 to -104.9, 5_000))
+        assertEquals(listOf("Vaisala RS41 · 403.50 MHz", "39,370 ft · rising 980 ft a minute", "Wind 45 mph from the W", "6.9 mi N of you", "39.75000, -104.90000 · 5 s ago"), balloonLines(b, 39.65 to -104.9, 5_000))
         val l = balloonLines(b.copy(fix = up.copy(meters = 1000.0, climb = -10.0), highest = 30_000.0), null, 90_000)
         assertTrue("$l", "Burst near 98,000 ft" in l && l.last().startsWith("Signal lost") && l[1] == "3,281 ft · falling 1,970 ft a minute")
         for (d in listOf(true, false)) assertEquals(56, balloonBitmap(d, HamColors.onMap, Density(2f)).width)
@@ -66,14 +66,14 @@ class BalloonsTest {
     }
 
     @Test fun barIsMarkedExperimental() {
-        rule.setContent { BalloonsBar(BalloonState(), BalloonReceiver(), null, onSee = {}) {} }
+        rule.setContent { BalloonsBar(BalloonState(), BalloonReceiver(), null, onSee = {}, onOwn = {}) {} }
         rule.onNodeWithText("Plug in your receiver.").assertIsDisplayed(); rule.onNodeWithText("403 MHz · experimental").assertIsDisplayed()
         rule.onNodeWithContentDescription("About Weather balloons").performClick(); rule.onNodeWithText(UNTESTED, substring = true).assertIsDisplayed()
     }
 
     @Test fun leadsToABalloonFarAway() {
         val b = Balloon(1, up, 403_500_000, 0, 5, listOf(39.75 to -104.9), 12_000.0); var seen: Balloon? = null
-        rule.setContent { BalloonsBar(BalloonState { 0 }.apply { heard(listOf(b)) }, BalloonReceiver(), 39.65 to -104.9, onSee = { seen = it }) {} }
+        rule.setContent { BalloonsBar(BalloonState { 0 }.apply { heard(listOf(b)) }, BalloonReceiver(), 39.65 to -104.9, onSee = { seen = it }, onOwn = {}) {} }
         rule.onNodeWithText("6.9 mi N. Tap to see it").performClick(); assertEquals(b, seen)
     }
 
@@ -87,6 +87,6 @@ class BalloonsTest {
     @Test fun switchedFromTheMenu() {
         var on = false; assertFalse(on)
         rule.setContent { FilterMenuButton(AVAILABLE_KINDS, AVAILABLE_KINDS, Band.entries.toSet(), {}, {}, balloons = on, onBalloons = { on = true }) }
-        rule.onNodeWithContentDescription("Map filters").performClick(); rule.onNodeWithText("Weather balloons (SDR)").performScrollTo().performClick(); assertTrue(on)
+        rule.onNodeWithContentDescription("Map filters").performClick(); rule.onNodeWithText("Weather balloons").performScrollTo().performClick(); assertTrue(on)
     }
 }

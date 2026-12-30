@@ -13,7 +13,7 @@ import kotlin.math.sqrt
 // Written from published descriptions of two kinds that are common in the US, the Vaisala RS41 and the GRAW DFM.
 
 /** Where a balloon says it is. Heights in meters, speeds in meters a second. */
-data class BalloonFix(val model: String, val serial: String?, val lat: Double, val lon: Double, val meters: Double, val climb: Double, val speed: Double, val course: Double)
+data class BalloonFix(val model: String, val serial: String?, val lat: Double, val lon: Double, val meters: Double, val climb: Double?, val speed: Double?, val course: Double?)
 
 /**
  * Finds frames in a signal that switches between two tones, from how fast it turns at each sample. Frames start with [header].

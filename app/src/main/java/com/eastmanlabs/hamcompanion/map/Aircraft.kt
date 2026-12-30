@@ -375,7 +375,7 @@ internal fun planeBitmap(glyph: VectorPainter, fill: Color, edge: Color, density
     return img.asAndroidBitmap()
 }
 
-/** Turns on aircraft from the user's own receiver, so the map opens showing them. Ships give way: a receiver hears one of the two. */
-fun showOwnAircraft(ctx: android.content.Context, plugged: Boolean) = ctx.getSharedPreferences("map", android.content.Context.MODE_PRIVATE).edit {
-    putBoolean("showAircraft", true); putBoolean("showShips", false); putBoolean("showBalloons", false); putString("aircraftFrom", (if (plugged) AirFrom.Usb else AirFrom.Network).name)
-}
+/** Turns on aircraft from the user's own receiver, so the map opens showing them. What else uses the receiver gives way. */
+fun showOwnAircraft(ctx: android.content.Context, plugged: Boolean) { val p = ctx.getSharedPreferences("map", android.content.Context.MODE_PRIVATE); p.edit {
+    putBoolean("showAircraft", true); putBoolean("showShips", false); if (p.getBoolean("ownBalloons", false)) putBoolean("showBalloons", false); putString("aircraftFrom", (if (plugged) AirFrom.Usb else AirFrom.Network).name)
+} }
