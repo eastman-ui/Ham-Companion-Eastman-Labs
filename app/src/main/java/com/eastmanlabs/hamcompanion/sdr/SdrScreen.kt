@@ -153,7 +153,7 @@ internal fun tapped(hz: Long, x: Float, step: Int): Long = ((hz + ((x - 0.5) * 2
 
 /** Listen → Receiver. Opening another page stops it, so aircraft and APRS can have the receiver; locking the phone doesn't. [onAircraft] gets whether one is plugged in. */
 @Composable
-fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>?, onAircraft: (Boolean) -> Unit, onAprs: () -> Unit) {
+fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>?, onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onAprs: () -> Unit) {
     val vm: SdrViewModel = viewModel()
     val activity = LocalActivity.current
     val owner = LocalLifecycleOwner.current
@@ -174,13 +174,13 @@ fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>
             askToNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    ReceiverPage(vm.radio, queries, location, vm::stop, vm::takeSound, vm::connectUsb, onAircraft, onAprs)
+    ReceiverPage(vm.radio, queries, location, vm::stop, vm::takeSound, vm::connectUsb, onAircraft, onShips, onAprs)
 }
 
 @Composable
 internal fun ReceiverPage(
     radio: SdrRadio, queries: StationQueries, location: () -> Pair<Double, Double>?, onStop: () -> Unit, onSound: () -> Unit, onUsb: () -> Unit,
-    onAircraft: (Boolean) -> Unit, onAprs: () -> Unit,
+    onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onAprs: () -> Unit,
 ) {
     val view = LocalView.current
     DisposableEffect(radio.link) { view.keepScreenOn = radio.link == SdrLink.On; onDispose { view.keepScreenOn = false } }
@@ -192,13 +192,13 @@ internal fun ReceiverPage(
         }
         Text(when (radio.link) { SdrLink.Off -> "Not connected"; SdrLink.Connecting -> "Connecting…"; SdrLink.On -> "Connected · ${radio.tuner?.name}" }, color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-            if (radio.link == SdrLink.On) Listening(radio, queries, location, onSound) else Connect(radio, onUsb, onAircraft, onAprs)
+            if (radio.link == SdrLink.On) Listening(radio, queries, location, onSound) else Connect(radio, onUsb, onAircraft, onShips, onAprs)
         }
     }
 }
 
 @Composable
-private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) -> Unit, onAprs: () -> Unit) {
+private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onAprs: () -> Unit) {
     val ctx = LocalContext.current
     val plugged = pluggedName()
     var address by rememberSaveable { mutableStateOf(radio.host) }
@@ -232,6 +232,7 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) ->
         GroupRow("FT8 stations", sub = if (ft8) "Ready. It starts on FT8 when you connect above" else "Who's on the air, how far away, on a map", first = true, onClick = { radio.pickBand(SdrBand.Ft8) })
         GroupRow("JS8 messages", sub = if (isJs8(radio.hz, radio.mode)) "Ready. It starts on JS8 when you connect above" else "Short typed messages between stations", onClick = { radio.tune(JS8_SDR.first { it.first == "10 m" }.second, SdrMode.Ssb) })
         GroupRow("Aircraft on the map", sub = "Planes your own receiver hears on 1090 MHz", onClick = { onAircraft(plugged != null) })
+        GroupRow("Ships on the map", sub = "Boats and ships near water, on 162 MHz", onClick = onShips)
         GroupRow("APRS stations", sub = "Turn on SDR there. It keeps listening with the screen off", onClick = onAprs)
     }
     if (getDriver) AlertDialog(onDismissRequest = { getDriver = false }, title = { Text("Get the SDR driver app") },

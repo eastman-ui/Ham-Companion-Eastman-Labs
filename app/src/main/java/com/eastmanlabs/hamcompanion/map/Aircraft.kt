@@ -59,7 +59,7 @@ import com.eastmanlabs.hamcompanion.sdr.AirReceiver
 import com.eastmanlabs.hamcompanion.sdr.SdrLink
 import com.eastmanlabs.hamcompanion.sdr.TRIED
 import com.eastmanlabs.hamcompanion.sdr.networkReceiver
-import com.eastmanlabs.hamcompanion.sdr.startAircraft
+import com.eastmanlabs.hamcompanion.sdr.startListening
 import com.eastmanlabs.hamcompanion.station.USER_AGENT
 import com.eastmanlabs.hamcompanion.ui.GroupLabel
 import com.eastmanlabs.hamcompanion.ui.Tag
@@ -234,7 +234,7 @@ fun AircraftListening(air: AircraftState, receiver: AirReceiver, from: AirFrom, 
     val where by rememberUpdatedState(me)
     LaunchedEffect(air, receiver, from, plugged, again, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val stop = startAircraft(ctx, receiver, from)
+            val stop = startListening(ctx, receiver, from)
             view.keepScreenOn = true
             try { while (true) { air.heard(receiver.list(where())); delay(2_000) } } finally { stop(); view.keepScreenOn = false }
         }
@@ -242,19 +242,19 @@ fun AircraftListening(air: AircraftState, receiver: AirReceiver, from: AirFrom, 
 }
 
 /** The bar's first line while listening with the user's own receiver, and whether it's a warning. */
-internal fun listeningStatus(count: Int, messages: Long, link: SdrLink, error: String?, ready: Boolean, heardFor: Long): Pair<String, Boolean> = when {
+internal fun listeningStatus(count: Int, messages: Long, link: SdrLink, error: String?, ready: Boolean, heardFor: Long, one: String = "aircraft", many: String = one, all: String = "Planes", patienceMs: Long = 15_000): Pair<String, Boolean> = when {
     error != null -> error to true
     link == SdrLink.Connecting -> "Starting your receiver…" to false
     link == SdrLink.Off -> (if (ready) "Waiting for your receiver…" else "Plug in your receiver.") to !ready
-    messages == 0L && heardFor > 15_000 -> "Nothing heard yet. Move the antenna to a window or outside." to true
+    messages == 0L && heardFor > patienceMs -> "Nothing heard yet. Move the antenna to a window or outside." to true
     messages == 0L -> "Listening…" to false
-    count == 0 -> "Planes heard, waiting for positions" to false
-    else -> "$count aircraft heard" to false
+    count == 0 -> "$all heard, waiting for positions" to false
+    else -> "$count ${if (count == 1) one else many} heard" to false
 }
 
 /** "120 messages · farthest 82 mi" */
-internal fun listeningDetail(messages: Long, planes: List<Aircraft>, me: Pair<Double, Double>?): String =
-    listOfNotNull(String.format(Locale.US, "%,d messages", messages), me?.let { (la, lo) -> planes.maxOfOrNull { distanceMiles(la, lo, it.lat, it.lon) }?.let { "farthest ${it.roundToInt()} mi" } }).joinToString(" · ")
+internal fun listeningDetail(messages: Long, at: List<Pair<Double, Double>>, me: Pair<Double, Double>?): String =
+    listOfNotNull(String.format(Locale.US, "%,d messages", messages), me?.let { (la, lo) -> at.maxOfOrNull { distanceMiles(la, lo, it.first, it.second) }?.let { "farthest ${it.roundToInt()} mi" } }).joinToString(" · ")
 
 @Composable
 fun ListeningBar(air: AircraftState, receiver: AirReceiver, from: AirFrom, plugged: String?, me: Pair<Double, Double>?, modifier: Modifier = Modifier, onFrom: (AirFrom) -> Unit, onAgain: () -> Unit) {
@@ -265,7 +265,7 @@ fun ListeningBar(air: AircraftState, receiver: AirReceiver, from: AirFrom, plugg
         IconButton(onClick = { picking = true }) { Icon(Icons.Filled.SettingsInputAntenna, contentDescription = "Where aircraft come from", tint = HamColors.Text) }
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
-            if (receiver.link == SdrLink.On) Text(listeningDetail(receiver.messages, air.aircraft, me), color = HamColors.Secondary, fontSize = 11.sp)
+            if (receiver.link == SdrLink.On) Text(listeningDetail(receiver.messages, air.aircraft.map { it.lat to it.lon }, me), color = HamColors.Secondary, fontSize = 11.sp)
             Text("Your receiver · 1090 MHz · experimental", color = HamColors.Secondary, fontSize = 10.sp)
         }
         if (receiver.error != null) TextButton(onClick = onAgain) { Text("Retry") }
@@ -375,7 +375,7 @@ internal fun planeBitmap(glyph: VectorPainter, fill: Color, edge: Color, density
     return img.asAndroidBitmap()
 }
 
-/** Turns on aircraft from the user's own receiver, so the map opens showing them. */
+/** Turns on aircraft from the user's own receiver, so the map opens showing them. Ships give way: a receiver hears one of the two. */
 fun showOwnAircraft(ctx: android.content.Context, plugged: Boolean) = ctx.getSharedPreferences("map", android.content.Context.MODE_PRIVATE).edit {
-    putBoolean("showAircraft", true); putString("aircraftFrom", (if (plugged) AirFrom.Usb else AirFrom.Network).name)
+    putBoolean("showAircraft", true); putBoolean("showShips", false); putString("aircraftFrom", (if (plugged) AirFrom.Usb else AirFrom.Network).name)
 }

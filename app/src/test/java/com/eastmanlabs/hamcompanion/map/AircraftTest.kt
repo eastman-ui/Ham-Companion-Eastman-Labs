@@ -83,7 +83,7 @@ class AircraftTest {
         assertEquals("Plug in your receiver." to true, t(0, 0, SdrLink.Off, ready = false)); assertEquals("The receiver disconnected." to true, t(3, 9, SdrLink.Off, "The receiver disconnected."))
         assertEquals("Listening…" to false, t(0, 0)); assertTrue(t(0, 0, forMs = 20_000).second); assertEquals("2 aircraft heard" to false, t(2, 50))
         val l = parseAircraft(json, now)
-        assertEquals("1,234 messages · farthest 263 mi", listeningDetail(1234, l, 39.74 to -104.99)); assertEquals("0 messages", listeningDetail(0, emptyList(), 39.0 to -105.0))
+        assertEquals("1,234 messages · farthest 263 mi", listeningDetail(1234, l.map { it.lat to it.lon }, 39.74 to -104.99)); assertEquals("0 messages", listeningDetail(0, emptyList(), 39.0 to -105.0))
     }
 
     @Test fun changingTheSourceStartsOver() = runBlocking {

@@ -23,6 +23,7 @@ Most pictures use Denver as the location and made-up callsigns for people. For w
   <img src="images/weather-radar.jpg" width="230" alt="Weather radar drawn over the map">
   <img src="images/aircraft.jpg" width="230" alt="Live aircraft around Atlanta, with one plane's details">
   <img src="images/aircraft-rate.jpg" width="230" alt="Choosing how often aircraft update, with how long each choice lasts">
+  <img src="images/ships.jpg" width="230" alt="Made-up ships in San Francisco Bay, with one ship's details">
 </p>
 
 Shows repeaters, GMRS, DMR, Winlink gateways, packet BBSes and nodes, APRS stations and airports. Tap one for its
@@ -40,6 +41,10 @@ the others under **Also at this spot**: tap one to switch to it.
 - **Aircraft from your own receiver (experimental):** with an RTL-SDR you can hear planes yourself on 1090 MHz, with no internet or daily limit. Turn on
   Aircraft, tap the button beside the count and choose **My receiver**. It listens only while the map is open. An antenna made for 1090 MHz,
   up high or by a window, hears much farther. **Experimental: tried with one real receiver**, a NooElec plugged into a phone.
+- **Ships from your own receiver (experimental):** with an RTL-SDR near the water you can hear ships and boats yourself on 162 MHz (AIS), with no internet.
+  Turn on **Ships (SDR)** in the filters, or **Listen → Receiver → Ships on the map**. Tap one for its name, type, speed, heading, destination and
+  distance. It also shows shore stations, buoys and distress beacons that send their position. It listens only while the map is open. Expect 5 to 40 miles.
+  One receiver hears planes or ships, not both at once. Not for steering or keeping clear of ships. **Not yet tested with a real SDR receiver**, only with simulated signals.
 - **Offline maps:** save an area in **Settings → Maps**, or import a topo map from the free T.REX Map Server.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
 
@@ -225,8 +230,8 @@ a pin on the map to set the location.
 **Locking the phone or opening another app** doesn't stop the sound. A notification shows the frequency and has a **Stop** button. The phone
 keeps working with the screen off, so this uses more battery. Tried with a NooElec receiver on one phone, locked for two minutes.
 
-Opening another page in Ham Companion stops listening, because only one of them can use the receiver at a time. The same receiver can also show [aircraft on the map](#map) and [APRS stations](#aprs):
-both are listed on the page before you connect.
+Opening another page in Ham Companion stops listening, because only one of them can use the receiver at a time. The same receiver can also show [aircraft and ships on the map](#map) and [APRS stations](#aprs):
+they are listed on the page before you connect.
 
 ## HF conditions
 
