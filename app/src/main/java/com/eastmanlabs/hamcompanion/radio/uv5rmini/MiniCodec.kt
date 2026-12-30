@@ -13,6 +13,7 @@ import com.eastmanlabs.hamcompanion.radio.RadioModel
 import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
 import com.eastmanlabs.hamcompanion.radio.TxBand
 import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.gmrsTransmit
 import com.eastmanlabs.hamcompanion.station.Tone
 import java.util.Locale
 
@@ -125,7 +126,7 @@ class MiniChannel(val index: Int, val bytes: ByteArray) : RadioChannel {
         }
         val rx = Math.round(s.outputMhz * 1e6)
         val tx = Math.round(s.inputMhz * 1e6)
-        val txOn = !txDisable && miniHamTx(tx)
+        val txOn = !txDisable && (miniHamTx(tx) || s.gmrsTransmit)
         miniBcd(rx).copyInto(b, 0)
         if (txOn) miniBcd(tx).copyInto(b, 4) else b.fill(0xFF.toByte(), 4, 8)
         putWord(b, 8, miniToneWord(s.rxTone))

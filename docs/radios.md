@@ -67,7 +67,7 @@ This is the simplest radio to use: channels, APRS, Winlink and packet all run on
   empty slot, and put the radio back when they finish. Switching from the packet terminal was seen working on a real
   radio. Switching from Winlink wasn't tried yet.
 - Channel names hold 10 characters. The radio has a fixed number of groups.
-- GMRS channels are written receive only, because the UV-Pro isn't certified for GMRS transmit.
+- GMRS channels are written receive only unless you turn on **Transmit on GMRS**. See [GMRS channels](#gmrs-channels).
 
 ## Radtel RT-950 Pro
 
@@ -210,12 +210,26 @@ another zone or group and add again from a different spot.
 
 The app decides what goes on the radio like this:
 
-- Channels outside the ham bands, or outside the radio's transmit bands, are written **receive only**. That includes GMRS, FRS, MURS, marine, NOAA
-  weather, public safety and airband.
+- Channels outside the ham bands, or outside the radio's transmit bands, are written **receive only**. That includes FRS, MURS, marine, NOAA
+  weather, public safety and airband, and GMRS unless you turn its transmit on.
 - DMR, YSF, NXDN and other digital voice channels are left out, because these radios can't use them this way.
 - Airband needs a radio that takes AM channels: the RT-950 Pro on Ferrite or Hiram, or the UV-5R Mini.
 
 You're responsible for transmitting only where your license allows.
+
+### GMRS channels
+
+The **FRS / GMRS** set has channels 1 to 22, plus **15R to 22R** for repeaters: the same receive frequency, with transmit
+5 MHz higher. Most GMRS repeaters also need a tone. Tap the channel on the radio to set it.
+
+GMRS channels are receive only until you turn on **Transmit on GMRS**. The switch is in **+ Add channels**, and also shows when you
+tap a GMRS channel in your list or edit one on the radio.
+
+- The FCC requires a GMRS license, and a radio certified for GMRS. The UV-Pro, RT-950 Pro, UV-5R Mini and DM-32UV are
+  not certified for it. Turning the switch on is your choice and your responsibility.
+- Channels 8 to 14 stay receive only. They are limited to half a watt, and the app writes channels at high power.
+- Channels 1 to 7 are limited to 5 watts. Lower the power on the radio if yours can go higher.
+- The switch sets up the channel. A radio whose own settings block those frequencies still won't transmit there.
 
 ## Before you write to a radio
 

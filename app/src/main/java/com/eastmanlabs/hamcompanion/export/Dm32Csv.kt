@@ -1,11 +1,10 @@
 package com.eastmanlabs.hamcompanion.export
 
 import com.eastmanlabs.hamcompanion.staging.savedReceiveOnly
-import com.eastmanlabs.hamcompanion.station.Band
 import com.eastmanlabs.hamcompanion.station.Station
-import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.station.Tone
-import com.eastmanlabs.hamcompanion.station.bandOf
+import com.eastmanlabs.hamcompanion.station.gmrsTransmit
+import com.eastmanlabs.hamcompanion.station.isGmrs
 import java.util.Locale
 
 const val DM32_NAME_MAX = 16
@@ -36,8 +35,8 @@ private fun inDm32Range(m: Double) = m in 136.0..174.0 || m in 400.0..480.0
 private fun dm32Problems(s: Station) = buildList {
     if (!inDm32Range(s.outputMhz) || !inDm32Range(s.inputMhz)) add("Out of DM-32UV range")
     if (!s.mode.equals("FM", ignoreCase = true)) add("Digital mode (${s.mode.uppercase()}) — analog only")
-    if (s.kind == StationKind.Gmrs || bandOf(s.outputMhz) == Band.Gmrs) add("GMRS transmit not allowed on DM-32UV")
-    if (s.savedReceiveOnly) add("Receive only — this export can't keep it from transmitting")
+    if (s.isGmrs) { if (!s.gmrsTransmit) add("GMRS transmit is off, and this export can't keep a channel from transmitting") }
+    else if (s.savedReceiveOnly) add("Receive only — this export can't keep it from transmitting")
 }
 
 fun dm32Csv(channels: List<Channel>): ExportResult {

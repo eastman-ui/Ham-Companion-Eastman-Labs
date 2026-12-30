@@ -68,7 +68,7 @@ class ChannelPlanTest {
         val p = ChannelPlan(snap)
         p.place(0, Channel("WRAA1G", rpt("WRAA123", 462.675, input = 467.675, kind = StationKind.Gmrs)), 0, 1, null)
         val c = p.changes.single()
-        assertTrue(c.after.txDisabled); assertEquals("receive only — the UV-Pro isn't certified for GMRS transmit", c.note)
+        assertTrue(c.after.txDisabled); assertEquals(NOTE_GMRS, c.note)
     }
 
     @Test fun outOfBandReceiveOnly() {
@@ -157,7 +157,7 @@ class ChannelPlanTest {
         val gmrs = Channel("GMRS", rpt("WRAA", 462.675, input = 467.675, kind = StationKind.Gmrs))
         assertTrue(mini.place(0, gmrs, 0, 0, null).isSuccess)
         assertTrue(mini.changes.single().after.txDisabled)
-        assertEquals(NOTE_GMRS_MINI, mini.changes.single().note)
+        assertEquals(NOTE_GMRS, mini.changes.single().note)
         assertEquals("Out of UV-5R Mini range", mini.blocker(Channel("UHF", rpt("X", 223.5, input = 223.5))))
     }
 }

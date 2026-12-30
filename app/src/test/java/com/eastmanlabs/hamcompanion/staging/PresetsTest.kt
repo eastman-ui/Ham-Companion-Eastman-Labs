@@ -21,7 +21,7 @@ class PresetsTest {
 
     @Test fun counts() {
         assertEquals(5, set("MURS").size)
-        assertEquals(22, set("FRS / GMRS").size)
+        assertEquals(30, set("FRS / GMRS").size)
         assertEquals(7, set("NOAA weather").size)
     }
 
@@ -63,5 +63,13 @@ class PresetsTest {
         }
     }
 
-    @Test fun allSimplex() = all.flatMap { it.channels }.forEach { assertEquals(it.station.outputMhz, it.station.inputMhz, 0.0) }
+    /** 47 CFR 95.1763(c): repeaters listen exactly 5 MHz above channels 15 to 22. */
+    @Test fun gmrsRepeaterPairs() {
+        val pairs = set("FRS / GMRS").filter { it.name.endsWith("R") }
+        assertEquals((15..22).map { "GMRS${it}R" }, pairs.map { it.name })
+        assertEquals((0..7).map { 467.55 + it * 0.025 }.map { Math.round(it * 1e4) }, pairs.map { Math.round(it.station.inputMhz * 1e4) })
+        pairs.forEach { p -> assertEquals(set("FRS / GMRS").first { it.name == p.name.dropLast(1) }.station.outputMhz, p.station.outputMhz, 0.0) }
+    }
+
+    @Test fun allSimplex() = all.flatMap { it.channels }.filterNot { it.name.matches(Regex("GMRS\\d+R")) }.forEach { assertEquals(it.station.outputMhz, it.station.inputMhz, 0.0) }
 }

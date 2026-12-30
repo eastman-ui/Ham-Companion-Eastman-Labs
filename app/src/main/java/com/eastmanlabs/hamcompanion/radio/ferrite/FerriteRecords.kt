@@ -6,6 +6,7 @@ import com.eastmanlabs.hamcompanion.radio.ChannelSound
 import com.eastmanlabs.hamcompanion.radio.RadioChannel
 import com.eastmanlabs.hamcompanion.radio.rt950.rtHamTx
 import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.gmrsTransmit
 import com.eastmanlabs.hamcompanion.station.Tone
 import java.util.Locale
 
@@ -71,7 +72,7 @@ class FerriteChannel(val number: Int?, val bytes: ByteArray?, val zone: Int) : R
         val b = bytes?.copyOf() ?: ByteArray(FE_CHANNEL_LEN).also { it[35] = 10; it[36] = 10 } // 12.5 kHz step, radio's squelch
         val rx = Math.round(s.outputMhz * 1e6)
         val tx = Math.round(s.inputMhz * 1e6)
-        val txOn = !txDisable && rtHamTx(tx)
+        val txOn = !txDisable && (rtHamTx(tx) || s.gmrsTransmit)
         b.put32(4, (rx / 10).toInt())
         b.putName(8, feName(name))
         val narrow = s.notes?.contains("Narrow FM") == true

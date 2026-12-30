@@ -8,6 +8,7 @@ import com.eastmanlabs.hamcompanion.radio.ChannelSound
 import com.eastmanlabs.hamcompanion.radio.RadioChannel
 import com.eastmanlabs.hamcompanion.radio.RadioError
 import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.gmrsTransmit
 import com.eastmanlabs.hamcompanion.station.Tone
 import java.util.Locale
 
@@ -130,7 +131,7 @@ class Rt950Channel(val index: Int, val bytes: ByteArray) : RadioChannel {
     override fun withStation(s: Station, name: String, txDisable: Boolean, slot: Int): RadioChannel {
         val b = if (!isEmpty) bytes.copyOf() else ByteArray(RT_CH_SIZE) { 0xFF.toByte() }.also { it.fill(0, 12, 16) }
         val tx = Math.round(s.inputMhz * 1e6)
-        val txOn = !txDisable && rtHamTx(tx)
+        val txOn = !txDisable && (rtHamTx(tx) || s.gmrsTransmit)
         bcd(Math.round(s.outputMhz * 1e6)).copyInto(b, 0)
         bcd(if (txOn) tx else null).copyInto(b, 4)
         toneBytes(s.rxTone).copyInto(b, 8)
