@@ -17,6 +17,8 @@ const val WINLINK_SNAPSHOT_URL = "https://raw.githubusercontent.com/la5nta/pat/m
 /** Kinds with an offline data source. APRS digis/iGates have none (no static list exists) — they come with live APRS in part 2. */
 val AVAILABLE_KINDS = setOf(StationKind.Repeater, StationKind.Gmrs, StationKind.Dmr, StationKind.WinlinkGateway, StationKind.PacketBbs, StationKind.Airport) + APRS_KINDS
 
+/** Winlink's whole gateway list as last downloaded, kept for its HF gateways. */
+const val HF_GATEWAY_FILE = "winlink-gateways.json.gz"
 const val USER_AGENT = "HamCompanion/${com.eastmanlabs.hamcompanion.BuildConfig.VERSION_NAME} (Android ham radio app)"
 
 const val RADIOID_REPEATERS_URL = "https://radioid.net/static/rptrs.json"
@@ -94,8 +96,13 @@ class StationRepository(private val dao: StationDao, private val filesDir: java.
         val conn = open(WINLINK_SNAPSHOT_URL)
         try {
             if (conn.responseCode != 200) throw IOException("Winlink list returned HTTP ${conn.responseCode}")
-            val stations = GZIPInputStream(conn.inputStream.buffered()).use { parseWinlinkGateways(it) }
+            val list = conn.inputStream.use { it.readBytes() }
+            val stations = GZIPInputStream(list.inputStream()).use { parseWinlinkGateways(it) }
             if (stations.isEmpty()) throw IOException("Winlink list was empty")
+            filesDir?.let { dir ->
+                val new = java.io.File(dir, "$HF_GATEWAY_FILE.new").apply { writeBytes(list) }
+                if (!new.renameTo(java.io.File(dir, HF_GATEWAY_FILE))) throw IOException("the gateway list couldn't be saved")
+            }
             storeWinlinkIfNewer(stations)
         } finally {
             conn.disconnect()

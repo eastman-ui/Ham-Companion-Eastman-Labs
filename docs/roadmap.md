@@ -27,6 +27,11 @@ These are in the app but haven't been proven on the air. Reports from real radio
   default height, and trees would still be missing, so results would stay estimates.
 - **Satellite passes:** when FM satellites come over, with the frequencies ready to add to a radio.
 
+## HF
+
+- **Try Winlink on HF with a real (tr)uSDX.** The app can send mail through the separate XARA modem app, but this hasn't been on the air yet.
+- **Build the modem in,** so Winlink on HF needs one app, and tune the radio to the gateway from the app.
+
 ## SDR receiver (experimental)
 
 - **Test it with real SDR receivers.** NOAA weather, APRS and aircraft have worked with one NooElec receiver plugged into a phone. FT8 and network receivers haven't been tried yet, and other receivers would be good to hear about.

@@ -29,6 +29,12 @@ class WinlinkViewModelTest {
         assertTrue(p.canConnect)
     }
 
+    @Test fun hfPromptNamesTheDialFrequencyAndSaysItTransmits() {
+        val p = vm().connectPrompt(ConnectTarget.Hf(HfGateway("W1AW", 7_101_000, 2300, 41.7, -72.7, "00-23")))
+        assertTrue(p.text, p.text.contains("7.1010 MHz, upper sideband") && p.text.contains("W1AW") && p.text.contains("will transmit"))
+        assertTrue(p.canConnect); assertFalse(vm(password = false).connectPrompt(ConnectTarget.Hf(HfGateway("W1AW", 7_101_000, 2300, 41.7, -72.7, ""))).canConnect)
+    }
+
     @Test fun noPasswordBlocksConnect() {
         val p = vm(password = false).connectPrompt(ConnectTarget.Gateway(gw))
         assertEquals("Set your Winlink password in Settings first", p.warning)

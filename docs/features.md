@@ -97,6 +97,24 @@ Sending by internet needs an APRS-IS passcode for your callsign. You enter it on
 Inbox, outbox and sent mail, with secure login. Connect by internet, or by radio through a 1200-baud gateway. The gateway
 list is sorted closest first. You need a Winlink account and your password, saved in **Settings → Winlink**.
 
+### Winlink on HF with a (tr)uSDX (experimental)
+
+**Not tried on the air yet.** Only tested against a stand-in for the modem. Reports from real radios are welcome.
+
+Reach a gateway hundreds of miles away with no internet, using a (tr)uSDX and one USB cable. A separate free app,
+[XARA](https://github.com/NR5P/xara), is the modem: it's compatible with VARA HF and carries the radio's sound and keying
+over that cable. Ham Companion handles the mail and the gateways.
+
+1. Install XARA from its [releases page](https://github.com/NR5P/xara/releases) (the Android file is `xara-android.apk`, a test build).
+2. Plug the (tr)uSDX into the phone. It needs DL2MAN / PE1NNZ firmware with audio over USB.
+3. In XARA, enter your callsign, set **Connection** to **(tr)uSDX** and pick an HF mode. Press **Start**.
+4. In Ham Companion, open **Messages → Winlink → HF**. Pick a band and a gateway.
+5. Set the radio to the frequency shown, in upper sideband (USB). The app doesn't tune the radio for you.
+6. Listen first, then **Connect**. The radio transmits only after you confirm. **Stop** ends the call.
+
+Other radios work through a USB sound card such as a Digirig, set up in XARA. In the US, sending data on these bands takes a
+General license or higher. Mail on HF is slow, so keep messages short.
+
 ## Packet terminal
 
 <p>
