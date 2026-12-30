@@ -26,7 +26,7 @@ enum class Section(val tab: Tab, val label: String) {
     Map(Tab.Map, "Map"), Trip(Tab.Map, "Trip"),
     Aprs(Tab.Messages, "APRS"), Winlink(Tab.Messages, "Winlink"), Packet(Tab.Messages, "Packet"), Js8(Tab.Messages, "JS8"),
     Radio(Tab.Radio, "Radio"),
-    Receiver(Tab.Listen, "Receiver"), Hf(Tab.Listen, "HF conditions"),
+    Receiver(Tab.Listen, "Receiver"), Satellites(Tab.Listen, "Satellites"), Hf(Tab.Listen, "HF conditions"),
     Lookup(Tab.Log, "Lookup"), Contacts(Tab.Log, "Contacts"),
 }
 

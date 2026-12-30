@@ -153,7 +153,7 @@ internal fun tapped(hz: Long, x: Float, step: Int): Long = ((hz + ((x - 0.5) * 2
 
 /** Listen → Receiver. Opening another page stops it, so aircraft and APRS can have the receiver; locking the phone doesn't. [onAircraft] gets whether one is plugged in. */
 @Composable
-fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>?, onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onAprs: () -> Unit) {
+fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>?, onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onAprs: () -> Unit, onSatellites: () -> Unit) {
     val vm: SdrViewModel = viewModel()
     val activity = LocalActivity.current
     val owner = LocalLifecycleOwner.current
@@ -174,13 +174,13 @@ fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>
             askToNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    ReceiverPage(vm.radio, queries, location, vm::stop, vm::takeSound, vm::connectUsb, onAircraft, onShips, onBalloons, onAprs)
+    ReceiverPage(vm.radio, queries, location, vm::stop, vm::takeSound, vm::connectUsb, onAircraft, onShips, onBalloons, onAprs, onSatellites)
 }
 
 @Composable
 internal fun ReceiverPage(
     radio: SdrRadio, queries: StationQueries, location: () -> Pair<Double, Double>?, onStop: () -> Unit, onSound: () -> Unit, onUsb: () -> Unit,
-    onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onAprs: () -> Unit,
+    onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onAprs: () -> Unit, onSatellites: () -> Unit = {},
 ) {
     val view = LocalView.current
     DisposableEffect(radio.link) { view.keepScreenOn = radio.link == SdrLink.On; onDispose { view.keepScreenOn = false } }
@@ -192,13 +192,14 @@ internal fun ReceiverPage(
         }
         Text(when (radio.link) { SdrLink.Off -> "Not connected"; SdrLink.Connecting -> "Connecting…"; SdrLink.On -> "Connected · ${radio.tuner?.name}" }, color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-            if (radio.link == SdrLink.On) Listening(radio, queries, location, onSound) else Connect(radio, onUsb, onAircraft, onShips, onBalloons, onAprs)
+            radio.following?.let { com.eastmanlabs.hamcompanion.sat.FollowCard(it, radio.link == SdrLink.On, radio::stopFollowing) }
+            if (radio.link == SdrLink.On) Listening(radio, queries, location, onSound) else Connect(radio, onUsb, onAircraft, onShips, onBalloons, onAprs, onSatellites)
         }
     }
 }
 
 @Composable
-private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onAprs: () -> Unit) {
+private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onAprs: () -> Unit, onSatellites: () -> Unit) {
     val ctx = LocalContext.current
     val plugged = pluggedName()
     var address by rememberSaveable { mutableStateOf(radio.host) }
@@ -234,6 +235,7 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) ->
         GroupRow("Aircraft on the map", sub = "Planes your own receiver hears on 1090 MHz", onClick = { onAircraft(plugged != null) })
         GroupRow("Ships on the map", sub = "Boats and ships near water, on 162 MHz", onClick = onShips)
         GroupRow("Weather balloons on the map", sub = "They fly twice a day. It finds them on 400 to 406 MHz", onClick = onBalloons)
+        GroupRow("Satellites", sub = "When they come over. It stays tuned as they move", onClick = onSatellites)
         GroupRow("APRS stations", sub = "Turn on SDR there. It keeps listening with the screen off", onClick = onAprs)
     }
     if (getDriver) AlertDialog(onDismissRequest = { getDriver = false }, title = { Text("Get the SDR driver app") },
@@ -283,7 +285,7 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
 
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(HamColors.Panel).padding(horizontal = 12.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (radio.scanning && !radio.hearing) "Scanning…" else here ?: band?.label ?: "MHz", color = if (radio.scanning) HamColors.Amber else HamColors.Text,
+            Text(if (radio.scanning && !radio.hearing) "Scanning…" else radio.following?.sat?.name ?: here ?: band?.label ?: "MHz", color = if (radio.scanning) HamColors.Amber else HamColors.Text,
                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconButton(onClick = { radio.toggleSaved(here ?: band?.label ?: "") }) {
                 Icon(if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder, if (starred) "Forget this frequency" else "Save this frequency", tint = if (starred) HamColors.Amber else HamColors.Secondary)
@@ -296,7 +298,7 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
             color = if (radio.hearing && !radio.muted) HamColors.Green else HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
     }
     val packets = radio.packets.filter { abs(it.hz - radio.hz) <= 5_000 }
-    if (radio.mode == SdrMode.Fm && (packets.isNotEmpty() || band == SdrBand.Aprs)) Packets(packets, me)
+    if (radio.mode == SdrMode.Fm && (packets.isNotEmpty() || band == SdrBand.Aprs || radio.following?.use?.packets == true)) Packets(packets, me, if (band == SdrBand.Aprs) " Stations you hear also show in Messages → APRS." else "")
     if (isFt8(radio.hz, radio.mode)) Ft8Panel(radio, me)
     if (isJs8(radio.hz, radio.mode)) radio.js8?.let { Js8Panel(it, me, radio.hz) { hz -> radio.tune(hz, SdrMode.Ssb) } }
     SignalView(radio, known)
@@ -342,8 +344,8 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
 
 /** The last packets decoded on this frequency. */
 @Composable
-internal fun Packets(packets: List<HeardPacket>, me: Pair<Double, Double>?) = Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(HamColors.Panel).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    if (packets.isEmpty()) Text("Listening for packets. Stations you hear also show in Messages → APRS.", color = HamColors.Secondary, fontSize = 13.sp)
+internal fun Packets(packets: List<HeardPacket>, me: Pair<Double, Double>?, more: String = " Stations you hear also show in Messages → APRS.") = Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(HamColors.Panel).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (packets.isEmpty()) Text("Listening for packets.$more", color = HamColors.Secondary, fontSize = 13.sp)
     packets.take(3).forEach { p ->
         val away = if (me != null && p.at != null) distanceLabel(distanceMiles(me.first, me.second, p.at.first, p.at.second), bearingCompass(me.first, me.second, p.at.first, p.at.second)) else null
         Column {

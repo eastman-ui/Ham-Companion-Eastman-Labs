@@ -27,6 +27,7 @@ internal fun listeningText(r: SdrRadio): Pair<String, String> {
         r.muted -> "Muted while another app uses the sound"
         com.eastmanlabs.hamcompanion.js8.isJs8(r.hz, r.mode) -> "JS8 · ${r.js8?.messages?.size ?: 0} messages"
         isFt8(r.hz, r.mode) -> "FT8 · ${r.ft8.size} heard"
+        r.following != null -> r.following?.title.orEmpty()
         else -> r.saved.firstOrNull { it.hz == r.hz }?.name ?: r.mode.label
     }
     return title to under

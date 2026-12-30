@@ -314,6 +314,10 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     var ft8Turns by mutableIntStateOf(0); private set
     var ft8Last by mutableIntStateOf(0); private set
 
+    /** The satellite it stays tuned to, and how far its speed moves the frequency now. [hz] stays the frequency it sends on. */
+    var following by mutableStateOf<com.eastmanlabs.hamcompanion.sat.SatFollow?>(null); private set
+    var shift by mutableIntStateOf(0); private set
+
     /** Gets the sound where people use JS8. */
     var js8: Js8Listener? = null
 
@@ -342,14 +346,29 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     fun tune(to: Long, m: SdrMode = modeFor(to)): String? {
         val range = tuner?.range ?: SdrTuner(5, 0).range
         if (to !in range) return "This receiver covers ${range.first / 1_000_000} to ${range.last / 1_000_000} MHz."
-        stopScan(); go(to, m)
+        stopScan(); following = null; shift = 0; go(to, m)
         return null
     }
+
+    /** Tunes to a satellite and keeps up with it until something else is tuned. */
+    fun follow(f: com.eastmanlabs.hamcompanion.sat.SatFollow, now: Long = System.currentTimeMillis()): String? {
+        tune(f.use.down, SdrMode.Fm)?.let { return it }
+        following = f; keepUp(now)
+        return null
+    }
+    fun stopFollowing() { if (following != null) tune(hz, mode) }
+
+    /** Smaller steps make no difference to FM, and every change interrupts the signal for a moment. */
+    @Synchronized internal fun keepUp(now: Long) {
+        val s = following?.shift(now) ?: return
+        if (kotlin.math.abs(s - shift) >= 500) { shift = s; send(retune) }
+    }
+    private val retune: SdrSource.() -> Unit = { val f = hz + shift - SDR_OFFSET; if (f != sentHz) { sentHz = f; frequency(f) } }
 
     @Synchronized private fun go(to: Long, m: SdrMode) {
         waterfall.shift(to - hz); if (to != hz) clearFt8()
         hz = to; if (sweep == null) dial = to; pickMode(m); save { putLong("hz", to); SdrBand.at(to)?.let { putLong("at:${it.name}", to) } }
-        send { val f = hz - SDR_OFFSET; if (f != sentHz) { sentHz = f; frequency(f) } }
+        send(retune)
     }
 
     /** Goes to where this band was last used. */
@@ -364,10 +383,11 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     /** Listens to [spots] in turn, stopping where something is heard. */
     @Synchronized fun startScan(spots: List<SdrSpot>) {
         val l = spots.filter { it.hz in (tuner?.range ?: return) }
-        if (l.isNotEmpty()) { stopScan(); scan = SdrScan(l); scanning = true }
+        if (l.isNotEmpty()) { stopFollowing(); stopScan(); scan = SdrScan(l); scanning = true }
     }
     /** Sweeps the band channel by channel, past what is heard here now. */
     @Synchronized fun startSweep(up: Boolean) {
+        stopFollowing()
         val covers = tuner?.range ?: return; val chosen = mode.takeIf { it != modeFor(hz) }; val all = sweepRange(hz)
         scan = null; sweep = SdrSweep(maxOf(all.first, covers.first)..minOf(all.last, covers.last), up, hz) { chosen ?: modeFor(it) }; scanning = true
     }
@@ -404,9 +424,9 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
                 SdrTurn.page { open().use { r ->
                     synchronized(this) { if (run != me) return@use; radio = r; commands = Channel(Channel.UNLIMITED) }
                     tuner = r.tuner
-                    if (hz !in r.tuner.range) { hz = 162_550_000; dial = hz; mode = SdrMode.Fm }
+                    if (hz !in r.tuner.range) { following = null; shift = 0; hz = 162_550_000; dial = hz; mode = SdrMode.Fm }
                     if ((gain ?: 0) >= maxOf(r.tuner.gains, 1)) gain = null
-                    r.sampleRate(SDR_RATE); r.correction(ppm); r.gain(gain); sentHz = hz - SDR_OFFSET; r.frequency(sentHz)
+                    r.sampleRate(SDR_RATE); r.correction(ppm); r.gain(gain); keepUp(System.currentTimeMillis()); sentHz = hz + shift - SDR_OFFSET; r.frequency(sentHz)
                     dsp.mode = mode; dsp.squelchDb = squelchFor(mode); waterfall.clear(); clearFt8()
                     val mine = commands
                     sender = thread(name = "sdr-commands") {
@@ -422,6 +442,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
                         if (!muted && stay) out!!.play(b.audio)
                         // Every other line is plenty to look at.
                         if (n++ % 2 == 0) { waterfall.add(b.line); signalDb = b.signalDb; hearing = b.open && stay; lines++ }
+                        if (n % 32 == 0) keepUp(System.currentTimeMillis())
                         if (n % 16 == 0) { val step = stepAt(hz, mode); signals = waterfall.peaks(mode.widthHz).map { (o, db) -> ((hz + o - mode.middleHz) / step).roundToLong() * step to db } }
                     }
                 } }
