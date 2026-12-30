@@ -511,7 +511,7 @@ private fun Appearance() {
                 val on = p.name == HamColors.palette.name
                 Column(Modifier.background(p.background, RoundedCornerShape(12.dp))
                     .border(if (on) 2.dp else 1.dp, if (on) HamColors.Accent else p.border, RoundedCornerShape(12.dp))
-                    .clickable { save(palette = p.name) }.padding(10.dp).width(72.dp)) {
+                    .clickable { save(palette = p.name) }.padding(10.dp).width(84.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         listOf(p.panel, p.amber, p.green, p.blue).forEach { Box(Modifier.size(12.dp).background(it, CircleShape)) }
                     }
@@ -534,7 +534,7 @@ private fun Appearance() {
                 val on = p?.name == HamColors.iconPack?.name
                 Column(Modifier.background(HamColors.Background, RoundedCornerShape(12.dp))
                     .border(if (on) 2.dp else 1.dp, if (on) HamColors.Accent else HamColors.Border, RoundedCornerShape(12.dp))
-                    .clickable { prefs.saveIcons(p?.name) }.padding(10.dp).width(92.dp)) {
+                    .clickable { prefs.saveIcons(p?.name) }.padding(10.dp).width(100.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf(StationKind.Repeater, StationKind.WinlinkGateway, StationKind.AprsDigi, StationKind.Gmrs).forEach { KindBadge(it, fill = kindColor(it, p)) }
                     }
@@ -553,7 +553,7 @@ private fun Appearance() {
 @Composable
 private fun IconPreview() {
     val ink = HamColors.onMap
-    @Composable fun item(name: String, icon: @Composable () -> Unit) = Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
+    @Composable fun item(name: String, icon: @Composable () -> Unit) = Row(Modifier.width(100.dp), verticalAlignment = Alignment.CenterVertically) {
         icon(); Text(name, color = ink.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
     }
     FlowRow(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(MAP_BLACK, RoundedCornerShape(12.dp)).padding(10.dp),

@@ -23,7 +23,7 @@ data class Palette(
     val amber: Color, val amberTint: Color, val red: Color, val green: Color, val blue: Color, val purple: Color,
     /** Contour-line colour for the topo background. */
     val topo: Color = Color(0xFF8A7550),
-    /** Set by themes that fix the accent (night vision, NVIS, Sunlight); null = the user's Accent choice. */
+    /** Set by themes that fix the accent (night vision, NVIS, Sunlight, Eastman Labs); null = the user's Accent choice. */
     val accent: Color? = null,
     /** Text on accent-filled buttons; null = white on light themes, the background on dark ones. */
     val onAccent: Color? = null,
@@ -34,6 +34,9 @@ private fun c(hex: Long) = Color(0xFF000000 or hex)
 val PALETTES = listOf(
     Palette("Night", false, c(0x1C1B18), c(0x24231F), c(0x2F2D28), c(0x3A3730), c(0xE6EDF3), c(0x8B949E),
         c(0xF2A33A), c(0x33281A), c(0xF85149), c(0x3FB950), c(0x58A6FF), c(0xA371F7), topo = c(0x8A7550)),
+    // The website's navy, cream, compass blue and amber button (eastman-labs css/site.css); raised is the app icon's background.
+    Palette("Eastman Labs", false, c(0x0A1730), c(0x0D1D3B), c(0x122951), c(0x2E4363), c(0xF3F0E6), c(0xC3CBD9),
+        c(0xF4A63A), c(0x2E281C), c(0xF8695C), c(0x4CC38A), c(0x4FB0FF), c(0xA98AF5), topo = c(0x145795), accent = c(0xF4A63A), onAccent = c(0x060E1F)),
     Palette("Forest", false, c(0x0C120E), c(0x141D17), c(0x1C2A20), c(0x2A3A2E), c(0xE3EDE4), c(0x8FA394),
         c(0xE8A93E), c(0x30291A), c(0xF0614F), c(0x5CCB6E), c(0x6FB4F0), c(0xB08AE8), topo = c(0x6F8A5A)),
     Palette("Desert", false, c(0x15110C), c(0x1F1912), c(0x2A2219), c(0x3B3024), c(0xF0E6D8), c(0xA8977F),
@@ -88,6 +91,7 @@ private fun icons(theme: String, repeater: Long, gmrs: Long, dmr: Long, winlink:
 val THEME_ICONS = mapOf(
     //                    repeater  GMRS      DMR       Winlink   packet    APRS      airport   aircraft  ship      balloon   drone
     icons("Night",        0xF2A33A, 0xF3E3B3, 0x7C93FF, 0xD96BC8, 0x8FE3D0, 0x52C462, 0x4DB8F0, 0xF2F6FA, 0x2FD0DC, 0xFF9DB0, 0xE6E04A),
+    icons("Eastman Labs", 0xF4A63A, 0xF3F0E6, 0x8493FF, 0xD46FC4, 0x93EBDA, 0x4CC98A, 0x4FB0FF, 0xFFFFFF, 0x2BD4E0, 0xFFA3A8, 0xF0E04E),
     icons("Forest",       0xE0983C, 0xE6DDB0, 0x7F9CE6, 0xC77FB8, 0xA9DEC4, 0x63C05A, 0x62B6D6, 0xE9F2E4, 0x3FC9B8, 0xF0A898, 0xD4DE4E),
     icons("Desert",       0xE58A3C, 0xF2DCA6, 0x8C9AE8, 0xCF6F9E, 0xA5DCCB, 0x8DB84E, 0x58B4CC, 0xFAF0E0, 0x35C4B5, 0xF5AF9A, 0xEBD03F),
     icons("Ocean",        0xFFA64D, 0xF5E6C0, 0x7F8FFF, 0xD676D8, 0x8CF0DC, 0x3FC98A, 0x45AEFF, 0xEAF4FF, 0x22D3EE, 0xFFA0AE, 0xF2E25A),
@@ -144,7 +148,7 @@ object HamColors {
     val Purple get() = palette.purple
     val Green get() = palette.green
     val Blue get() = palette.blue
-    /** Buttons, chips, sliders and header actions. Night vision, NVIS and Sunlight fix their own. */
+    /** Buttons, chips, sliders and header actions. Night vision, NVIS, Sunlight and Eastman Labs fix their own. */
     val Accent get() = palette.accent ?: accentChoice
     /** Accent used for words: bright accents are too pale to read on light themes. */
     val AccentText get() = if (palette.light) palette.text else Accent
