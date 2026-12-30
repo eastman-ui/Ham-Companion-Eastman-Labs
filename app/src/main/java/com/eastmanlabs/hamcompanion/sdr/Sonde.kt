@@ -67,36 +67,37 @@ internal class ToneReader(baud: Double, rate: Int, private val header: String, p
 }
 
 /** Checks and repairs data with 24 check bytes in each 255 (Reed-Solomon). */
-internal object ByteRepair {
+internal class ByteRepair(poly: Int, private val first: Int, private val checks: Int) {
     private val exp = IntArray(512); private val log = IntArray(256)
-    init { var v = 1; for (i in 0 until 255) { exp[i] = v; exp[i + 255] = v; log[v] = i; v = v shl 1; if (v > 255) v = v xor 0x11d } }
+    init { var v = 1; for (i in 0 until 255) { exp[i] = v; exp[i + 255] = v; log[v] = i; v = v shl 1; if (v > 255) v = v xor poly } }
     private fun mul(a: Int, b: Int) = if (a == 0 || b == 0) 0 else exp[log[a] + log[b]]
     private fun div(a: Int, b: Int) = if (a == 0) 0 else exp[log[a] + 255 - log[b]]
     private fun value(p: IntArray, x: Int): Int { var v = 0; for (i in p.indices.reversed()) v = mul(v, x) xor p[i]; return v }
-    private const val CHECKS = 24
 
-    /** Repairs [c], check bytes first. Gives how many bytes were wrong, or -1 when there were too many (more than 12). */
+    /** Repairs [c], check bytes first. Gives how many bytes were wrong, or -1 when there were too many (more than half the check bytes). */
     fun fix(c: IntArray): Int {
-        val s = IntArray(CHECKS) { value(c, exp[it]) }
+        val s = IntArray(checks) { value(c, exp[(first + it) % 255]) }
         if (s.all { it == 0 }) return 0
         // Berlekamp-Massey: the shortest rule that makes the checks follow from each other.
         var rule = intArrayOf(1); var old = intArrayOf(1); var size = 0; var gap = 1; var was = 1
-        for (n in 0 until CHECKS) {
+        for (n in 0 until checks) {
             var d = s[n]; for (i in 1..size) d = d xor mul(rule.getOrElse(i) { 0 }, s[n - i])
             if (d == 0) { gap++; continue }
             val by = div(d, was); val next = IntArray(maxOf(rule.size, old.size + gap)) { rule.getOrElse(it) { 0 } xor mul(by, old.getOrElse(it - gap) { 0 }) }
             if (2 * size <= n) { size = n + 1 - size; old = rule; was = d; gap = 1 } else gap++
             rule = next
         }
-        if (size > CHECKS / 2) return -1
-        val sizes = IntArray(CHECKS) { n -> var v = 0; for (i in 0..n) v = v xor mul(rule.getOrElse(i) { 0 }, s[n - i]); v }
+        if (size > checks / 2) return -1
+        val sizes = IntArray(checks) { n -> var v = 0; for (i in 0..n) v = v xor mul(rule.getOrElse(i) { 0 }, s[n - i]); v }
         val slope = IntArray(rule.size) { if (it % 2 == 0) rule.getOrElse(it + 1) { 0 } else 0 }
         val wrong = c.indices.filter { value(rule, exp[(255 - it) % 255]) == 0 }
         if (wrong.size != size) return -1
-        for (at in wrong) { val x = exp[(255 - at) % 255]; val under = value(slope, x); if (under == 0) return -1; c[at] = c[at] xor mul(exp[at], div(value(sizes, x), under)) }
+        for (at in wrong) { val x = exp[(255 - at) % 255]; val under = value(slope, x); if (under == 0) return -1; c[at] = c[at] xor mul(exp[Math.floorMod((1 - first) * at, 255)], div(value(sizes, x), under)) }
         return size
     }
 }
+/** As the RS41 uses it. */
+internal val SONDE_REPAIR = ByteRepair(0x11d, 0, 24)
 
 /** The Vaisala RS41: 4800 bits a second, one frame of 320 bytes each second, or 518 with other instruments attached. */
 internal object Rs41 {
@@ -112,7 +113,7 @@ internal object Rs41 {
         val each = (f.size - 56) / 2
         for (k in 0..1) {
             val c = IntArray(24 + each) { if (it < 24) f[8 + 24 * k + it] else f[56 + 2 * (it - 24) + k] }
-            if (ByteRepair.fix(c) > 0) for (i in 0 until each) f[56 + 2 * i + k] = c[24 + i]
+            if (SONDE_REPAIR.fix(c) > 0) for (i in 0 until each) f[56 + 2 * i + k] = c[24 + i]
         }
         fix(f)?.let(found)
         return 0

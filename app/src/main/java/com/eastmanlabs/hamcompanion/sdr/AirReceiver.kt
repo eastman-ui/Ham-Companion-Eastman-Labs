@@ -50,13 +50,44 @@ abstract class MapReceiver(private val clock: () -> Long) {
     @Synchronized fun stop() { run++; source?.cancel(); source = null; link = SdrLink.Off; since = null }
 }
 
-/** Listens for aircraft. */
+/** What to listen to for aircraft. In the US small planes may use 978 MHz instead of 1090 MHz. */
+enum class AirBand(val label: String, val short: String) {
+    Mhz1090("1090 MHz: airliners and most planes", "1090 MHz"), Mhz978("978 MHz: small planes, US only", "978 MHz"), Both("Both, taking turns", "1090 + 978 MHz")
+}
+
+/** Listens for aircraft on [band], which counts from the next start. */
 class AirReceiver(private val clock: () -> Long = System::currentTimeMillis) : MapReceiver(clock) {
     private val planes = Planes()
+    var band = AirBand.Mhz1090
+    private var source: SdrSource? = null
     override val messages: Long get() = planes.messages
     fun list(me: Pair<Double, Double>?): List<Aircraft> { planes.me = me; return planes.list(clock()) }
-    override fun tune(r: SdrSource) { r.sampleRate(ADSB_RATE); r.frequency(ADSB_HZ); r.mostGain() }
-    override fun begin(): (ByteArray) -> Unit { planes.countAgain(); return AdsbReceiver(planes::knows) { planes.add(it, clock()) }::process }
+    private fun SdrSource.on(small: Boolean) { sampleRate(if (small) UAT_RATE else ADSB_RATE); frequency(if (small) UAT_HZ else ADSB_HZ) }
+    override fun tune(r: SdrSource) { r.on(band == AirBand.Mhz978); r.mostGain(); source = r }
+    override fun begin(): (ByteArray) -> Unit {
+        val r = source!!; source = null; planes.countAgain()
+        val big = AdsbReceiver(planes::knows) { planes.add(it, clock()) }; val small = UatReceiver(planes::knows) { planes.addUat(it, clock()) }
+        return when (band) {
+            AirBand.Mhz1090 -> big::process
+            AirBand.Mhz978 -> small::process
+            AirBand.Both -> takingTurns({ r.on(it) }, big::process, small::process)
+        }
+    }
+}
+
+/** How long each turn lasts, in samples; there are about 2 million a second. Planes send every second and stay on the map for a minute. */
+private const val BIG_TURN = 8 * ADSB_RATE
+private const val SMALL_TURN = 4 * UAT_RATE
+/** Samples still on their way from before a change. */
+private const val CHANGING = ADSB_RATE / 4
+
+/** Gives the samples to [big] and [small] in turns, calling [change] with whether it's [small]'s turn. Starts with [big]. */
+internal fun takingTurns(change: (Boolean) -> Unit, big: (ByteArray) -> Unit, small: (ByteArray) -> Unit): (ByteArray) -> Unit {
+    var isSmall = false; var taken = 0
+    return { block ->
+        if (taken >= if (isSmall) SMALL_TURN else BIG_TURN) { isSmall = !isSmall; taken = -CHANGING; change(isSmall) }
+        else { if (taken >= 0) (if (isSmall) small else big)(block); taken += block.size / 2 }
+    }
 }
 
 /** Listens for ships, on both of their channels at once. [gain] is the step picked on the Receiver page. */
