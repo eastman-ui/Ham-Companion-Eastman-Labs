@@ -22,7 +22,7 @@ class SdrPageTest {
     private val ctx = ApplicationProvider.getApplicationContext<android.app.Application>()
 
     @Test fun saysWhatIsTestedAndTakesReports() {
-        rule.setContent { ReceiverPage(SdrRadio(ctx.getSharedPreferences("sdr-page", Context.MODE_PRIVATE)), FakeStations(emptyList()), { null }, {}, {}, {}, {}, {}, {}) }
+        rule.setContent { ReceiverPage(SdrRadio(ctx.getSharedPreferences("sdr-page", Context.MODE_PRIVATE)), FakeStations(emptyList()), { null }, {}, {}, {}, {}, {}, {}, {}) }
         rule.onNodeWithText("Experimental").assertIsDisplayed()
         rule.onNodeWithText(RECEIVER_TESTED).assertIsDisplayed()
         rule.onNodeWithText("Tried it? Tell us how it went").performClick()

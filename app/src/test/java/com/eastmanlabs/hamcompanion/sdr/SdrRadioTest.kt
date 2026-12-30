@@ -217,6 +217,16 @@ class SdrRadioTest {
         d.dead = true; until("unplugged") { s.error != null }; assertEquals(SdrLink.Off, s.link); s.stop()
     }
 
+    @Test fun balloonsComeFromTheReceiver() {
+        // The balloon is 200 kHz above the middle of the first place searched.
+        val bits = (0 until 3).flatMap { List(400) { it % 2 == 1 } + rs41Frame(it) }; val blocks = (bits.size / 4800.0 * SDR_RATE / SDR_BLOCK).toInt(); val iq = ByteArray(2 * blocks * SDR_BLOCK); var p = 0.0; val rnd = java.util.Random(2)
+        for (i in 0 until blocks * SDR_BLOCK) { p += 2 * Math.PI * (200_000 + (toneAt(bits, 4800.0, 2400.0, i.toDouble() / SDR_RATE) ?: 0.0)) / SDR_RATE; iq[2 * i] = (127.9 + 10 * Math.cos(p) + rnd.nextGaussian() * 3).toInt().toByte(); iq[2 * i + 1] = (127.9 + 10 * Math.sin(p) + rnd.nextGaussian() * 3).toInt().toByte() }
+        val n = AtomicInteger(); val d = FakeDongle(); d.next = { val k = n.getAndIncrement() % blocks; iq.copyOfRange(k * 2 * SDR_BLOCK, (k + 1) * 2 * SDR_BLOCK) }; val s = BalloonReceiver()
+        s.start(null, 0) { RtlUsb.open(d) }; until("a balloon") { s.list().isNotEmpty() }
+        val b = s.list().single(); assertEquals("X1234567", b.title); assertEquals(BalloonSearch.FIRST + 200_000.0, b.hz.toDouble(), 700.0); until("following it") { s.searching == null }
+        s.others(); until("searching") { s.searching != null }; d.dead = true; until("unplugged") { s.error != null }; assertEquals(SdrLink.Off, s.link); s.stop()
+    }
+
     /** Sends the same packet over and over on [APRS_HZ]. */
     private fun aprsDongle(): FakeDongle {
         val f = com.eastmanlabs.hamcompanion.aprs.encodeAx25(com.eastmanlabs.hamcompanion.aprs.RawPacket("N0CALL-9", "APRS", emptyList(), "!3944.10N/10459.40W>Hi", com.eastmanlabs.hamcompanion.aprs.Via.RF))

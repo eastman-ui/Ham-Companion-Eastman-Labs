@@ -174,5 +174,5 @@ internal fun shipBitmap(icon: ShipIcon, ink: Palette, density: Density): Bitmap 
 /** Turns on ships, so the map opens showing them. Aircraft from the same receiver give way. */
 fun showOwnShips(ctx: Context) {
     val p = ctx.getSharedPreferences("map", Context.MODE_PRIVATE)
-    p.edit { putBoolean("showShips", true); if (p.getString("aircraftFrom", null) !in listOf(null, AirFrom.Internet.name)) putBoolean("showAircraft", false) }
+    p.edit { putBoolean("showShips", true); putBoolean("showBalloons", false); if (p.getString("aircraftFrom", null) !in listOf(null, AirFrom.Internet.name)) putBoolean("showAircraft", false) }
 }

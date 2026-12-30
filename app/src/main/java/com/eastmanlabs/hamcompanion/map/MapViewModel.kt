@@ -115,6 +115,8 @@ class MapViewModel(
     private var fittedOnce = false
     /** True once anything has asked the map to move (a fix, Locate, See on map, a trip); the map then skips its own start-up jump. */
     var hasCameraTarget = false; private set
+    /** Moves the map to [b], close enough to see its path. */
+    fun show(b: Balloon) = move(MapArea("Balloon", b.fix.lat - 0.12, b.fix.lon - 0.15, b.fix.lat + 0.12, b.fix.lon + 0.15))
     private fun move(a: MapArea) { hasCameraTarget = true; viewModelScope.launch { cameraMoves.send(a) } }
 
     fun onLocation(lat: Double, lon: Double) {
@@ -163,6 +165,8 @@ class MapViewModel(
     val airReceiver = com.eastmanlabs.hamcompanion.sdr.AirReceiver()
     val ships = ShipState()
     val shipReceiver = com.eastmanlabs.hamcompanion.sdr.ShipReceiver()
+    val balloons = BalloonState()
+    val balloonReceiver = com.eastmanlabs.hamcompanion.sdr.BalloonReceiver()
     val selectedId = MutableStateFlow<String?>(null)
 
     data class FocusLine(val from: Pair<Double, Double>, val to: Pair<Double, Double>, val label: String)

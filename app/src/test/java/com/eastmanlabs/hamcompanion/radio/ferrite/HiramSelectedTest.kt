@@ -15,7 +15,6 @@ import com.eastmanlabs.hamcompanion.radio.rt950.Rt950Link
 import com.eastmanlabs.hamcompanion.station.StationQueries
 import com.eastmanlabs.hamcompanion.winlink.WinlinkPrefs
 import com.eastmanlabs.hamcompanion.winlink.WinlinkScreen
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,13 +34,13 @@ class HiramSelectedTest {
     @get:Rule val compose = createComposeRule()
     private val ctx = ApplicationProvider.getApplicationContext<Context>()
     private val listen = ListenPrefs(ctx)
+    /** Not closed: the page may still be reading it when a test ends. It is only in memory. */
     private val db = Room.inMemoryDatabaseBuilder(ctx, AprsDb::class.java).allowMainThreadQueries().build()
     private val queries = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(StationQueries::class.java)) { self, m, args ->
         when (m.name) { "equals" -> self === args[0]; "hashCode" -> 1; "toString" -> "no stations"; else -> emptyList<Any>() }
     } as StationQueries
 
     @Before fun pickRt950() { listen.radioModel = RadioModel.Rt950; listen.rt950Address = ADDR }
-    @After fun close() = db.close()
     private fun answers(flavour: String) = Rt950Link(ctx, ADDR, unlock = false).flavour(flavour)
 
     @Test fun onlyTheSelectedHiramRadioCounts() {

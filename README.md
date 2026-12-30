@@ -13,7 +13,7 @@
 ## What it does
 
 - **Map:** repeaters, GMRS, DMR, Winlink gateways, packet nodes and airports near you, with filters, line of sight,
-  coverage, a 3D view, weather radar, live aircraft, ships heard with an SDR receiver (experimental) and offline maps, including topo maps from the free T.REX Map Server.
+  coverage, a 3D view, weather radar, live aircraft, ships and weather balloons heard with an SDR receiver (experimental) and offline maps, including topo maps from the free T.REX Map Server.
 - **Your own repeaters:** add ones the public lists are missing, in **Settings → My repeaters**. Take a photo of a listing, use a
   screenshot, type it in, or import a CSV or JSON list. They show on the map with the rest.
 - **Radio programming:** read your radio over Bluetooth, add channels from the map, and write them back. Every write is
