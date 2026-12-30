@@ -23,7 +23,7 @@ class MarkerBitmapTest {
         val sizes = mutableListOf<Int>()
         compose.setContent {
             val d = LocalDensity.current
-            StationKind.entries.forEach { sizes += markerBitmap(rememberVectorPainter(kindIcon(it)), Color(0xFF4FC3F7), Color.Black, d).width }
+            StationKind.entries.forEach { sizes += markerBitmap(it, rememberVectorPainter(kindIcon(it)), Color(0xFF4FC3F7), Color.Black, d).width }
         }
         compose.waitForIdle()
         assertEquals(StationKind.entries.size, sizes.toSet().let { if (it.size == 1 && it.first() > 0) sizes.size else -1 })

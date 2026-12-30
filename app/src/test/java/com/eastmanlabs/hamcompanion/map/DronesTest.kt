@@ -34,7 +34,7 @@ class DronesTest {
         assertEquals(Reading("From you", "360 ft", "to the N"), droneReadings(drone, 39.749 to -104.99).last())
         assertEquals(listOf(Reading("Height", "Landed")), droneReadings(drone.copy(spot = spot.copy(status = 1, speed = 0.0)), null))
         assertEquals(listOf(Reading("Altitude", "5,487 ft", "above sea level"), Reading("Speed", "Hovering")), droneReadings(drone.copy(spot = spot.copy(height = null, climb = 0.0, speed = 0.0)), null))
-        assertEquals("Emergency", droneAlert(drone.copy(spot = spot.copy(status = 3)))); assertEquals(null, droneAlert(drone)); assertEquals(52, droneBitmap(true, HamColors.onMap, Density(2f)).width)
+        assertEquals("Emergency", droneAlert(drone.copy(spot = spot.copy(status = 3)))); assertEquals(null, droneAlert(drone)); assertEquals(72, droneBitmap(true, HamColors.onMap, Density(2f)).width)
     }
 
     @Test fun cardShowsPilotAndAge() {

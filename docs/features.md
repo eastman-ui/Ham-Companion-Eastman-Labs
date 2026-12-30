@@ -309,7 +309,7 @@ finds where they were from:
 
 <p>
   <img src="images/settings.jpg" width="230" alt="Settings page, opened with the gear">
-  <img src="images/appearance.jpg" width="230" alt="Themes, accent colors and map icons">
+  <img src="images/appearance.jpg" width="230" alt="The Eastman Labs theme, with accent colors and map icons">
   <img src="images/my-repeaters.jpg" width="230" alt="Adding your own repeaters">
 </p>
 
@@ -320,7 +320,7 @@ finds where they were from:
   <img src="images/atak.jpg" width="230" alt="Sharing stations with ATAK">
 </p>
 
-- **Appearance:** 11 themes, five accent colors and four sets of map icons.
+- **Appearance:** 12 themes, five accent colors, and map icons that match the theme or come from one of four fixed sets. A preview shows every icon.
 - **ATAK:** share APRS stations with ATAK on the same phone. Nothing is transmitted.
 - **Maps, Station data, Callsigns:** offline copies and their dates, with refresh. [How to update them](data.md).
 - **Move to a new phone:** save your settings, contact log, presets, own repeaters and trips to one file, and restore it on
@@ -329,8 +329,17 @@ finds where they were from:
 
 ### Themes
 
-![All 11 themes: Night, Forest, Desert, Ocean, Alpine, Night vision, Ranger, Coyote, Wolf Grey, NVIS Green and Sunlight](images/themes.jpg)
+![Themes: Night, Forest, Desert, Ocean, Alpine, Night vision, Ranger, Coyote, Wolf Grey, NVIS Green and Sunlight](images/themes.jpg)
 
 Top row: Night, Forest, Desert, Ocean, Alpine, Night vision. Bottom row: Ranger, Coyote, Wolf Grey, NVIS Green, Sunlight.
+
+**Eastman Labs** (pictured above, under Settings) uses the colors of the Eastman Labs patch: navy, cream, compass blue and amber. It comes second in the list and
+sets its own accent color.
+
+Each theme has its own map icon colors. Shapes help tell icons apart too: circles are voice repeaters, squares are Winlink and packet, hexagons
+are APRS and diamonds are airports. Things that move (aircraft, ships, balloons and drones) have no badge, just their own two-tone shape. If you
+picked an icon set before, it stays until you choose **Match theme**.
+For something quieter, pick **Muted**, **Grey**, **White**, **Olive**, **Tan** or **Slate** in **Settings → Appearance → Map icons**. These also tone down
+aircraft, ships, balloons and drones. Emergencies stay red.
 
 Night vision uses deep reds only. NVIS Green changes colors only, and doesn't make a phone safe to use with night-vision goggles.

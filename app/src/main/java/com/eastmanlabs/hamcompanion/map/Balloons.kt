@@ -45,13 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -59,7 +55,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -341,16 +336,16 @@ internal fun BalloonCard(b: Balloon, me: Pair<Double, Double>?, now: Long, onMor
 }
 
 /** A balloon, or a parachute when [falling], with a dark edge so it shows on any background. */
-internal fun balloonBitmap(falling: Boolean, ink: Palette, density: Density): Bitmap {
-    val px = (28 * density.density).toInt(); val img = ImageBitmap(px, px); val u = px / 28f
-    val top = Path().apply { if (falling) { arcTo(Rect(4 * u, 4 * u, 24 * u, 24 * u), 180f, 180f, true); close() } else addOval(Rect(7 * u, 2 * u, 21 * u, 18 * u)) }
-    val lines = Path().apply { if (falling) { moveTo(5 * u, 14 * u); lineTo(14 * u, 24 * u); lineTo(23 * u, 14 * u) } else { moveTo(14 * u, 18 * u); lineTo(14 * u, 23 * u) } }
-    val box = Path().apply { addRect(Rect(12 * u, 22 * u, 16 * u, 26 * u)) }
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat())) {
-        for (p in listOf(top, lines, box)) drawPath(p, ink.background, style = Stroke(4 * u, join = StrokeJoin.Round))
-        drawPath(lines, ink.text, style = Stroke(1.5f * u)); drawPath(top, if (falling) ink.amber else ink.text); drawPath(box, ink.amber)
+internal fun balloonBitmap(falling: Boolean, ink: Palette, density: Density): Bitmap = mapPicture(28f, density) {
+    val top = Path().apply {
+        if (falling) { arcTo(Rect(4f, 4f, 24f, 24f), 180f, 180f, true); quadraticTo(20.7f, 11.5f, 17.3f, 14f); quadraticTo(14f, 11.5f, 10.7f, 14f); quadraticTo(7.3f, 11.5f, 4f, 14f); close() }
+        else { moveTo(14f, 19f); cubicTo(9f, 16f, 6.5f, 13f, 6.5f, 9.3f); arcTo(Rect(6.5f, 1.8f, 21.5f, 16.8f), 180f, 180f, false); cubicTo(21.5f, 13f, 19f, 16f, 14f, 19f); close() }
     }
-    return img.asAndroidBitmap()
+    val lines = Path().apply { if (falling) { moveTo(5f, 14f); lineTo(14f, 24f); lineTo(23f, 14f) } else { moveTo(14f, 18f); lineTo(14f, 23f) } }
+    val box = Path().apply { addRect(Rect(12f, 22f, 16f, 26f)) }
+    for (p in listOf(lines, box)) drawPath(p, ink.background, style = Stroke(4f, join = StrokeJoin.Round))
+    drawPath(lines, ink.text, style = Stroke(1.5f)); drawPath(box, ink.text)
+    movingShape(top, HamColors.movingIcons.balloon, ink.background, 14f)
 }
 
 /** Turns on balloons from the user's own receiver, so the map opens showing them. What else uses the receiver gives way. */

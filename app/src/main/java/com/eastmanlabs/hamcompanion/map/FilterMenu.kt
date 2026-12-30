@@ -21,13 +21,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DirectionsBoat
-import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Radar
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.SettingsInputAntenna
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -90,12 +86,14 @@ fun FilterMenuButton(
                 Heading("Bands", Modifier.padding(top = 6.dp))
                 Grid(Band.entries, 3) { b -> Tile(b.label, b in bands) { onBand(b) } }
                 val layers = listOfNotNull(
-                    radar?.let { Layer("Weather radar", Icons.Filled.Radar, it, onRadar) }, aircraft?.let { Layer("Aircraft", Icons.Filled.Flight, it, onAircraft) },
-                    ships?.let { Layer("Ships (SDR)", Icons.Filled.DirectionsBoat, it, onShips) }, balloons?.let { Layer("Weather balloons", Icons.Filled.SettingsInputAntenna, it, onBalloons) },
-                    drones?.let { Layer("Drones", Icons.Filled.Sensors, it, onDrones) }, topo?.let { Layer("Topo map", Icons.Filled.Terrain, it, onTopo) }, hills?.let { Layer("Shaded hills", Icons.Filled.Landscape, it, onHills) })
+                    radar?.let { Layer("Weather radar", Icons.Filled.Radar, it, onRadar) }, aircraft?.let { Layer("Aircraft", null, it, onAircraft, MovingKind.Aircraft) },
+                    ships?.let { Layer("Ships (SDR)", null, it, onShips, MovingKind.Ship) }, balloons?.let { Layer("Weather balloons", null, it, onBalloons, MovingKind.Balloon) },
+                    drones?.let { Layer("Drones", null, it, onDrones, MovingKind.Drone) }, topo?.let { Layer("Topo map", Icons.Filled.Terrain, it, onTopo) }, hills?.let { Layer("Shaded hills", Icons.Filled.Landscape, it, onHills) })
                 if (layers.isNotEmpty()) {
                     Heading("Map layers", Modifier.padding(top = 6.dp))
-                    Grid(layers, 2) { l -> Tile(l.label, l.on, { Icon(l.icon, contentDescription = null, tint = if (l.on) HamColors.Text else HamColors.Secondary, modifier = Modifier.size(20.dp)) }, l.onToggle) }
+                    Grid(layers, 2) { l -> Tile(l.label, l.on, {
+                        l.moving?.let { MovingIcon(it, 22.dp) } ?: Icon(l.icon!!, contentDescription = null, tint = if (l.on) HamColors.Text else HamColors.Secondary, modifier = Modifier.size(22.dp))
+                    }, l.onToggle) }
                 }
                 onClearTrip?.let { TextButton(onClick = { it(); open = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Clear trip") } }
             }
@@ -103,7 +101,8 @@ fun FilterMenuButton(
     }
 }
 
-private class Layer(val label: String, val icon: ImageVector, val on: Boolean, val onToggle: () -> Unit)
+/** Shows [moving]'s map icon if it has one, else [icon]. */
+private class Layer(val label: String, val icon: ImageVector?, val on: Boolean, val onToggle: () -> Unit, val moving: MovingKind? = null)
 
 @Composable
 private fun Heading(text: String, modifier: Modifier = Modifier) =

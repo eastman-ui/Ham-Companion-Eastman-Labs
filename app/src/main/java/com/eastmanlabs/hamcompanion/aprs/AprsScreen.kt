@@ -270,7 +270,7 @@ private fun StationRow(r: AprsRow, onClick: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             androidx.compose.material3.Icon(r.symbol, contentDescription = null, tint = HamColors.Secondary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.weight(1f))
-            if (r.winlink) Tag("Mentions Winlink", com.eastmanlabs.hamcompanion.ui.theme.kindColor(com.eastmanlabs.hamcompanion.station.StationKind.WinlinkGateway))
+            if (r.winlink) Tag("Mentions Winlink", com.eastmanlabs.hamcompanion.ui.theme.kindTextColor(com.eastmanlabs.hamcompanion.station.StationKind.WinlinkGateway))
             r.heard?.let { Tag(it, if (it == "Internet") HamColors.Blue else HamColors.Green) }
         }
         Text(listOfNotNull(r.where, r.ago).joinToString(" · "), color = HamColors.Secondary, fontSize = 13.sp)
