@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.eastmanlabs.hamcompanion.station.StationQueries
+import com.eastmanlabs.hamcompanion.station.gmrsTransmit
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +37,18 @@ class AddChannelsDialogTest {
             compose.onAllNodes(androidx.compose.ui.test.hasText("Add ", substring = true).and(androidx.compose.ui.test.hasClickAction()))[it].performClick()
         }
         compose.waitForIdle()
+    }
+
+    @Test fun gmrsTransmitIsOffUntilSwitchedOn() {
+        var added = emptyList<com.eastmanlabs.hamcompanion.export.Channel>()
+        fun sending() = added.count { it.station.gmrsTransmit }
+        compose.setContent { AddChannelsDialog(queries, { 33.7 to -118.3 }, onAdd = { added = it }, onDismiss = {}) }
+        compose.onNodeWithText("Add 30").performScrollTo().performClick()
+        org.junit.Assert.assertEquals(30 to 0, added.size to sending())
+        compose.onNodeWithText("Transmit on GMRS").performScrollTo().performClick()
+        compose.onNodeWithText("GMRS license", substring = true).assertExists()
+        compose.onNodeWithText("Add 30").performScrollTo().performClick()
+        org.junit.Assert.assertEquals(30 to 23, added.size to sending())
     }
 
     @Test fun searchesAroundTheMapCenterWhenPicked() {

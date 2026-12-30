@@ -2,11 +2,16 @@ package com.eastmanlabs.hamcompanion.staging
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import com.eastmanlabs.hamcompanion.station.Band
 import com.eastmanlabs.hamcompanion.station.defaultName
+import com.eastmanlabs.hamcompanion.station.gmrsTransmit
+import com.eastmanlabs.hamcompanion.station.gmrsTxAsked
+import com.eastmanlabs.hamcompanion.station.isGmrs
+import com.eastmanlabs.hamcompanion.station.withGmrsTransmit
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -224,7 +229,7 @@ fun RadioScreen(
             confirmButton = { TextButton(onClick = { importError = null }) { Text("OK") } },
         )
     }
-    renaming?.let { i -> rows.getOrNull(i)?.let { RenameDialog(it, prog.plan?.blocker(it.channel), prog.plan != null, onDone = { n -> vm.rename(i, n); renaming = null }, onDismiss = { renaming = null }) } }
+    renaming?.let { i -> rows.getOrNull(i)?.let { RenameDialog(it, prog.plan?.blocker(it.channel), prog.plan != null, onDone = { n, gmrsTx -> vm.rename(i, n); vm.setGmrsTransmit(i, gmrsTx); renaming = null }, onDismiss = { renaming = null }) } }
     refused?.let { reasons ->
         AlertDialog(
             onDismissRequest = { refused = null },
@@ -297,6 +302,7 @@ private fun StagedRowView(
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 placed?.let { (g, slot) -> Tag("→ ${g + 1}·${slot + 1}", HamColors.Green) }
             }
+            if (s.isGmrs) Text(if (s.gmrsTransmit) "GMRS, can transmit" else "GMRS, receive only", color = HamColors.Secondary, fontSize = 11.sp)
             if (issues.isNotEmpty() || r.clash) Text(
                 (listOfNotNull("same name as another channel".takeIf { r.clash }) + issues).joinToString(" · "),
                 color = HamColors.Amber, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -309,9 +315,10 @@ private fun StagedRowView(
 }
 
 @Composable
-private fun RenameDialog(r: StagedRow, blocker: String?, radioRead: Boolean, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+private fun RenameDialog(r: StagedRow, blocker: String?, radioRead: Boolean, onDone: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(r.channel.name) }
     val s = r.channel.station
+    var gmrsTx by remember { mutableStateOf(s.gmrsTxAsked) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Channel name") },
@@ -325,11 +332,23 @@ private fun RenameDialog(r: StagedRow, blocker: String?, radioRead: Boolean, onD
                 Text("${s.callsign ?: ""} · ${freqLabel(s.outputMhz)} ${offsetLabel(s)} · ${toneLabel(s.txTone)}", fontSize = 13.sp)
                 s.city?.let { Text(it, color = HamColors.Secondary, fontSize = 12.sp) }
                 channelNotes(r, blocker, radioRead).forEach { Text(it, color = HamColors.Amber, fontSize = 12.sp) }
+                if (s.isGmrs) GmrsTransmitSwitch(gmrsTx) { gmrsTx = it }
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(name) }, enabled = name.isNotBlank() && name.length <= UV_PRO_NAME_MAX) { Text("Done") } },
+        confirmButton = { TextButton(onClick = { onDone(name, gmrsTx) }, enabled = name.isNotBlank() && name.length <= UV_PRO_NAME_MAX) { Text("Done") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** Off unless the user turns it on: these radios aren't certified for GMRS. */
+@Composable
+internal fun GmrsTransmitSwitch(on: Boolean, onChange: (Boolean) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().toggleable(on, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange), verticalAlignment = Alignment.CenterVertically) {
+        Text("Transmit on GMRS", fontSize = 14.sp, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(on, null)
+    }
+    Text(if (on) "The FCC requires a GMRS license and a GMRS certified radio. Ham radios aren't certified. Channels 8 to 14 stay receive only (half a watt limit)."
+        else "Off: GMRS channels are receive only.", color = if (on) HamColors.Amber else HamColors.Secondary, fontSize = 12.sp)
 }
 
 @Composable
@@ -349,6 +368,9 @@ internal fun AddChannelsDialog(
     pinMap: com.eastmanlabs.hamcompanion.map.PinMap? = null, onAdd: (List<com.eastmanlabs.hamcompanion.export.Channel>) -> Unit, onDismiss: () -> Unit,
 ) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var gmrsTx by remember { mutableStateOf(false) }
+    // Off leaves each channel as it is, so a saved preset keeps its own choice.
+    val add = { list: List<com.eastmanlabs.hamcompanion.export.Channel> -> onAdd(if (gmrsTx) list.map { it.copy(station = it.station.withGmrsTransmit(true)) } else list) }
     var two by remember { mutableStateOf(true) }
     var seventy by remember { mutableStateOf(true) }
     var oneTwentyFive by remember { mutableStateOf(false) }
@@ -411,6 +433,7 @@ internal fun AddChannelsDialog(
                     FilterChip(selected = oneTwentyFive, onClick = { oneTwentyFive = !oneTwentyFive }, label = { Text("1.25 m") })
                     FilterChip(selected = seventy, onClick = { seventy = !seventy }, label = { Text("70 cm") })
                 }
+                if (gmrs) GmrsTransmitSwitch(gmrsTx) { gmrsTx = it }
                 Text("Within ${miles.toInt()} miles", fontSize = 13.sp)
                 Slider(miles, { miles = it }, valueRange = 5f..100f)
                 Text("Up to ${max.toInt()}, nearest first", fontSize = 13.sp)
@@ -438,7 +461,7 @@ internal fun AddChannelsDialog(
                     error = null
                     scope.launch {
                         try {
-                            onAdd(stationsNear(queries, lat, lon, miles.toDouble(), kinds, bands, max.toInt())
+                            add(stationsNear(queries, lat, lon, miles.toDouble(), kinds, bands, max.toInt())
                                 .map { com.eastmanlabs.hamcompanion.export.Channel(defaultName(it), it) })
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (e: Exception) { error = "Couldn't load nearby stations. Please try again." }
@@ -456,14 +479,17 @@ internal fun AddChannelsDialog(
                             Text(p.about, color = HamColors.Secondary, fontSize = 12.sp)
                         }
                         TextButton(onClick = { deleting = p.name }) { Text("Delete") }
-                        TextButton(onClick = { onAdd(p.channels) }) { Text("Add ${p.channels.size}") }
+                        TextButton(onClick = { add(p.channels) }) { Text("Add ${p.channels.size}") }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionLabel("Channel sets", Modifier.weight(1f))
-                    TextButton(onClick = { onAdd(PRESETS.flatMap { it.channels }) }) { Text("Add all ${PRESETS.sumOf { it.channels.size }}") }
+                    TextButton(onClick = { add(PRESETS.flatMap { it.channels }) }) { Text("Add all ${PRESETS.sumOf { it.channels.size }}") }
                 }
-                PRESETS.forEach { SetRow(it, onAdd) }
+                PRESETS.forEach { p ->
+                    SetRow(p, add)
+                    if (p.channels.any { it.station.isGmrs }) GmrsTransmitSwitch(gmrsTx) { gmrsTx = it }
+                }
                 SectionLabel("AM, only on some radios")
                 AM_PRESETS.forEach { SetRow(it, onAdd) }
             }

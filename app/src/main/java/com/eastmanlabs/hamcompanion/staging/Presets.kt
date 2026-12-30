@@ -6,11 +6,11 @@ import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.station.Tone
 import java.time.LocalDate
 
-/** A named set of simplex channels to add in one tap. Non-ham ones are written receive-only (see ChannelPlan). */
+/** A named set of channels to add in one tap. Non-ham ones are written receive-only (see ChannelPlan). */
 data class PresetSet(val name: String, val about: String, val channels: List<Channel>)
 
-private fun ch(name: String, mhz: Double, note: String? = null, mode: String = "FM") = Channel(name, Station(
-    id = "preset:$name", kind = StationKind.Repeater, callsign = null, outputMhz = mhz, inputMhz = mhz,
+private fun ch(name: String, mhz: Double, note: String? = null, mode: String = "FM", input: Double = mhz) = Channel(name, Station(
+    id = "preset:$name", kind = StationKind.Repeater, callsign = null, outputMhz = mhz, inputMhz = input,
     txTone = Tone.None, rxTone = Tone.None, mode = mode, lat = 0.0, lon = 0.0, city = null, notes = note,
     source = "preset", asOf = LocalDate.of(2026, 12, 21),
 ))
@@ -31,12 +31,13 @@ val PRESETS = listOf(
         ch("CALL2M", 146.52), ch("CALL220", 223.5), ch("CALL70", 446.0), ch("APRS", 144.39), ch("ISS", 145.8),
     )),
     PresetSet("NOAA weather", "Weather radio, receive only", (1..7).map { ch("NOAA$it", r3(162.4 + (it - 1) * 0.025)) }),
-    PresetSet("MURS", "Receive only on the UV-Pro", listOf(
+    PresetSet("MURS", "Channels 1–5, receive only", listOf(
         ch("MURS1", 151.82, NOTE_NARROW), ch("MURS2", 151.88, NOTE_NARROW), ch("MURS3", 151.94, NOTE_NARROW),
         ch("MURS4", 154.57), ch("MURS5", 154.6),
     )),
-    PresetSet("FRS / GMRS", "Shared channels 1–22, receive only on the UV-Pro",
-        FRS_GMRS_MHZ.mapIndexed { index, mhz -> ch("GMRS${index + 1}", mhz, NOTE_NARROW) }),
+    PresetSet("FRS / GMRS", "Channels 1–22, and 15R–22R for repeaters", // repeaters listen 5 MHz up
+        FRS_GMRS_MHZ.mapIndexed { index, mhz -> ch("GMRS${index + 1}", mhz, NOTE_NARROW) } +
+            FRS_GMRS_MHZ.drop(14).mapIndexed { index, mhz -> ch("GMRS${index + 15}R", mhz, input = r3(mhz + 5)) }),
     PresetSet("Marine", "Common US VHF marine channels, receive only", listOf(
         ch("MAR16", 156.8), ch("MAR09", 156.45), ch("MAR06", 156.3), ch("MAR13", 156.65), ch("MAR22A", 157.1),
         ch("MAR68", 156.425), ch("MAR69", 156.475), ch("MAR71", 156.575), ch("MAR72", 156.625), ch("MAR78A", 156.925),

@@ -10,6 +10,7 @@ import com.eastmanlabs.hamcompanion.station.Station
 import com.eastmanlabs.hamcompanion.station.defaultName
 import com.eastmanlabs.hamcompanion.station.nameClashes
 import com.eastmanlabs.hamcompanion.station.uvProProblems
+import com.eastmanlabs.hamcompanion.station.withGmrsTransmit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +53,7 @@ class StagingViewModel(private val dao: StagingDao) : ViewModel() {
     fun add(s: Station) = set(channels.value + Channel(defaultName(s), s))
     fun addAll(list: List<Channel>) = set(channels.value + list)
     fun rename(index: Int, name: String) = edit { if (index in it.indices) it[index] = it[index].copy(name = name.trim()) }
+    fun setGmrsTransmit(index: Int, on: Boolean) = edit { if (index in it.indices) it[index] = it[index].copy(station = it[index].station.withGmrsTransmit(on)) }
     fun move(from: Int, to: Int) = edit { if (from in it.indices && to in it.indices) it.add(to, it.removeAt(from)) }
     fun remove(index: Int) = edit { if (index in it.indices) it.removeAt(index) }
     fun clear() = set(emptyList())

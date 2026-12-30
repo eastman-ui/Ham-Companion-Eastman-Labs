@@ -4,16 +4,20 @@ import com.eastmanlabs.hamcompanion.export.Channel
 import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
 import com.eastmanlabs.hamcompanion.radio.RadioChannel
 import com.eastmanlabs.hamcompanion.radio.RadioModel
-import com.eastmanlabs.hamcompanion.station.Band
 import com.eastmanlabs.hamcompanion.station.StationKind
-import com.eastmanlabs.hamcompanion.station.bandOf
+import com.eastmanlabs.hamcompanion.station.gmrsCanSend
+import com.eastmanlabs.hamcompanion.station.gmrsHalfWatt
+import com.eastmanlabs.hamcompanion.station.gmrsTxAsked
 import com.eastmanlabs.hamcompanion.station.isAmateur
+import com.eastmanlabs.hamcompanion.station.isGmrs
 import com.eastmanlabs.hamcompanion.station.Station
 import com.eastmanlabs.hamcompanion.station.Tone
+import com.eastmanlabs.hamcompanion.station.withGmrsTransmit
 import java.time.LocalDate
 
-const val NOTE_GMRS = "receive only — the UV-Pro isn't certified for GMRS transmit"
-const val NOTE_GMRS_MINI = "receive only — GMRS is not transmitted (not Part 95)"
+const val NOTE_GMRS = "receive only — GMRS transmit is off"
+const val NOTE_GMRS_HALF_WATT = "receive only — GMRS channels 8 to 14 are limited to half a watt"
+const val NOTE_GMRS_OTHER = "receive only — not a GMRS transmit frequency"
 const val NOTE_NOT_HAM = "receive only — not a ham frequency"
 const val NOTE_SAVED_RX = "receive only — it was receive only on the radio it was saved from"
 const val NOTE_MOVED_PREFIX = "moved from channel"
@@ -82,24 +86,32 @@ class ChannelPlan(val snapshot: RadioSnapshot) {
 
     /** Why a channel for [s] must be receive-only, or null if it may transmit. */
     private fun noteFor(s: Station): String? = when {
-        s.kind == StationKind.Gmrs || bandOf(s.outputMhz) == Band.Gmrs || bandOf(s.inputMhz) == Band.Gmrs ->
-            if (snapshot.model == RadioModel.Uv5rMini) NOTE_GMRS_MINI else NOTE_GMRS
+        s.isGmrs -> when {
+            !s.gmrsTxAsked -> NOTE_GMRS
+            gmrsHalfWatt(s.inputMhz) -> NOTE_GMRS_HALF_WATT
+            !gmrsCanSend(s.inputMhz) -> NOTE_GMRS_OTHER
+            // Only the UV-Pro reports its own bands; the others' lists are just the ham bands.
+            snapshot.model == RadioModel.UvPro && outOfBand(s) -> NOTE_OUT_OF_BAND
+            else -> null
+        }
         !isAmateur(s.inputMhz) -> NOTE_NOT_HAM
-        snapshot.txBands.isNotEmpty() && snapshot.txBands.none { s.inputMhz >= it.lowMhz && s.inputMhz <= it.highMhz } -> NOTE_OUT_OF_BAND
+        outOfBand(s) -> NOTE_OUT_OF_BAND
         s.savedReceiveOnly -> NOTE_SAVED_RX
         else -> null
     }
+
+    private fun outOfBand(s: Station) = snapshot.txBands.isNotEmpty() && snapshot.txBands.none { s.inputMhz >= it.lowMhz && s.inputMhz <= it.highMhz }
 
     /**
      * Hand-entered channel for this slot (edits what's there, or adds one to an empty slot): FM, receive [rxMhz],
      * transmit rxMhz + [offsetMhz], transmit [tone] ("" none, "100.0" CTCSS, "D023" DCS). No receive tone.
      */
-    fun edit(group: Int, slot: Int, name: String, rxMhz: Double, offsetMhz: Double, tone: String): Result<Unit> = runCatching {
+    fun edit(group: Int, slot: Int, name: String, rxMhz: Double, offsetMhz: Double, tone: String, gmrsTx: Boolean = false): Result<Unit> = runCatching {
         if (name.isBlank()) error("Enter a name")
         val before = slots(group)[slot]
         if (before.locked) error("Channel ${slot + 1} can't be changed")
         val t = parseTone(tone) ?: error("Tone should be blank, like 100.0, or like D023")
-        val s = Station("manual", StationKind.Repeater, null, rxMhz, rxMhz + offsetMhz, t, Tone.None, "FM", 0.0, 0.0, null, null, "manual", LocalDate.now())
+        val s = Station("manual", StationKind.Repeater, null, rxMhz, rxMhz + offsetMhz, t, Tone.None, "FM", 0.0, 0.0, null, null, "manual", LocalDate.now()).withGmrsTransmit(gmrsTx)
         blocker(Channel(name, s))?.let { error(it) }
         val note = noteFor(s)
         val base = planned[group to slot]?.after ?: before

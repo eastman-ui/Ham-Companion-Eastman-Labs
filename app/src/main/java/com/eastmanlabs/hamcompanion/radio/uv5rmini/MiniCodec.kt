@@ -13,6 +13,7 @@ import com.eastmanlabs.hamcompanion.radio.RadioModel
 import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
 import com.eastmanlabs.hamcompanion.radio.TxBand
 import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.gmrsTransmit
 import com.eastmanlabs.hamcompanion.station.Tone
 import java.util.Locale
 
@@ -125,12 +126,12 @@ class MiniChannel(val index: Int, val bytes: ByteArray) : RadioChannel {
         }
         val rx = Math.round(s.outputMhz * 1e6)
         val tx = Math.round(s.inputMhz * 1e6)
-        val txOn = !txDisable && miniHamTx(tx)
+        val txOn = !txDisable && (miniHamTx(tx) || s.gmrsTransmit)
         miniBcd(rx).copyInto(b, 0)
         if (txOn) miniBcd(tx).copyInto(b, 4) else b.fill(0xFF.toByte(), 4, 8)
         putWord(b, 8, miniToneWord(s.rxTone))
         putWord(b, 10, miniToneWord(s.txTone))
-        b[14] = (u(b[14]) and 0xFC).toByte() // High power
+        b[14] = (u(b[14]) and 0xFC).toByte() // High power, 5 W: also right for GMRS 1–7
         val narrow = s.notes?.contains("Narrow", ignoreCase = true) == true || s.notes?.contains("narrow") == true
         // On this family the wide bit is inverted: 1 = narrow, 0 = wide. Scan stays on.
         b[15] = ((u(b[15]) and 0xBB) or (if (narrow) 0x40 else 0) or 0x04).toByte()

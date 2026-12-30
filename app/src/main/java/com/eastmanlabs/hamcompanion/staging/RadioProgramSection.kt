@@ -404,7 +404,7 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     editingSlot?.let { slot ->
         val cur = prog.plan?.current(g.index, slot)
         ChannelDialog(if (cur?.isEmpty != false) "Add channel ${slot + 1}" else "Edit channel ${slot + 1}", cur?.takeUnless { it.isEmpty }, nameMax,
-            onDone = { n, rx, off, tone -> prog.editSlot(g.index, slot, n, rx, off, tone); editingSlot = null }, onDismiss = { editingSlot = null })
+            onDone = { n, rx, off, tone, gmrsTx -> prog.editSlot(g.index, slot, n, rx, off, tone, gmrsTx); editingSlot = null }, onDismiss = { editingSlot = null })
     }
     renamingSlot?.let { slot ->
         val shown = prog.plan?.current(g.index, slot)
@@ -721,12 +721,14 @@ internal fun PinDialog(onDone: (String) -> Unit, onDismiss: () -> Unit) {
 /** Hand entry for one channel: name, receive MHz, offset MHz (signed), transmit tone. */
 @Composable
 private fun ChannelDialog(title: String, start: com.eastmanlabs.hamcompanion.radio.RadioChannel?, nameMax: Int,
-                          onDone: (String, Double, Double, String) -> Unit, onDismiss: () -> Unit) {
+                          onDone: (String, Double, Double, String, Boolean) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(start?.nameText.orEmpty()) }
     var rx by remember { mutableStateOf(start?.let { "%.4f".format(Locale.US, it.rxHz / 1e6) }.orEmpty()) }
     var off by remember { mutableStateOf(start?.takeIf { it.txHz != 0L }?.let { "%.4f".format(Locale.US, (it.txHz - it.rxHz) / 1e6) } ?: "0") }
     var tone by remember { mutableStateOf(start?.toneText.orEmpty()) }
     val rxMhz = rx.toDoubleOrNull(); val offMhz = off.replace("−", "-").toDoubleOrNull()
+    val gmrs = rxMhz != null && com.eastmanlabs.hamcompanion.station.bandOf(rxMhz) == com.eastmanlabs.hamcompanion.station.Band.Gmrs
+    var gmrsTx by remember { mutableStateOf(gmrs && start?.txDisabled == false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -738,10 +740,11 @@ private fun ChannelDialog(title: String, start: com.eastmanlabs.hamcompanion.rad
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
                 androidx.compose.material3.OutlinedTextField(off, { off = it }, label = { Text("Offset MHz (−0.6, +5, 0)") }, singleLine = true)
                 androidx.compose.material3.OutlinedTextField(tone, { tone = it }, label = { Text("Transmit tone (100.0, D023, blank)") }, singleLine = true)
+                if (gmrs) GmrsTransmitSwitch(gmrsTx) { gmrsTx = it }
                 Text("FM. Shows in Review; written with your other changes.", color = HamColors.Secondary, fontSize = 12.sp)
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(name.trim(), rxMhz!!, offMhz!!, tone) }, enabled = name.isNotBlank() && rxMhz != null && offMhz != null) { Text("Done") } },
+        confirmButton = { TextButton(onClick = { onDone(name.trim(), rxMhz!!, offMhz!!, tone, gmrsTx) }, enabled = name.isNotBlank() && rxMhz != null && offMhz != null) { Text("Done") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

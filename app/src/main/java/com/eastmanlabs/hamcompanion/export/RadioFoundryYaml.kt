@@ -1,11 +1,10 @@
 package com.eastmanlabs.hamcompanion.export
 
 import com.eastmanlabs.hamcompanion.staging.savedReceiveOnly
-import com.eastmanlabs.hamcompanion.station.Band
-import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.station.Tone
-import com.eastmanlabs.hamcompanion.station.bandOf
 import com.eastmanlabs.hamcompanion.station.dmrTarget
+import com.eastmanlabs.hamcompanion.station.gmrsTransmit
+import com.eastmanlabs.hamcompanion.station.isGmrs
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
@@ -46,7 +45,7 @@ fun radioFoundryYaml(channels: List<Channel>, dmrId: Int?, callsign: String?): E
     val groups = LinkedHashMap<String, Pair<String, MutableList<String>>>() // "CALL TSn" → (id, contact ids)
     val rows = channels.mapIndexed { i, (name, s) ->
         val id = "ch${i + 1}"
-        val rxOnly = s.kind == StationKind.Gmrs || bandOf(s.outputMhz) == Band.Gmrs || s.savedReceiveOnly // DM-32UV may not transmit on GMRS
+        val rxOnly = if (s.isGmrs) !s.gmrsTransmit else s.savedReceiveOnly
         val common = "id: $id, name: ${q(name)}, rxFrequency: ${mhz(s.outputMhz)}, txFrequency: ${mhz(s.inputMhz)}, rxOnly: $rxOnly, power: High"
         dmrTarget(s)?.let { t ->
             val cont = contacts.getOrPut(t.tg) { "cont${contacts.size + 1}" to t.name }.first
