@@ -104,8 +104,11 @@ class WinlinkSession(
     fun stop() {
         stopRequested = true
         stream?.close("Stopped")
-        current?.let { (t, scope) -> scope.launch { runCatching { t.close() } } }
+        current?.let { (t, scope) -> scope.launch { runCatching { t.abort() } } }
     }
+
+    /** The Winlink page was closed or hidden: ends a session that mustn't transmit unseen. */
+    fun hidden() { if (current?.first?.stopWhenHidden == true) stop() }
 
     private fun exchange(t: Transport, input: ByteStream, myCall: String, target: String, locator: String, pw: String, receiveOnly: Boolean): Pair<String, Boolean> {
         val session = B2fSession(myCall, target, locator, CLIENT_NAME, uaVersion, pw, input, object : B2fSession.Io {

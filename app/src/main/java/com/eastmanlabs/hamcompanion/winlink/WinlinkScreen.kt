@@ -96,6 +96,12 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     val wlPrefs = remember { WinlinkPrefs(ctx) }
     val listen = remember { ListenPrefs(ctx) }
     val state by session.state.collectAsStateWithLifecycle()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val watch = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) session.hidden() }
+        lifecycle.addObserver(watch)
+        onDispose { lifecycle.removeObserver(watch); session.hidden() }
+    }
     val logLines by log.lines.collectAsStateWithLifecycle()
     val inbox by mail.folder("inbox").collectAsStateWithLifecycle(emptyList())
     val outbox by mail.folder("outbox").collectAsStateWithLifecycle(emptyList())

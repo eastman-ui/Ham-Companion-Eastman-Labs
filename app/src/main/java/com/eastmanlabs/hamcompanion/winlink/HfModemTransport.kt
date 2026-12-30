@@ -30,6 +30,8 @@ class HfModemTransport(
     private val port: Int = 8300,
     private val callMs: Long = 180_000,
     private val hangUpMs: Long = 90_000,
+    /** How long to wait for a modem that is still starting. */
+    private val openMs: Long = 0,
 ) : Transport {
     /** A slow HF link can take many minutes to pass one message. The modem says when the link is lost. */
     override val replyTimeoutMs: Long get() = 1_200_000
@@ -63,7 +65,20 @@ class HfModemTransport(
         inbound
     }
 
-    private fun open(p: Int) = Socket().apply { connect(InetSocketAddress(host, p), 3_000); tcpNoDelay = true }
+    private fun open(p: Int): Socket {
+        val until = System.nanoTime() + openMs * 1_000_000
+        while (true) {
+            val s = Socket()
+            try { s.connect(InetSocketAddress(host, p), 3_000); s.tcpNoDelay = true; return s } catch (e: IOException) {
+                s.close()
+                if (stopped || ended.isCompleted || System.nanoTime() >= until) throw e
+                Thread.sleep(50)
+            }
+        }
+    }
+
+    /** Ends the link from outside, when the radio is gone or Stop was pressed. */
+    internal fun fail(why: String) { stopped = true; end(why); replies.offer("") }
 
     private fun send(line: String) {
         val s = commands ?: throw IOException("Stopped")
