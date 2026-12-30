@@ -9,7 +9,7 @@ Most pictures use Denver as the location and made-up callsigns for people. For w
 | **Map** | [Map](#map) · [Trip](#trip) |
 | **Messages** | [APRS](#aprs) · [Winlink](#winlink) · [Packet](#packet-terminal) (not with the RT-950 Pro) · [JS8](#js8) |
 | **Radio** | [Radio](#radio) |
-| **Listen** | [Receiver](#receiver-experimental) · [HF conditions](#hf-conditions) |
+| **Listen** | [Receiver](#receiver-experimental) · [Satellites](#satellites-experimental) · [HF conditions](#hf-conditions) |
 | **Log** | [Lookup](#lookup) · [Contacts](#contacts) |
 | Gear | [Settings](#settings) |
 
@@ -243,6 +243,25 @@ keeps working with the screen off, so this uses more battery. Tried with a NooEl
 
 Opening another page in Ham Companion stops listening, because only one of them can use the receiver at a time. The same receiver can also show [aircraft, ships and weather balloons on the map](#map) and [APRS stations](#aprs):
 they are listed on the page before you connect.
+
+## Satellites (experimental)
+
+Shows when ham satellites that use FM, and the space station, come over in the next 24 hours: when they rise, which way they go, and how high they
+get. Passes that stay below 10° are left out. Tap one for its path over the sky and its frequencies.
+
+- **Listen** keeps an RTL-SDR receiver tuned as the satellite moves. Its speed shifts the frequency by up to 10 kHz on 70 cm.
+- **Add to radio** puts the channels in your Radio list. A radio can't follow the shift, so on 70 cm you get five channels. Start with the first
+  as the satellite rises, and step through them. On 2 m, one channel is enough.
+- **Listen-only channels can't transmit,** such as the space station's 145.800 MHz.
+- The space station's packets on 145.825 MHz show on the Receiver page.
+
+Transmitting needs a ham license. Satellites are switched on and off, so check the [AMSAT status page](https://www.amsat.org/status/) before a pass.
+
+The app gets the orbits from [CelesTrak](https://celestrak.org/) at most once a day while you use the page, and works out the passes on your phone. Your location isn't sent.
+Without internet they stay good for about a week. Frequencies come from [AMSAT's list](https://www.amsat.org/fm-satellite-frequency-summary/) of December 17, 2026.
+The TEVEL2 satellites are left out because AMSAT lists them as unreliable, and ones for sideband and Morse aren't included yet.
+
+**Not yet tried with a satellite.** The space station's position was checked against another tracker, and the tuning only with a simulated receiver.
 
 ## HF conditions
 
