@@ -16,6 +16,7 @@ class AirReceiver(private val clock: () -> Long = System::currentTimeMillis) {
     /** When listening began. */
     var since by mutableStateOf<Long?>(null); private set
     private val planes = Planes()
+    /** Messages heard since listening began. */
     val messages: Long get() = planes.messages
     @Volatile private var run = 0
     @Volatile private var source: SdrSource? = null
@@ -32,9 +33,9 @@ class AirReceiver(private val clock: () -> Long = System::currentTimeMillis) {
                 SdrTurn.page { open().use { r ->
                     synchronized(this) { if (run != me) return@use; source = r }
                     r.sampleRate(ADSB_RATE); r.correction(ppm); r.frequency(ADSB_HZ)
-                    // Messages are short bursts, too short for automatic gain to follow.
-                    r.gain((r.tuner.gains - 1).takeIf { it > 0 })
+                    r.mostGain()
                     val adsb = AdsbReceiver(planes::knows) { planes.add(it, clock()) }
+                    planes.countAgain() // only now has the listening before this one ended
                     synchronized(this) { if (run == me) { since = clock(); link = SdrLink.On } }
                     val block = ByteArray(2 * SDR_BLOCK)
                     while (run == me) { r.read(block); adsb.process(block) }

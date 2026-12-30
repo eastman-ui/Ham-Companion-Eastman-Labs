@@ -120,7 +120,8 @@ import kotlin.math.roundToLong
 
 /** Shown until the receiver tools have worked with real hardware. */
 /** What has been tried on the Receiver page itself. */
-internal const val RECEIVER_TESTED = "Experimental: NOAA weather has been heard with a NooElec receiver plugged into a phone. The rest isn't tested with a real SDR receiver yet."
+internal const val RECEIVER_TESTED = "Experimental: NOAA weather and APRS have been heard with a NooElec receiver plugged into a phone. The rest isn't tested with a real SDR receiver yet."
+internal const val TRIED = "Experimental: tried with one real receiver, a NooElec plugged into a phone."
 internal const val UNTESTED = "Experimental: not yet tested with a real SDR receiver."
 private const val REPORT_URL = "https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues"
 

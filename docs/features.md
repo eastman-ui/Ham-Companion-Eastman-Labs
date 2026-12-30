@@ -39,7 +39,7 @@ the others under **Also at this spot**: tap one to switch to it.
   map is open. Not for flying or keeping clear of aircraft: some planes don't show, and positions can be late or wrong.
 - **Aircraft from your own receiver (experimental):** with an RTL-SDR you can hear planes yourself on 1090 MHz, with no internet or daily limit. Turn on
   Aircraft, tap the button beside the count and choose **My receiver**. It listens only while the map is open. An antenna made for 1090 MHz,
-  up high or by a window, hears much farther. **Experimental: not yet tested with a real SDR receiver**, only with simulated signals.
+  up high or by a window, hears much farther. **Experimental: tried with one real receiver**, a NooElec plugged into a phone.
 - **Offline maps:** save an area in **Settings → Maps**, or import a topo map from the free T.REX Map Server.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
 
@@ -83,7 +83,7 @@ look and which bands to include, then send the picks to your radio.
 **With an RTL-SDR receiver (experimental):** tap **SDR** to hear APRS on 144.390 MHz without tying up a radio. The button shows when a receiver is
 plugged in or the Receiver page has a network receiver's address. It keeps listening with the screen off, which uses more battery, and pauses
 while the Receiver page or the map's aircraft use the receiver. It only receives; sending still needs a radio or the internet.
-**Experimental: not yet tested with a real SDR receiver**, only with simulated signals.
+**Experimental: tried with one real receiver**, a NooElec plugged into a phone.
 
 Sending by internet needs an APRS-IS passcode for your callsign. You enter it once, on your phone.
 
@@ -150,7 +150,7 @@ a pin on the map to set the location.
 
 **Listen → Receiver** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
 
-> **Experimental.** NOAA weather has been heard with a NooElec receiver plugged into a phone. Everything else on this page has only run with
+> **Experimental.** NOAA weather and APRS have been heard with a NooElec receiver plugged into a phone. Everything else on this page has only run with
 > a simulated receiver, so parts of it may not work.
 > If you try it, please [tell us how it went](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues), with your receiver's name and your phone.
 
@@ -170,7 +170,7 @@ a pin on the map to set the location.
   and stops where it hears something.
 
 **Locking the phone or opening another app** doesn't stop the sound. A notification shows the frequency and has a **Stop** button. The phone
-keeps working with the screen off, so this uses more battery. **Not yet tested with a real SDR receiver.**
+keeps working with the screen off, so this uses more battery. Tried with a NooElec receiver on one phone, locked for two minutes.
 
 Opening another page in Ham Companion stops listening, because only one of them can use the receiver at a time. The same receiver can also show [aircraft on the map](#map) and [APRS stations](#aprs):
 both are listed on the page before you connect.

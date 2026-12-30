@@ -159,7 +159,7 @@ class Planes {
     private val all = HashMap<Int, Plane>()
     /** Where the user is, if known, to throw out impossible positions. */
     @Volatile var me: Pair<Double, Double>? = null
-    /** Messages since the start. */
+    /** Messages since [countAgain]. */
     @Volatile var messages = 0L; private set
 
     @Synchronized fun knows(address: Int) = all.containsKey(address)
@@ -222,6 +222,8 @@ class Planes {
             .map { Aircraft(it.hex, it.flight, null, null, it.lat, it.lon, it.alt, it.knots, it.track, it.climb, it.squawk, it.placedAt) }.sortedBy { it.hex }
     }
 
+    /** Counts messages from 0, keeping the planes known. */
+    @Synchronized fun countAgain() { messages = 0 }
     @Synchronized fun clear() { all.clear(); messages = 0 }
 }
 

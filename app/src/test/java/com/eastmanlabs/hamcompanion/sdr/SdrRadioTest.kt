@@ -153,7 +153,9 @@ class SdrRadioTest {
         a.start(null, 0) { RtlUsb.open(d) }; until("a plane") { a.list(null).isNotEmpty() }
         assertEquals("40621d", a.list(52.3 to 4.8).single().hex); assertEquals(SdrLink.On, a.link); assertTrue(a.messages >= 2)
         a.start(null, 0) { RtlUsb.open(d) }; until("again") { a.link == SdrLink.On }; assertEquals("let go first", 1, d.closed)
-        d.dead = true; until("unplugged") { a.error != null }; assertEquals(SdrLink.Off, a.link); a.stop()
+        val quiet = FakeDongle(); a.start(null, 0) { RtlUsb.open(quiet) }; until("nothing in the air") { a.link == SdrLink.On && d.closed == 2 }
+        assertEquals("counts from 0 each time", 0, a.messages)
+        quiet.dead = true; until("unplugged") { a.error != null }; assertEquals(SdrLink.Off, a.link); a.stop()
     }
 
     /** Sends the same packet over and over on [APRS_HZ]. */
