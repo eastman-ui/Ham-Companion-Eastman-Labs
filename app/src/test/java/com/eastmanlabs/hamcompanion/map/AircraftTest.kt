@@ -75,7 +75,7 @@ class AircraftTest {
         assertEquals(3_600_000, s.waitMs(denver, 5))
         assertEquals("Today's updates are used up. More in 1 h." to true, aircraftStatus(0, null, s.failed, s.blockedUntil, t))
         mode = 0; t += 3_600_001; assertEquals(0, s.waitMs(denver, 15)); s.update(denver)
-        assertFalse(s.failed); assertNull(s.blockedUntil); assertEquals("2 aircraft nearby · 0 s ago" to false, aircraftStatus(2, s.updatedAt, s.failed, s.blockedUntil, t))
+        assertFalse(s.failed); assertNull(s.blockedUntil); assertEquals("2 aircraft · 0 s ago" to false, aircraftStatus(2, s.updatedAt, s.failed, s.blockedUntil, t))
     }
 
     @Test fun listeningBarText() {

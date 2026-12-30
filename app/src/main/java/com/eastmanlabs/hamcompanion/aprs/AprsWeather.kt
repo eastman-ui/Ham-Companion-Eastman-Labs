@@ -3,6 +3,9 @@ package com.eastmanlabs.hamcompanion.aprs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import com.eastmanlabs.hamcompanion.ui.TextButton
@@ -44,13 +47,17 @@ fun WeatherRequestDialog(prefs: ListenPrefs, onDone: () -> Unit) {
     var count by remember { mutableStateOf(3) }
     val query = botWeatherQuery(bot, locationText, whenWord, count)
     val info = query?.let { messageInfo(bot.name, it, id) }
+    var airport by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = { if (!sending) onDone() }, title = { Text("Request weather") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!hiram) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.FilterChip(!viaInternet, { pickedInternet = false }, label = { Text("Radio") })
-                    androidx.compose.material3.FilterChip(viaInternet, { pickedInternet = true }, label = { Text("Internet") })
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val free = !sending && status == null
+                    if (!hiram) androidx.compose.material3.FilterChip(!airport && !viaInternet, { airport = false; pickedInternet = false }, enabled = free, label = { Text("Radio") })
+                    androidx.compose.material3.FilterChip(!airport && viaInternet, { airport = false; pickedInternet = true }, enabled = free, label = { Text(if (hiram) "APRS" else "Internet") })
+                    androidx.compose.material3.FilterChip(airport, { airport = true }, enabled = free, label = { Text("Airport") })
                 }
+                if (airport) { com.eastmanlabs.hamcompanion.weather.AirportWeather(here); return@Column }
                 if (!prefs.hasCallsign) Text(NO_CALLSIGN, fontSize = 12.sp, color = HamColors.Amber)
                 else if (viaInternet && !internetPrefs.configured) Text("Set your passcode in APRS → Send → Internet.", fontSize = 12.sp, color = HamColors.Amber)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -85,7 +92,8 @@ fun WeatherRequestDialog(prefs: ListenPrefs, onDone: () -> Unit) {
             }
         },
         confirmButton = {
-            if (status == success) TextButton(onClick = onDone) { Text("Done") }
+            if (airport) TextButton(onClick = onDone) { Text("Done") }
+            else if (status == success) TextButton(onClick = onDone) { Text("Done") }
             else TextButton(enabled = info != null && prefs.hasCallsign && !sending && (!viaInternet || internetPrefs.configured), onClick = {
                 sending = true; status = "Sending…"
                 scope.launch {
@@ -100,5 +108,5 @@ fun WeatherRequestDialog(prefs: ListenPrefs, onDone: () -> Unit) {
                 }
             }) { Text("Transmit") }
         },
-        dismissButton = { if (status != success) TextButton(enabled = !sending, onClick = onDone) { Text("Cancel") } })
+        dismissButton = { if (status != success && !airport) TextButton(enabled = !sending, onClick = onDone) { Text("Cancel") } })
 }

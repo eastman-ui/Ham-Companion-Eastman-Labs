@@ -18,7 +18,7 @@
   screenshot, type it in, or import a CSV or JSON list. They show on the map with the rest.
 - **Radio programming:** read your radio over Bluetooth, add channels from the map, and write them back. Every write is
   backed up first and checked afterwards.
-- **APRS:** stations heard, messages, beacons and weather requests, by radio or internet.
+- **APRS:** stations heard, messages, beacons and weather requests, by radio or internet. Airport weather in plain words.
 - **Winlink email:** by radio through a nearby gateway, or by internet. On HF with a (tr)uSDX on one USB cable, with the modem built in (experimental, not tried with a real radio yet).
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8 (experimental):** read and send JS8 messages with the phone's microphone or a radio's USB sound, or a (tr)uSDX on one USB cable, with no interface box, or run Hiram's JS8 screen from the phone.
@@ -106,6 +106,7 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Trip routes | OSRM demo server | Start and end points |
 | Ground heights | Terrain Tiles on AWS | The area you're checking |
 | Weather radar | Iowa State University (IEM) | The area you're viewing |
+| Airport weather | US National Weather Service (aviationweather.gov) | The airport you ask about, and your area to about 7 miles when it lists the nearest |
 | Aircraft | adsb.lol | The area you're viewing, while the layer is on |
 | Weather balloons | SondeHub | The area you're viewing, to about 7 miles, and the balloon you tap, while the layer is on |
 | Park and summit lookup | Parks on the Air, Summits on the Air | The park or summit number you logged |

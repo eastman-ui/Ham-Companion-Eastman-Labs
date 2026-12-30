@@ -268,16 +268,10 @@ fun ListeningBar(
     var picking by remember { mutableStateOf(false) }
     val (text, warn) = listeningStatus(air.aircraft.size, receiver.messages, receiver.link, receiver.error, from == AirFrom.Network || plugged != null, receiver.since?.let { air.now - it } ?: 0,
         nothing = if (band == AirBand.Mhz978) "Nothing heard yet. Few planes use 978 MHz; Both hears more." else NOTHING, patienceMs = if (band == AirBand.Mhz978) 60_000 else 15_000)
-    Row(modifier.widthIn(max = 290.dp).background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
-        .padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { picking = true }) { Icon(Icons.Filled.SettingsInputAntenna, contentDescription = "Where aircraft come from", tint = HamColors.Text) }
-        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
-            if (receiver.link == SdrLink.On) Text(listeningDetail(receiver.messages, air.aircraft.map { it.lat to it.lon }, me), color = HamColors.Secondary, fontSize = 11.sp)
-            Text("Your receiver · ${band.short} · experimental", color = HamColors.Secondary, fontSize = 10.sp)
-        }
-        if (receiver.error != null) TextButton(onClick = onAgain) { Text("Retry") }
-        else InfoButton("Aircraft from your receiver", "$TRIED\n\nPlanes heard straight from the air by your RTL-SDR receiver, with no internet or daily limit. It listens only while the map is open, and can't be used in Listen → Receiver at the same time.\n\n" +
+    StatusCard("Aircraft", Icons.Filled.SettingsInputAntenna, "Where aircraft come from", { picking = true }, text, warn,
+        listOf((if (receiver.link == SdrLink.On) listeningDetail(receiver.messages, air.aircraft.map { it.lat to it.lon }, me) else "${band.short} · experimental") to HamColors.Secondary),
+        modifier, onRetry = onAgain.takeIf { receiver.error != null }) {
+        InfoButton("Aircraft from your receiver", "$TRIED\n\nPlanes heard straight from the air by your RTL-SDR receiver, with no internet or daily limit. It listens only while the map is open, and can't be used in Listen → Receiver at the same time.\n\n" +
             "Airliners and most planes use 1090 MHz. In the US, many small planes use 978 MHz instead. The antenna button lets you pick one, or both in turns: about 8 seconds on 1090 and 4 on 978. 978 MHz hasn't been tried with a real receiver yet.\n\n" +
             "The signals travel in straight lines, so hills and buildings block them. An antenna made for these frequencies, up high or by a window, hears much farther. Older planes don't send their position.\n\n" +
             "Don't use this for flying or to keep clear of aircraft.")
@@ -316,22 +310,16 @@ internal fun aircraftStatus(count: Int, updatedAt: Long?, failed: Boolean, block
     blockedUntil != null && blockedUntil > now -> "Today's updates are used up. More in ${spanText((blockedUntil - now) / 1000)}." to true
     failed -> "Can't get aircraft. Check internet." to true
     updatedAt == null -> "Loading aircraft…" to false
-    else -> "$count aircraft nearby · ${spanText(((now - updatedAt) / 1000).coerceAtLeast(0))} ago" to false
+    else -> "$count aircraft · ${spanText(((now - updatedAt) / 1000).coerceAtLeast(0))} ago" to false
 }
 
-/** Count, age, how long the updates last, and the button to change how often they come. */
+/** Count, age, and the button to change how often updates come, which also says how long they last. */
 @Composable
 fun AircraftBar(air: AircraftState, every: Int, modifier: Modifier = Modifier, onFrom: (AirFrom) -> Unit, onRate: (Int) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     val (text, warn) = aircraftStatus(air.aircraft.size, air.updatedAt, air.failed, air.blockedUntil, air.now)
-    Row(modifier.widthIn(max = 290.dp).background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
-        .padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { picking = true }) { Icon(Icons.Filled.Timer, contentDescription = "Where aircraft come from and how often they update", tint = HamColors.Text) }
-        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
-            Text("Every ${spanText(every.toLong())} · ${forecast(air.allowance, every, air.now)}", color = HamColors.Secondary, fontSize = 11.sp)
-            Text("adsb.lol contributors · ODbL", color = HamColors.Secondary, fontSize = 10.sp)
-        }
+    StatusCard("Aircraft", Icons.Filled.Timer, "Where aircraft come from and how often they update", { picking = true }, text, warn,
+        listOf("Every ${spanText(every.toLong())} · adsb.lol · ODbL" to HamColors.Secondary), modifier) {
         InfoButton("Aircraft", "Planes in the air, from volunteers' ADS-B receivers. It needs internet, and shows at most 290 miles around the middle of the map.\n\n" +
             "Not every aircraft sends its position, not every place has a receiver, and positions can be late or wrong. Don't use this for flying or to keep clear of aircraft.")
     }

@@ -311,7 +311,9 @@ private fun Inbox(dao: AprsDao, onReply: (String) -> Unit) {
                 Text("${m.from} → ${m.to}", color = HamColors.Amber, fontWeight = FontWeight.SemiBold)
                 val fields = remember(m.from, m.text) { inboxWeatherFields(m.from, m.text) }
                 var original by remember(m.id, m.text) { mutableStateOf(false) }
-                if (fields.isNotEmpty()) {
+                val metar = remember(m.id, m.text) { com.eastmanlabs.hamcompanion.weather.parseMetar(m.text, java.time.Instant.ofEpochMilli(m.at)) }
+                if (metar != null) com.eastmanlabs.hamcompanion.weather.MetarView(metar)
+                else if (fields.isNotEmpty()) {
                     Text("Weather", fontWeight = FontWeight.SemiBold, color = HamColors.Green)
                     fields.forEach { (label, value) -> Text("$label · $value") }
                     TextButton(onClick = { original = !original }) { Text(if (original) "Hide original" else "View original message") }

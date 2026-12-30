@@ -207,18 +207,14 @@ internal fun hubStatus(balloons: List<Balloon>, loaded: Boolean, failed: Boolean
 internal fun nearest(l: List<Balloon>, me: Pair<Double, Double>?, now: Long): Balloon? =
     l.minWithOrNull(compareBy({ now - it.heardAt >= FLYING_MS }, { b -> me?.let { distanceMiles(it.first, it.second, b.fix.lat, b.fix.lon) } ?: -b.heardAt.toDouble() }))
 
-@Composable
-private fun SeeIt(b: Balloon, me: Pair<Double, Double>?) =
-    Text((me?.let { (la, lo) -> distanceLabel(distanceMiles(la, lo, b.fix.lat, b.fix.lon), bearingCompass(la, lo, b.fix.lat, b.fix.lon)) + ". " } ?: "") + "Tap to see it", color = HamColors.Blue, fontSize = 12.sp)
+private fun seeIt(b: Balloon, me: Pair<Double, Double>?) =
+    ((me?.let { (la, lo) -> distanceLabel(distanceMiles(la, lo, b.fix.lat, b.fix.lon), bearingCompass(la, lo, b.fix.lat, b.fix.lon)) + ". " } ?: "") + "Tap to see it") to HamColors.Blue
 
 @Composable
-private fun BarFrame(modifier: Modifier, see: Balloon?, onSee: (Balloon) -> Unit, own: Boolean, onOwn: (Boolean) -> Unit, content: @Composable RowScope.() -> Unit) {
+private fun BalloonCardBar(text: String, warn: Boolean, details: List<Pair<String, Color>>, modifier: Modifier, see: Balloon?, onSee: (Balloon) -> Unit, own: Boolean, onOwn: (Boolean) -> Unit, onRetry: (() -> Unit)?, info: @Composable () -> Unit) {
     var picking by remember { mutableStateOf(false) }
-    Row(modifier.widthIn(max = 290.dp).background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp))
-        .then(if (see != null) Modifier.clickable(onClickLabel = "Show the balloon") { onSee(see) } else Modifier).padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { picking = true }) { Icon(Icons.Filled.SettingsInputAntenna, contentDescription = "Where balloons come from", tint = HamColors.Text) }
-        content()
-    }
+    StatusCard("Weather balloons", Icons.Filled.SettingsInputAntenna, "Where balloons come from", { picking = true }, text, warn, details, modifier,
+        onTap = see?.let { b -> { onSee(b) } }, tapLabel = see?.let { "Show the balloon" }, onRetry = onRetry, info = info)
     if (picking) AlertDialog(onDismissRequest = { picking = false }, title = { Text("Weather balloons") }, confirmButton = { TextButton(onClick = { picking = false }) { Text("Close") } }, text = {
         Column {
             GroupLabel("Where from")
@@ -235,12 +231,7 @@ private fun BarFrame(modifier: Modifier, see: Balloon?, onSee: (Balloon) -> Unit
 @Composable
 fun HubBar(state: BalloonState, hub: SondeHub, me: Pair<Double, Double>?, modifier: Modifier = Modifier, onSee: (Balloon) -> Unit, onOwn: (Boolean) -> Unit) {
     val times = balloonTimes(state.now, ZoneId.systemDefault()); val (text, warn) = hubStatus(state.balloons, hub.loaded, hub.failed, hub.refusedUntil, state.now, times); val see = nearest(state.balloons, me, state.now)
-    BarFrame(modifier, see, onSee, false, onOwn) {
-        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
-            see?.let { SeeIt(it, me) }
-            Text("SondeHub contributors · CC BY-SA 2.0", color = HamColors.Secondary, fontSize = 10.sp)
-        }
+    BalloonCardBar(text, warn, listOfNotNull(see?.let { seeIt(it, me) }, "SondeHub contributors · CC BY-SA 2.0" to HamColors.Secondary), modifier, see, onSee, false, onOwn, null) {
         InfoButton("Weather balloons", "Weather services send up balloons twice a day, around $times here. Volunteers' receivers hear them and share them on SondeHub. It needs internet, and shows balloons from the last 3 hours within about 500 miles of the middle of the map.\n\n" +
             "Tap a balloon for the temperature, humidity, air pressure and wind where it is. Not every kind sends all of them. The dashed line leads to where SondeHub expects it to land; it comes within a minute or two, and can be miles off.\n\n" +
             "The balloon you tap updates many times a minute and uses more data; the others update about once a minute.\n\nIf you look for one that landed, stay off roads, power lines, roofs and private land.")
@@ -252,15 +243,9 @@ fun BalloonsBar(state: BalloonState, receiver: BalloonReceiver, me: Pair<Double,
     val ready = pluggedName() != null || networkReceiver(LocalContext.current) != null; val times = balloonTimes(state.now, ZoneId.systemDefault()); val searching = receiver.searching
     val (text, warn) = balloonStatus(state.balloons.size, receiver.link, receiver.error, ready, searching, receiver.since?.let { state.now - it } ?: 0, times)
     val last = state.balloons.maxByOrNull { it.heardAt }
-    BarFrame(modifier, last, onSee, true, onOwn) {
-        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            Text(text, color = if (warn) HamColors.Amber else HamColors.Text, fontSize = 13.sp)
-            last?.let { SeeIt(it, me) }
-            if (receiver.link == SdrLink.On) Text(searching?.let { String.format(Locale.US, "Now at %.1f MHz", it / 1e6) } ?: String.format(Locale.US, "%,d messages", receiver.messages), color = HamColors.Secondary, fontSize = 11.sp)
-            Text("403 MHz · experimental", color = HamColors.Secondary, fontSize = 10.sp)
-        }
-        if (receiver.error != null) TextButton(onClick = onAgain) { Text("Retry") }
-        else {
+    val detail = if (receiver.link == SdrLink.On) searching?.let { String.format(Locale.US, "Now at %.1f MHz", it / 1e6) } ?: String.format(Locale.US, "%,d messages", receiver.messages) else "403 MHz · experimental"
+    BalloonCardBar(text, warn, listOfNotNull(last?.let { seeIt(it, me) }, detail to HamColors.Secondary), modifier, last, onSee, true, onOwn, onAgain.takeIf { receiver.error != null }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (receiver.link == SdrLink.On && searching == null) TextButton(onClick = receiver::others) { Text("Next") }
             InfoButton("Weather balloons", "$UNTESTED\n\nWeather services send up balloons twice a day, around $times here. Each carries a small transmitter that sends its position, which your RTL-SDR receiver can hear with no internet.\n\n" +
                 "The app searches 400 to 406 MHz, which takes up to half a minute, then follows the first balloon it hears. Tap the bar to go to it, or Next to look for others. It listens only while the map is open.\n\n" +
@@ -306,7 +291,7 @@ internal fun balloonLines(b: Balloon, me: Pair<Double, Double>?, now: Long): Lis
 }
 
 @Composable
-private fun RowScope.ReadingTile(r: Reading, icon: ImageVector, tint: Color = HamColors.Secondary, turn: Float = 0f) =
+internal fun RowScope.ReadingTile(r: Reading, icon: ImageVector, tint: Color = HamColors.Secondary, turn: Float = 0f) =
     Column(Modifier.weight(1f).fillMaxHeight().background(HamColors.Raised, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp).semantics(mergeDescendants = true) {}) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp).rotate(turn))
@@ -317,7 +302,7 @@ private fun RowScope.ReadingTile(r: Reading, icon: ImageVector, tint: Color = Ha
     }
 
 @Composable
-private fun Tiles(content: @Composable RowScope.() -> Unit) = Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+internal fun Tiles(content: @Composable RowScope.() -> Unit) = Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
 /** [onMore] opens its page on SondeHub, for a balloon that came from there. */
 @Composable
