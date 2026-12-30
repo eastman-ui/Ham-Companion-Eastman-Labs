@@ -48,6 +48,13 @@ class SondeHubTest {
         assertNull(parseSonde(org.json.JSONObject(sonde(more = "")), now)!!.air); assertTrue(parseSondes("[]", now).isEmpty())
     }
 
+    @Test fun leavesOutPlacesThatDontExist() {
+        assertNull(parseSonde(org.json.JSONObject(sonde(lat = 139.5)), now)); assertNull(parseSonde(org.json.JSONObject(sonde().replace("-104.9", "-1049")), now))
+        val at = "2026-12-30T18:12:50Z"
+        assertNull(parsePrediction(prediction(at, lat = -139.6), now)); assertEquals(-104.8, parsePrediction(prediction(at).replace("[-104.8,", "[255.2,"), now)!!.lon, 1e-6)
+        assertNull("a landing off the earth", parsePrediction(prediction(at).replace("\"lat\": 39.7,", "\"lat\": 397,"), now)!!.landing)
+    }
+
     @Test fun loadsOnceAndThenFollows() {
         step(); assertEquals(1, asked.size); assertTrue(hub.loaded); assertEquals(listOf("X0000001", "X0000002"), hub.list().map { it.title })
         repeat(100) { now += 1000; step() }; step(view.copy(lat = 39.8)); assertEquals("never asks again for the same place", 1, asked.size)

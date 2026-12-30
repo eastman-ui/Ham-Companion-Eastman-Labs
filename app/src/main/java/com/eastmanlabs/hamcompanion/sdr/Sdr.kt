@@ -342,8 +342,8 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     private fun save(block: SharedPreferences.Editor.() -> Unit) = prefs.edit().apply(block).apply()
     private fun send(c: SdrSource.() -> Unit) { commands.trySend(c) }
 
-    /** Null when it worked, else what's wrong with the frequency. */
-    fun tune(to: Long, m: SdrMode = modeFor(to)): String? {
+    /** Null when it worked, else what's wrong with the frequency. Takes turns with [keepUp], which would shift the new frequency too. */
+    @Synchronized fun tune(to: Long, m: SdrMode = modeFor(to)): String? {
         val range = tuner?.range ?: SdrTuner(5, 0).range
         if (to !in range) return "This receiver covers ${range.first / 1_000_000} to ${range.last / 1_000_000} MHz."
         stopScan(); following = null; shift = 0; go(to, m)
@@ -351,7 +351,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     }
 
     /** Tunes to a satellite and keeps up with it until something else is tuned. */
-    fun follow(f: com.eastmanlabs.hamcompanion.sat.SatFollow, now: Long = System.currentTimeMillis()): String? {
+    @Synchronized fun follow(f: com.eastmanlabs.hamcompanion.sat.SatFollow, now: Long = System.currentTimeMillis()): String? {
         tune(f.use.down, SdrMode.Fm)?.let { return it }
         following = f; keepUp(now)
         return null

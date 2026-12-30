@@ -47,6 +47,20 @@ class MapViewModelTest {
         assertEquals(2, st.nearby.size)
         st.nearby.forEach { assertNull(it.miles) }
     }
+    /** The map library throws for a latitude past 90, or a north below the south. */
+    @Test fun aBalloonAnywhereGivesAnAreaTheMapCanShow() = kotlinx.coroutines.runBlocking {
+        suspend fun area(lat: Double, lon: Double, toLat: Double, toLon: Double): MapArea {
+            val b = Balloon(1, com.eastmanlabs.hamcompanion.sdr.BalloonFix("RS41", "X0000001", lat, lon, 1000.0, null, null, null), 0, 0, 1, listOf(lat to lon), 1000.0, landing = Landing(toLat, toLon, 0, emptyList()))
+            return vm().apply { show(b) }.camera.first()
+        }
+        for ((at, to) in listOf((-17.8 to 179.8) to (-17.6 to -179.9), (-17.6 to -179.9) to (-17.8 to 179.8))) {
+            val a = area(at.first, at.second, to.first, to.second)
+            assertTrue("$a is a small area", a.north - a.south < 2 && a.east - a.west < 1)
+            assertTrue("$a holds both", at.second in a.west..a.east && listOf(to.second - 360, to.second, to.second + 360).any { it in a.west..a.east })
+        }
+        for (lat in listOf(-90.0, -84.9, 84.9, 90.0)) area(lat, 0.0, lat, 170.0).let { assertTrue("$it", it.south >= -90 && it.north <= 90 && it.south <= it.north) }
+        area(39.7, -104.9, 39.9, -103.5).let { assertEquals(-105.05, it.west, 1e-6); assertEquals(-103.35, it.east, 1e-6); assertEquals(37.788, it.south, 1e-6); assertEquals(40.804, it.north, 1e-6) }
+    }
     @Test fun locationSortsByDistance() {
         val v = vm(k6che, ni6bb); v.onLocation(33.7501, -118.2803)
         assertEquals(listOf("NI6BB", "K6CHE"), v.state.value.nearby.map { it.station.callsign })

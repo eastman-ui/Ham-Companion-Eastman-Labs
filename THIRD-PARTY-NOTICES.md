@@ -93,7 +93,8 @@ trademark of ARSFI.
 
 The HF modem inside the app is [XARA](https://github.com/NR5P/xara) (MIT License, copyright (c) 2026 x0rro, with (tr)uSDX support from
 Shane Curless, VA3SHC): [XARA-MIT.txt](docs/third-party/XARA-MIT.txt). It is compiled without changes from commit d4c1ef74196a as
-`app/src/main/jniLibs/arm64-v8a/libxara_ffi.so` by `tools/hf-modem/build.sh`, and its small interface file `Native.kt` is included, shortened. The library
+`app/src/main/jniLibs/arm64-v8a/libxara_ffi.so` by `tools/hf-modem/build.sh`, and its small interface file `Native.kt` is included, shortened. The library's
+SHA-256 is `3b731abf43ca69721d8ef47c91819159cd60b0f94bbe20de87c9df523a599fed`, which the build script also prints. The library
 leaves out the speeds XARA offers to people with a VARA license, and Hamlib. It also contains Rust packages and the Rust standard
 library, all under the MIT License: [hf-modem-rust-MIT.txt](docs/third-party/hf-modem-rust-MIT.txt). The separate XARA app can be used instead.
 The setup of the radio's USB chip follows [usb-serial-for-android](https://github.com/mik3y/usb-serial-for-android), MIT License:

@@ -58,6 +58,8 @@ class BuiltInHfTransport(
             threads = listOf(thread(name = "hf-radio-in", isDaemon = true) { listen(c) }, thread(name = "hf-radio-out", isDaemon = true) { talk(c) })
         }
         try {
+            // Before the radio is set up, which takes seconds: until then any other app on the phone could take the modem.
+            try { link.attach() } catch (e: IOException) { throw IOException("the modem didn't start") }
             tune()
             if (stopped) throw IOException("Stopped")
             link.connect(myCall, gateway)
