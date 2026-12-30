@@ -26,7 +26,7 @@ These are in the app but haven't been proven on the air. Reports from real radio
   could be drawn in the 3D view and count as obstacles near each end of a path. Many smaller buildings only carry a
   default height, and trees would still be missing, so results would stay estimates.
 - **Try JS8 on the air,** listening and sending, also with a real (tr)uSDX over USB. Then: keying other radios over USB instead of VOX, and the UV-Pro's sound over Bluetooth.
-- **Drones** that broadcast their position (Remote ID), heard with the phone's own Bluetooth and Wi-Fi. An RTL-SDR can't tune that high.
+- **Try the drones layer near a real drone,** over Bluetooth and Wi-Fi. So far it has only met simulated ones.
 
 ## HF
 
