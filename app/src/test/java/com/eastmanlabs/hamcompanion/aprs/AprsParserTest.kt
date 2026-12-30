@@ -38,7 +38,7 @@ class AprsParserTest {
         val b = parseTnc2("KJ6ARC>S4PYRY,WIDE1-1,WIDE2-1,qAR,W2AYZ-10:`.Jpl -/`Say Hi. qrz.com/db/kj6arc_1")!!.let { parseAprs(it) } as Aprs.Position
         assertEquals(34.15483, b.lat, 1e-5); assertEquals(-118.78067, b.lon, 1e-5)
         assertEquals(17, b.courseDeg) // spec: DC=4, SE=17 -> 417-400; PocketPacket hides course when speed is 0
-        assertEquals("Say Hi. qrz.com/db/kj6arc_1", b.comment)
+        assertEquals("the radio code _1 is left out", "Say Hi. qrz.com/db/kj6arc", b.comment)
         val c = parseTnc2("N6RVI>3R4RVQ,WIDE1-1,WIDE2-1,qAR,XE2SI-10:'-X)l -1]449.820MHz=")!!.let { parseAprs(it) } as Aprs.Position
         assertEquals(32.71017, c.lat, 1e-5); assertEquals(-117.00217, c.lon, 1e-5)
         assertEquals("449.820MHz=", c.comment)

@@ -32,4 +32,11 @@ class SdrPageTest {
         rule.onNodeWithContentDescription("About Receiver").performClick()
         rule.onNodeWithText("may not work", substring = true).assertIsDisplayed()
     }
+
+    @Test fun packetsShowInWordsWithTheirDistance() {
+        rule.setContent { Packets(listOf(HeardPacket("N0CALL-9", "52 mph SE", 144_390_000, 40.0 to -105.0), HeardPacket("W1AW", "On the air", 144_390_000)), 39.0 to -105.0) }
+        rule.onNodeWithText("N0CALL-9  69.1 mi N").assertIsDisplayed()
+        rule.onNodeWithText("52 mph SE").assertIsDisplayed()
+        rule.onNodeWithText("W1AW").assertIsDisplayed()
+    }
 }

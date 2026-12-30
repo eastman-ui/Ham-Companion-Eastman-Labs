@@ -115,6 +115,7 @@ import com.eastmanlabs.hamcompanion.ui.Tag
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -288,7 +289,8 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
         Text(when { radio.muted -> "Sound off"; radio.hearing -> "${radio.signalDb.roundToInt().coerceAtLeast(0)} dB above noise"; else -> "Quiet" },
             color = if (radio.hearing && !radio.muted) HamColors.Green else HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
     }
-    if (radio.mode == SdrMode.Fm && (radio.packets.isNotEmpty() || band == SdrBand.Aprs)) Packets(radio)
+    val packets = radio.packets.filter { abs(it.hz - radio.hz) <= 5_000 }
+    if (radio.mode == SdrMode.Fm && (packets.isNotEmpty() || band == SdrBand.Aprs)) Packets(packets, me)
     if (isFt8(radio.hz, radio.mode)) Ft8Panel(radio, me)
     SignalView(radio, known)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -327,13 +329,17 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
     if (picking) StationsDialog(radio.saved, me, near, onDismiss = { picking = false }, onScan = { radio.startScan(it); picking = false }) { hz, mode -> radio.tune(hz, mode); picking = false }
 }
 
-/** The last packets decoded. */
+/** The last packets decoded on this frequency. */
 @Composable
-private fun Packets(radio: SdrRadio) = Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(HamColors.Panel).padding(horizontal = 12.dp, vertical = 8.dp)) {
-    if (radio.packets.isEmpty()) Text("Listening for packets. Stations you hear also show in Messages → APRS.", color = HamColors.Secondary, fontSize = 13.sp)
-    radio.packets.take(3).forEach { p ->
-        Text(buildAnnotatedString { withStyle(SpanStyle(HamColors.Green, fontWeight = FontWeight.SemiBold)) { append(p.from) }; append("  ${p.text.replace('\n', ' ')}") },
-            color = HamColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+internal fun Packets(packets: List<HeardPacket>, me: Pair<Double, Double>?) = Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(HamColors.Panel).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (packets.isEmpty()) Text("Listening for packets. Stations you hear also show in Messages → APRS.", color = HamColors.Secondary, fontSize = 13.sp)
+    packets.take(3).forEach { p ->
+        val away = if (me != null && p.at != null) distanceLabel(distanceMiles(me.first, me.second, p.at.first, p.at.second), bearingCompass(me.first, me.second, p.at.first, p.at.second)) else null
+        Column {
+            Text(buildAnnotatedString { withStyle(SpanStyle(HamColors.Green, fontWeight = FontWeight.SemiBold)) { append(p.from) }; if (away != null) append("  $away") },
+                color = HamColors.Secondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(p.text, color = HamColors.Text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

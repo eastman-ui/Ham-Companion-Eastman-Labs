@@ -170,7 +170,7 @@ class SdrRadioTest {
         val r = SdrRadio(prefs, { object : SdrSound { override fun play(audio: FloatArray) {}; override fun close() {} } }, onPacket = { _, hz -> got += hz })
         assertNull(r.pickBand(SdrBand.Aprs)); assertEquals(SdrBand.Aprs, SdrBand.at(r.hz)); r.connectUsb { RtlUsb.open(d) }
         until("packets") { r.packets.size > 1 }; r.stop()
-        assertEquals("N0CALL-9", r.packets[0].from); assertEquals("!3944.10N/10459.40W>Hi", r.packets[0].text); assertEquals(APRS_HZ, got[0])
+        assertEquals("N0CALL-9", r.packets[0].from); assertEquals("Hi", r.packets[0].text); assertEquals(APRS_HZ, got[0])
         until("let go") { d.closed == 1 && SdrTurn.pages.value == 0 }
     }
 
