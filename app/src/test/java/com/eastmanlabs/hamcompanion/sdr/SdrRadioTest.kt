@@ -209,6 +209,14 @@ class SdrRadioTest {
         quiet.dead = true; until("unplugged") { a.error != null }; assertEquals(SdrLink.Off, a.link); a.stop()
     }
 
+    @Test fun shipsComeFromTheReceiver() {
+        val iq = aisSamples(2 * SDR_BLOCK, 0.02, listOf(OnAir(aisBytes("177KQJ5000G?tO`K>RA1wUbN0TKH"), 9000.3, 0.3))); val n = AtomicInteger()
+        val d = FakeDongle(); d.next = { val k = n.getAndIncrement() % 2; iq.copyOfRange(k * 2 * SDR_BLOCK, (k + 1) * 2 * SDR_BLOCK) }; val s = ShipReceiver()
+        s.start(null, 0) { RtlUsb.open(d) }; until("a ship") { s.list(null).isNotEmpty() }
+        assertEquals(477553000, s.list(47.6 to -122.3).single().mmsi); assertEquals(SdrLink.On, s.link); assertTrue(s.messages >= 1)
+        d.dead = true; until("unplugged") { s.error != null }; assertEquals(SdrLink.Off, s.link); s.stop()
+    }
+
     /** Sends the same packet over and over on [APRS_HZ]. */
     private fun aprsDongle(): FakeDongle {
         val f = com.eastmanlabs.hamcompanion.aprs.encodeAx25(com.eastmanlabs.hamcompanion.aprs.RawPacket("N0CALL-9", "APRS", emptyList(), "!3944.10N/10459.40W>Hi", com.eastmanlabs.hamcompanion.aprs.Via.RF))

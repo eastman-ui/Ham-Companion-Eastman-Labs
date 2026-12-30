@@ -28,6 +28,7 @@ These are in the app but haven't been proven on the air. Reports from real radio
 - **Try JS8 on the air,** listening and sending. Then: keying the radio over USB instead of VOX, and the UV-Pro's sound over Bluetooth.
 - **Winlink on HF through a (tr)uSDX** over its USB cable, with no interface box.
 - **Satellite passes:** when FM satellites come over, with the frequencies ready to add to a radio.
+- **Drones** that broadcast their position (Remote ID), heard with the phone's own Bluetooth and Wi-Fi. An RTL-SDR can't tune that high.
 
 ## HF
 
@@ -36,8 +37,11 @@ These are in the app but haven't been proven on the air. Reports from real radio
 
 ## SDR receiver (experimental)
 
-- **Test it with real SDR receivers.** NOAA weather, APRS and aircraft have worked with one NooElec receiver plugged into a phone. FT8 and network receivers haven't been tried yet, and other receivers would be good to hear about.
+- **Test it with real SDR receivers.** NOAA weather, APRS and aircraft have worked with one NooElec receiver plugged into a phone. FT8, ships and network receivers haven't been tried yet, and other receivers would be good to hear about.
 - **Hear weaker aircraft** by sampling faster, now that the 1090 MHz decoder has worked with a real receiver.
+- **Weather balloons** on the map, from the radiosondes that weather services launch twice a day (400–406 MHz).
+- **Aircraft on 978 MHz,** which many small planes in the US use instead of 1090 MHz.
+- **Satellites:** when they pass over, and the receiver tuned to them as they move, for FM satellites and the space station. Weather pictures could follow.
 - **Lower bands (20 m, 40 m)** through an upconverter, by letting you enter how far it moves the frequency.
 
 ## BTECH UV-Pro
