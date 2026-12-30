@@ -5,15 +5,28 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Height
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.SettingsInputAntenna
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,16 +43,20 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -255,36 +272,87 @@ fun BalloonsBar(state: BalloonState, receiver: BalloonReceiver, me: Pair<Double,
 
 private const val FEET = 3.28084
 
-/** "−71 °F (−57 °C) · humidity 59% · 265 hPa" */
-internal fun airText(a: AirReading): String = listOfNotNull(
-    a.celsius?.let { "${(it * 9 / 5 + 32).roundToInt()} °F (${it.roundToInt()} °C)".replace('-', '\u2212') }, a.humidity?.let { "humidity ${it.roundToInt()}%" }, a.hpa?.let { "${it.roundToInt()} hPa" }).joinToString(" · ")
+/** One measurement on the card: what it is, its value, and a few words more. */
+internal data class Reading(val label: String, val value: String, val more: String? = null)
 
-/** Where it should land, or should have landed. */
-internal fun landingText(l: Landing, me: Pair<Double, Double>?, now: Long, zone: ZoneId): String =
-    (if (l.at > now) "Should land around " else "Should have landed around ") + Instant.ofEpochMilli(l.at).atZone(zone).format(DateTimeFormatter.ofPattern("h:mm a", Locale.US)) +
-        (me?.let { (la, lo) -> ", ${distanceLabel(distanceMiles(la, lo, l.lat, l.lon), bearingCompass(la, lo, l.lat, l.lon))} of you" } ?: "") + String.format(Locale.US, " (%.3f, %.3f)", l.lat, l.lon)
+private fun minus(s: String) = s.replace('-', '\u2212')
 
-/** What the card says under the name. */
-internal fun balloonLines(b: Balloon, me: Pair<Double, Double>?, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<String> {
-    val f = b.fix; val old = ((now - b.heardAt) / 1000).coerceAtLeast(0); val climb = f.climb; val rate = (abs(climb ?: 0.0) * FEET * 60 / 10).roundToInt() * 10
+/** What the balloon is doing: its height, and the wind, which it drifts with. */
+internal fun flightReadings(b: Balloon): List<Reading> {
+    val f = b.fix; val climb = f.climb; val rate = (abs(climb ?: 0.0) * FEET * 60 / 10).roundToInt() * 10
     return listOfNotNull(
-        f.model + if (b.hz > 0) String.format(Locale.US, " · %.2f MHz", (b.hz / 10_000.0).roundToLong() / 100.0) else "",
-        String.format(Locale.US, "%,d ft", (f.meters * FEET).roundToInt()) + if (climb == null) "" else if (abs(climb) <= 1) " · level" else String.format(Locale.US, " · %s %,d ft a minute", if (b.falling) "falling" else "rising", rate),
-        "Burst near ${String.format(Locale.US, "%,d", (b.highest * FEET / 1000).roundToInt() * 1000)} ft".takeIf { b.falling && b.highest > f.meters + 500 },
-        b.air?.let(::airText),
-        // It drifts with the air around it.
-        f.speed?.let { s -> f.course?.let { c -> String.format(Locale.US, "Wind %d mph from the %s", (s * 2.23694).roundToInt(), compassOf((c + 180) % 360)) } },
-        me?.let { (la, lo) -> "${distanceLabel(distanceMiles(la, lo, f.lat, f.lon), bearingCompass(la, lo, f.lat, f.lon))} of you" },
-        String.format(Locale.US, "%.5f, %.5f · %s ago", f.lat, f.lon, spanText(old)),
-        b.landing?.let { landingText(it, me, now, zone) } ?: "Signal lost on the way down. It landed farther on.".takeIf { b.falling && old > 60 })
+        Reading("Height", String.format(Locale.US, "%,d ft", (f.meters * FEET).roundToInt()), when { climb == null -> null; abs(climb) <= 1 -> "level"; else -> String.format(Locale.US, "%s %,d ft a minute", if (b.falling) "falling" else "rising", rate) }),
+        f.speed?.let { s -> f.course?.let { c -> Reading("Wind", "${(s * 2.23694).roundToInt()} mph", "from the ${compassOf((c + 180) % 360)}") } })
 }
+
+/** The air it is in. Not every kind sends all of it. */
+internal fun airReadings(a: AirReading?): List<Reading> = listOfNotNull(
+    a?.celsius?.let { Reading("Temperature", minus("${(it * 9 / 5 + 32).roundToInt()} °F"), minus("${it.roundToInt()} °C")) },
+    a?.humidity?.let { Reading("Humidity", "${it.roundToInt()}%") }, a?.hpa?.let { Reading("Pressure", "${it.roundToInt()} hPa") })
+
+/** Where it should land, or should have landed: when, and where. */
+internal fun landingText(l: Landing, me: Pair<Double, Double>?, now: Long, zone: ZoneId): Pair<String, String> =
+    (if (l.at > now) "Should land around " else "Should have landed around ") + Instant.ofEpochMilli(l.at).atZone(zone).format(DateTimeFormatter.ofPattern("h:mm a", Locale.US)) to
+        (me?.let { (la, lo) -> "${distanceLabel(distanceMiles(la, lo, l.lat, l.lon), bearingCompass(la, lo, l.lat, l.lon))} of you · " } ?: "") + String.format(Locale.US, "%.3f, %.3f", l.lat, l.lon)
+
+/** The plain lines at the bottom of the card. */
+internal fun balloonLines(b: Balloon, me: Pair<Double, Double>?, now: Long): List<String> {
+    val f = b.fix; val old = ((now - b.heardAt) / 1000).coerceAtLeast(0)
+    return listOfNotNull(
+        "Burst near ${String.format(Locale.US, "%,d", (b.highest * FEET / 1000).roundToInt() * 1000)} ft".takeIf { b.falling && b.highest > f.meters + 500 },
+        "Signal lost on the way down. It landed farther on.".takeIf { b.landing == null && b.falling && old > 60 },
+        me?.let { (la, lo) -> "${distanceLabel(distanceMiles(la, lo, f.lat, f.lon), bearingCompass(la, lo, f.lat, f.lon))} of you" },
+        String.format(Locale.US, "%.5f, %.5f · %s ago", f.lat, f.lon, spanText(old)))
+}
+
+@Composable
+private fun RowScope.ReadingTile(r: Reading, icon: ImageVector, tint: Color = HamColors.Secondary, turn: Float = 0f) =
+    Column(Modifier.weight(1f).fillMaxHeight().background(HamColors.Raised, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp).semantics(mergeDescendants = true) {}) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp).rotate(turn))
+            Text(r.label, color = HamColors.Secondary, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(start = 4.dp))
+        }
+        Text(r.value, color = HamColors.Text, fontWeight = FontWeight.Bold, fontSize = 19.sp, lineHeight = 24.sp)
+        r.more?.let { Text(it, color = HamColors.Secondary, fontSize = 12.sp, lineHeight = 15.sp) }
+    }
+
+@Composable
+private fun Tiles(content: @Composable RowScope.() -> Unit) = Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
 /** [onMore] opens its page on SondeHub, for a balloon that came from there. */
 @Composable
-internal fun BalloonCard(b: Balloon, me: Pair<Double, Double>?, now: Long, onMore: (() -> Unit)? = null) = Column(Modifier.padding(start = 16.dp, end = 48.dp, bottom = 14.dp)) {
-    Text(b.title, color = HamColors.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-    balloonLines(b, me, now).forEach { Text(it, color = HamColors.Secondary, fontSize = 13.sp) }
-    onMore?.let { TextButton(onClick = it) { Text("Charts on SondeHub") } }
+internal fun BalloonCard(b: Balloon, me: Pair<Double, Double>?, now: Long, onMore: (() -> Unit)? = null) = Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+    Column(Modifier.padding(end = 32.dp)) {
+        Text(b.title, color = HamColors.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 22.sp)
+        Text(b.fix.model + if (b.hz > 0) String.format(Locale.US, " · %.2f MHz", (b.hz / 10_000.0).roundToLong() / 100.0) else "", color = HamColors.Secondary, fontSize = 13.sp, lineHeight = 17.sp)
+    }
+    Tiles {
+        for (r in flightReadings(b)) when (r.label) {
+            "Wind" -> ReadingTile(r, Icons.Filled.Navigation, HamColors.Blue, b.fix.course!!.toFloat()) // points where it blows to
+            else -> ReadingTile(r, if (b.falling) Icons.Filled.ArrowDownward else if ((b.fix.climb ?: 0.0) > 1) Icons.Filled.ArrowUpward else Icons.Filled.Height)
+        }
+    }
+    val air = airReadings(b.air)
+    if (air.isNotEmpty()) Tiles {
+        for (r in air) when (r.label) {
+            "Temperature" -> ReadingTile(r, Icons.Filled.Thermostat, if (b.air!!.celsius!! <= 0) HamColors.Blue else HamColors.Amber)
+            "Humidity" -> ReadingTile(r, Icons.Filled.WaterDrop, HamColors.Blue)
+            else -> ReadingTile(r, Icons.Filled.Speed)
+        }
+    }
+    b.landing?.let { landingText(it, me, now, ZoneId.systemDefault()) }?.let { (time, place) ->
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Flag, contentDescription = null, tint = HamColors.Amber, modifier = Modifier.size(20.dp))
+            Column(Modifier.padding(start = 8.dp)) {
+                Text(time, color = HamColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp)
+                Text(place, color = HamColors.Secondary, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+        }
+    }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { balloonLines(b, me, now).forEach { Text(it, color = HamColors.Secondary, fontSize = 12.sp, lineHeight = 16.sp) } }
+        onMore?.let { TextButton(onClick = it) { Text("SondeHub") } }
+    }
 }
 
 /** A balloon, or a parachute when [falling], with a dark edge so it shows on any background. */

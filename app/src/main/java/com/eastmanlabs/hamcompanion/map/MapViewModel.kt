@@ -120,7 +120,7 @@ class MapViewModel(
         val all = listOf(b.fix.lat to b.fix.lon) + listOfNotNull(b.landing?.let { it.lat to it.lon }); val lats = all.map { it.first }; val lons = all.map { it.second }
         // The card covers the lower half of the map, so the balloon goes in the upper half.
         val tall = maxOf(lats.max() - lats.min() + 0.24, (lons.max() - lons.min()) * 0.8)
-        move(MapArea("Balloon", lats.min() - 0.12 - tall * 1.3, lons.min() - 0.15, lats.max() + 0.12 + tall * 0.4, lons.max() + 0.15))
+        move(MapArea("Balloon", lats.min() - 0.12 - tall * 1.6, lons.min() - 0.15, lats.max() + 0.12 + tall * 0.7, lons.max() + 0.15))
     }
     private fun move(a: MapArea) { hasCameraTarget = true; viewModelScope.launch { cameraMoves.send(a) } }
 

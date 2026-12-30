@@ -39,11 +39,12 @@ class SondeHubTest {
 
     @Test fun readsTheWeather() {
         val b = parseSonde(org.json.JSONObject(sonde()), now)!!; assertEquals(AirReading(-57.1, 59.0, 264.89), b.air); assertEquals("Vaisala RS41-SGP", b.fix.model); assertEquals(404_001_250, b.hz)
-        val zone = ZoneId.of("America/Denver"); val l = balloonLines(b.copy(landing = Landing(39.7, -104.5, now + 3_600_000, emptyList())), 39.5 to -104.9, now, zone)
-        assertEquals("−71 °F (−57 °C) · humidity 59% · 265 hPa", l[2]); assertEquals("Wind 45 mph from the W", l[3]); assertTrue(l.last(), l.last().startsWith("Should land around 12:13 PM, 25") && l.last().endsWith("(39.700, -104.500)"))
-        assertTrue(landingText(b.copy(landing = Landing(39.7, -104.5, now - 1, emptyList())).landing!!, null, now, zone).startsWith("Should have landed"))
-        val few = parseSonde(org.json.JSONObject(sonde(more = "\"temp\": \"-4.0\",")), now)!!; assertEquals("numbers may come as text", "25 °F (−4 °C)", airText(few.air!!)); assertFalse(few.falling)
-        assertEquals("no wind or climb known", 4, balloonLines(few, null, now, zone).size)
+        val zone = ZoneId.of("America/Denver"); val land = Landing(39.7, -104.5, now + 3_600_000, emptyList())
+        assertEquals(listOf(Reading("Temperature", "−71 °F", "−57 °C"), Reading("Humidity", "59%"), Reading("Pressure", "265 hPa")), airReadings(b.air)); assertEquals(Reading("Wind", "45 mph", "from the W"), flightReadings(b)[1])
+        val (time, place) = landingText(land, 39.5 to -104.9, now, zone); assertEquals("Should land around 12:13 PM", time); assertTrue(place, place.startsWith("25") && place.endsWith("of you · 39.700, -104.500"))
+        assertEquals("Should have landed around 11:12 AM" to "39.700, -104.500", landingText(land.copy(at = now - 1), null, now, zone))
+        val few = parseSonde(org.json.JSONObject(sonde(more = "\"temp\": \"-4.0\",")), now)!!; assertEquals("numbers may come as text", listOf(Reading("Temperature", "25 °F", "−4 °C")), airReadings(few.air)); assertFalse(few.falling)
+        assertEquals("no wind or climb known", listOf(Reading("Height", "32,256 ft")), flightReadings(few))
         assertNull(parseSonde(org.json.JSONObject(sonde(more = "")), now)!!.air); assertTrue(parseSondes("[]", now).isEmpty())
     }
 
@@ -86,6 +87,13 @@ class SondeHubTest {
         assertEquals("2 flying near here, 1 earlier" to false, hubStatus(l, true, false, 0, now, "")); assertEquals("flying ones first", 3, nearest(l, me, now)!!.id); assertNull(nearest(emptyList(), me, now))
         assertEquals("No balloons near here. Most go up around 4 AM and 4 PM.", hubStatus(emptyList(), true, false, 0, now, "4 AM and 4 PM").first); assertEquals("Loading balloons…", hubStatus(emptyList(), false, false, 0, now, "").first)
         assertEquals("SondeHub is busy. Trying again in 10 min." to true, hubStatus(l, true, true, now + 600_000, now, ""))
+    }
+
+    @Test fun cardShowsTheWeather() {
+        val b = parseSonde(org.json.JSONObject(sonde()), now)!!.copy(landing = Landing(39.7, -104.5, now + 3_600_000, emptyList())); var more = false
+        rule.setContent { BalloonCard(b, null, now) { more = true } }
+        for (t in listOf("Temperature", "−71 °F", "59%", "265 hPa", "45 mph", "from the W", "rising 980 ft a minute")) rule.onNodeWithText(t).assertExists()
+        rule.onNodeWithText("SondeHub").performClick(); assertTrue(more)
     }
 
     @Test fun picksWhereFrom() {
