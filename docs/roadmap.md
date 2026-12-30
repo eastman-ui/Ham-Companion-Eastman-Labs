@@ -25,8 +25,7 @@ These are in the app but haven't been proven on the air. Reports from real radio
 - **Buildings in 3D and line of sight.** The app's map data already includes building outlines, many with heights. They
   could be drawn in the 3D view and count as obstacles near each end of a path. Many smaller buildings only carry a
   default height, and trees would still be missing, so results would stay estimates.
-- **Try JS8 on the air,** listening and sending. Then: keying the radio over USB instead of VOX, and the UV-Pro's sound over Bluetooth.
-- **Winlink on HF through a (tr)uSDX** over its USB cable, with no interface box.
+- **Try JS8 on the air,** listening and sending, also with a real (tr)uSDX over USB. Then: keying other radios over USB instead of VOX, and the UV-Pro's sound over Bluetooth.
 - **Satellite passes:** when FM satellites come over, with the frequencies ready to add to a radio.
 
 ## HF
