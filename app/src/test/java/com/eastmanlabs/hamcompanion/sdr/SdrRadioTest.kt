@@ -153,7 +153,9 @@ class SdrRadioTest {
         a.start(null, 0) { RtlUsb.open(d) }; until("a plane") { a.list(null).isNotEmpty() }
         assertEquals("40621d", a.list(52.3 to 4.8).single().hex); assertEquals(SdrLink.On, a.link); assertTrue(a.messages >= 2)
         a.start(null, 0) { RtlUsb.open(d) }; until("again") { a.link == SdrLink.On }; assertEquals("let go first", 1, d.closed)
-        d.dead = true; until("unplugged") { a.error != null }; assertEquals(SdrLink.Off, a.link); a.stop()
+        val quiet = FakeDongle(); a.start(null, 0) { RtlUsb.open(quiet) }; until("nothing in the air") { a.link == SdrLink.On && d.closed == 2 }
+        assertEquals("counts from 0 each time", 0, a.messages)
+        quiet.dead = true; until("unplugged") { a.error != null }; assertEquals(SdrLink.Off, a.link); a.stop()
     }
 
     /** Sends the same packet over and over on [APRS_HZ]. */
@@ -168,7 +170,7 @@ class SdrRadioTest {
         val r = SdrRadio(prefs, { object : SdrSound { override fun play(audio: FloatArray) {}; override fun close() {} } }, onPacket = { _, hz -> got += hz })
         assertNull(r.pickBand(SdrBand.Aprs)); assertEquals(SdrBand.Aprs, SdrBand.at(r.hz)); r.connectUsb { RtlUsb.open(d) }
         until("packets") { r.packets.size > 1 }; r.stop()
-        assertEquals("N0CALL-9", r.packets[0].from); assertEquals("!3944.10N/10459.40W>Hi", r.packets[0].text); assertEquals(APRS_HZ, got[0])
+        assertEquals("N0CALL-9", r.packets[0].from); assertEquals("Hi", r.packets[0].text); assertEquals(APRS_HZ, got[0])
         until("let go") { d.closed == 1 && SdrTurn.pages.value == 0 }
     }
 

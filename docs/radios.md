@@ -191,7 +191,7 @@ These need only the phone, and internet for some of them:
 - Winlink by internet. This needs your own Winlink account
 - callsign lookup, contact log and HF conditions
 
-With a USB receiver (RTL-SDR) you can also listen: see [Receiver](features.md#receiver-experimental). It's experimental: NOAA weather has been heard with a NooElec receiver plugged into a phone, and the rest isn't tested with a real one yet.
+With a USB receiver (RTL-SDR) you can also listen: see [Receiver](features.md#receiver-experimental). It's experimental: NOAA weather, APRS and aircraft have been heard with a NooElec receiver plugged into a phone, and the rest isn't tested with a real one yet.
 
 ## Channel limits
 

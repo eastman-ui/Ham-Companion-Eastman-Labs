@@ -58,6 +58,15 @@ class RtlUsbTest {
         }
     }
 
+    @Test fun mostGainTurnsUpEveryStage() {
+        val d = FakeDongle(); val r = RtlUsb.open(d); r.mostGain()
+        val sent = d.log.filter { it.startsWith("o 610 34 ") }.map { it.takeLast(4) }
+        assertEquals("the last stage goes up after the others", "0c6d", sent.last())
+        assertTrue("$sent", sent.any { it == "051f" } && sent.any { it == "076f" })
+        d.log.clear(); r.gain(30); assertTrue("back to the usual level", "o 610 34 0c68" in d.log)
+        r.close()
+    }
+
     @Test fun nothingIsSentAfterClosing() {
         val d = FakeDongle(); val r = RtlUsb.open(d); r.close(); d.log.clear()
         r.frequency(162_294_000); r.gain(3); r.close()

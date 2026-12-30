@@ -121,6 +121,9 @@ private class R8xx(private val com: RtlCom, private val chip: Int, private val v
         if (step != null) { write(0x05, (step + 1) / 2, 0x0f); write(0x07, step / 2, 0x0f) }
     }
 
+    /** The last stage, 0 to 15. [gain] puts it back to its usual 8. */
+    fun lastStage(level: Int) = write(0x0c, level, 0x0f)
+
     fun frequency(hz: Long) {
         val up = if (v4 && hz < XTAL) XTAL else 0
         val lo = hz + up + IF_HZ
@@ -230,6 +233,9 @@ class RtlUsb private constructor(private val com: RtlCom, private val chip: R8xx
 
     override fun frequency(hz: Long) = change { com.tuner { chip.frequency(hz) }; center = hz }
     override fun gain(step: Int?) = change { gain = step; com.tuner { chip.gain(step) } }
+
+    /** At the usual level, the noise at 1090 MHz is less than one step of the samples, and weak signals are lost in rounding. This makes it about 6 steps of 127. */
+    override fun mostGain() = change { gain(GAINS - 1); com.tuner { chip.lastStage(13) } }
 
     override fun read(block: ByteArray) {
         if (!started) { start(); started = true }

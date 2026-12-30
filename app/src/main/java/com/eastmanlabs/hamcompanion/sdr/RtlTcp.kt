@@ -35,6 +35,8 @@ interface SdrSource : AutoCloseable {
     fun sampleRate(hz: Int)
     /** Null lets the receiver choose. */
     fun gain(step: Int?)
+    /** As sensitive as it goes, for short weak bursts that automatic gain can't follow. */
+    fun mostGain() = gain((tuner.gains - 1).takeIf { it > 0 })
     fun correction(ppm: Int)
     /** Fills [block], or throws when the receiver goes quiet. */
     fun read(block: ByteArray)

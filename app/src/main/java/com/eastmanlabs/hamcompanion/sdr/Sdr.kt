@@ -20,7 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.eastmanlabs.hamcompanion.aprs.AprsRepository
+import com.eastmanlabs.hamcompanion.aprs.Aprs
+import com.eastmanlabs.hamcompanion.aprs.aprsWords
 import com.eastmanlabs.hamcompanion.aprs.decodeAx25
+import com.eastmanlabs.hamcompanion.aprs.parseAprs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
@@ -145,11 +148,15 @@ class Waterfall {
     @Synchronized fun paint(colors: IntArray, into: IntArray) { for (i in levels.indices) into[i] = colors[levels[i].toInt()] }
 }
 
-/** A packet in words: who sent it, and what. */
-class HeardPacket(val from: String, val text: String, val hz: Long) {
+/** A packet in words: who sent it, what, and from where if it says. */
+class HeardPacket(val from: String, val text: String, val hz: Long, val at: Pair<Double, Double>? = null) {
     companion object {
         /** Null for something that only looks like a packet. */
         fun of(frame: ByteArray, hz: Long): HeardPacket? {
+            decodeAx25(frame)?.takeIf { it.info.isNotBlank() }?.let { p ->
+                val a = parseAprs(p)
+                return HeardPacket(a.station, aprsWords(p, a), hz, (a as? Aprs.Position)?.let { it.lat to it.lon })
+            }
             val f = com.eastmanlabs.hamcompanion.winlink.core.Ax25Frame.parse(frame) ?: return null
             return HeardPacket(f.source, if (f.info.isEmpty()) f.header() else f.infoText().trim(), hz)
         }

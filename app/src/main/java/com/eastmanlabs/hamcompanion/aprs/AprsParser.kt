@@ -105,6 +105,10 @@ private fun compressed(station: String, info: String, at: Int): Aprs.Position? {
 }
 
 private val CSE_SPD = Regex("""^(\d{3})/(\d{3})""")
+/** A station's power and antenna in code, such as "PHG5132/". */
+private val POWER = Regex("""^PHG\d{4}[\d,/]*""")
+/** Which radio sent it, in code, at the end of a Mic-E packet. */
+private val MIC_E_RADIO = Regex("""_[\x21-\x7e]$""")
 private val ALTITUDE = Regex("""/A=(-?\d{5,6})""")
 
 private fun finishPosition(
@@ -131,7 +135,7 @@ private fun finishPosition(
     }
     var altFt = alt
     ALTITUDE.find(comment)?.let { m -> altFt = m.groupValues[1].toInt(); comment = comment.removeRange(m.range) }
-    return Aprs.Position(station, lat, lon, table, code, cse, spd, altFt, comment.trim(), weather)
+    return Aprs.Position(station, lat, lon, table, code, cse, spd, altFt, comment.replace(POWER, "").trim(), weather)
 }
 
 // ---- Mic-E
@@ -179,7 +183,7 @@ private fun micE(station: String, dest: String, info: String): Aprs.Position? {
     } else if (rest.isNotEmpty() && rest[0] in "`'>]") rest = rest.substring(1)
     return Aprs.Position(
         station, lat, lon, table, code,
-        course.takeIf { it in 1..360 }, speedKn * KNOTS_TO_MPH, altFt, rest.trim(), null,
+        course.takeIf { it in 1..360 }, speedKn * KNOTS_TO_MPH, altFt, rest.trim().replace(MIC_E_RADIO, ""), null,
     )
 }
 
