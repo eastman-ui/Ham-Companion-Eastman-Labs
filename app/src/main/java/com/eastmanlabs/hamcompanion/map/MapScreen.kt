@@ -237,8 +237,13 @@ fun MapScreen(
     balloons?.let { if (ownBalloons) BalloonsListening(it, vm.balloonReceiver, listenAgain) else BalloonUpdates(it, vm.sondeHub, vm.aircraft.view) }
     val pickOwn = { own: Boolean -> if (own != ownBalloons) { ownBalloons = own; vm.balloons.reset(); mapPrefs.edit { putBoolean("ownBalloons", own) }; if (own) { setShips(false); if (aircraftFrom != AirFrom.Internet) setAircraft(false) } } }
     val seeBalloon = { b: Balloon -> vm.clearFocus(); vm.balloons.selected = b.id; vm.show(b) }
+    // The phone hears drones itself, so they can show together with anything else.
+    var showDrones by remember { mutableStateOf(mapPrefs.getBoolean("showDrones", false)) }
+    val drones = vm.drones.takeIf { showDrones }
+    drones?.let { DronesListening(it) }
     ships?.let { ShipsListening(it, vm.shipReceiver, listenAgain) { here } }
     val airBar = @Composable { m: Modifier ->
+        drones?.let { DronesBar(it, m) }
         ships?.let { ShipsBar(it, vm.shipReceiver, here, m) { listenAgain++ } }
         balloons?.let { if (ownBalloons) BalloonsBar(it, vm.balloonReceiver, here, m, seeBalloon, pickOwn) { listenAgain++ } else HubBar(it, vm.sondeHub, here, m, seeBalloon, pickOwn) }
         if (air != null && aircraftFrom != AirFrom.Internet) ListeningBar(air, vm.airReceiver, aircraftFrom, airBand, plugged, here, m, pickFrom, { b -> airBand = b; mapPrefs.edit { putString("aircraftBand", b.name) } }) { listenAgain++ }
@@ -296,12 +301,14 @@ fun MapScreen(
                 onShips = { setShips(!showShips); if (showShips) { if (ownBalloons) setBalloons(false); if (aircraftFrom != AirFrom.Internet) setAircraft(false) } },
                 balloons = showBalloons,
                 onBalloons = { setBalloons(!showBalloons); if (showBalloons && ownBalloons) { setShips(false); if (aircraftFrom != AirFrom.Internet) setAircraft(false) } },
+                drones = showDrones,
+                onDrones = { showDrones = !showDrones; vm.drones.selected = null; mapPrefs.edit { putBoolean("showDrones", showDrones) } },
                 onClearTrip = vm::clearTrip.takeIf { trip != null })
         }
         Box(Modifier.padding(pad).fillMaxSize()) {
             // A match stepped to can be farther away than the 200 stations drawn.
             val drawn = st.nearby.map { it.station } + listOfNotNull(st.matches.firstOrNull { m -> m.id == selectedId && st.nearby.none { it.station.id == m.id } })
-            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar, air, ships, balloons)
+            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar, air, ships, balloons, drones)
             val stepper = @Composable {
                 if (st.query.isNotBlank()) MatchStepper(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) }
             }
@@ -337,13 +344,13 @@ fun MapScreen(
                 radar?.let { RadarBar(it, Modifier.padding(top = 8.dp)) }
                 airBar(Modifier.padding(top = 8.dp))
             }
-            val plane = air?.shown; val ship = ships?.shown; val balloon = balloons?.shown
-            if (plane != null || ship != null || balloon != null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.End) {
+            val plane = air?.shown; val ship = ships?.shown; val balloon = balloons?.shown; val drone = drones?.shown
+            if (drone != null || plane != null || ship != null || balloon != null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.End) {
                 LocateButton(permitted, Modifier.padding(16.dp)) { lat, lon -> vm.locate(lat, lon) }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp)
                     .background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp)).padding(top = 10.dp)) {
-                    if (plane != null) AircraftCard(plane, here, air.now) else if (ship != null) ShipCard(ship, here, ships.now) else if (balloon != null) BalloonCard(balloon, here, balloons.now, if (ownBalloons) null else ({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, "https://sondehub.org/${Uri.encode(balloon.title)}".toUri())) } }))
-                    IconButton(onClick = { vm.aircraft.selected = null; vm.ships.selected = null; vm.balloons.selected = null }, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                    if (drone != null) DroneCard(drone, here, drones.now) else if (plane != null) AircraftCard(plane, here, air.now) else if (ship != null) ShipCard(ship, here, ships.now) else if (balloon != null) BalloonCard(balloon, here, balloons.now, if (ownBalloons) null else ({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, "https://sondehub.org/${Uri.encode(balloon.title)}".toUri())) } }))
+                    IconButton(onClick = { vm.drones.selected = null; vm.aircraft.selected = null; vm.ships.selected = null; vm.balloons.selected = null }, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 }
             } else (st.nearby.firstOrNull { it.station.id == selectedId }
                 ?: (trip?.second.orEmpty() + listOfNotNull(focused) + st.stacked.values.flatten()).firstOrNull { it.id == selectedId }
@@ -494,7 +501,7 @@ private fun StationMap(
     stations: List<Station>, permitted: Boolean, vm: MapViewModel, imported: List<ImportedMap>,
     trackFor: suspend (String) -> List<Pair<Double, Double>>,
     trip: Pair<List<com.eastmanlabs.hamcompanion.trip.LatLon>, List<Station>>?,
-    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?, air: AircraftState?, ships: ShipState?, balloons: BalloonState?,
+    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?, air: AircraftState?, ships: ShipState?, balloons: BalloonState?, drones: DroneState?,
 ) {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -524,13 +531,15 @@ private fun StationMap(
             m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build()
             m.addOnMapClickListener { p ->
                 val pt = m.projection.toScreenLocation(p)
-                val plane = m.dotNear(pt, 24f, "aircraft")?.getStringProperty("hex")
+                val drone = m.dotNear(pt, 24f, "drones")?.getStringProperty("key")
+                vm.drones.selected = drone
+                val plane = if (drone == null) m.dotNear(pt, 24f, "aircraft")?.getStringProperty("hex") else null
                 vm.aircraft.selected = plane
-                val ship = if (plane == null) m.dotNear(pt, 24f, "ships")?.getStringProperty("mmsi")?.toIntOrNull() else null
+                val ship = if (drone == null && plane == null) m.dotNear(pt, 24f, "ships")?.getStringProperty("mmsi")?.toIntOrNull() else null
                 vm.ships.selected = ship
-                val balloon = if (plane == null && ship == null) m.dotNear(pt, 24f, "balloons")?.getStringProperty("id")?.toIntOrNull() else null
+                val balloon = if (drone == null && plane == null && ship == null) m.dotNear(pt, 24f, "balloons")?.getStringProperty("id")?.toIntOrNull() else null
                 vm.balloons.selected = balloon
-                if (plane != null || ship != null || balloon != null) { vm.clearFocus(); return@addOnMapClickListener true }
+                if (drone != null || plane != null || ship != null || balloon != null) { vm.clearFocus(); return@addOnMapClickListener true }
                 val hit = m.dotNear(pt, 24f, "trip-dots", "station-dots") { dot ->
                     val by = if (dot.hasNonNullValueForProperty("aside") && dot.getBooleanProperty("aside")) ASIDE_DP * mapView.resources.displayMetrics.density else 0f
                     android.graphics.PointF(by, -by)
@@ -608,6 +617,15 @@ private fun StationMap(
                     iconImage(get("icon")), iconAllowOverlap(true), iconIgnorePlacement(true),
                     textField(get("label")), textSize(11f), textColor(hex(ink.text)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
                     textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.9f)), textOptional(true)))
+                s.addSource(GeoJsonSource("drone-paths"))
+                s.addLayer(LineLayer("drone-paths", "drone-paths").withProperties(lineColor(hex(ink.amber)), lineWidth(3f), lineOpacity(0.8f)))
+                s.addSource(GeoJsonSource("drone-pilot"))
+                s.addLayer(CircleLayer("drone-pilot", "drone-pilot").withProperties(circleRadius(6f), circleColor(hex(ink.background)), circleStrokeWidth(3f), circleStrokeColor(hex(ink.amber))))
+                s.addSource(GeoJsonSource("drones"))
+                s.addLayer(SymbolLayer("drones", "drones").withProperties(
+                    iconImage(get("icon")), iconAllowOverlap(true), iconIgnorePlacement(true),
+                    textField(step(zoom(), literal(""), stop(11, get("label")))), textSize(11f), textColor(hex(ink.text)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
+                    textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.8f)), textOptional(true)))
                 style = s
             }
         }
@@ -624,6 +642,16 @@ private fun StationMap(
             Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply {
                 addStringProperty("mmsi", "${it.mmsi}"); addStringProperty("label", it.title); addStringProperty("icon", it.icon.name); addNumberProperty("way", it.way ?: 0.0)
             }
+        }))
+    }
+    LaunchedEffect(style, drones?.shown?.pilot) {
+        style?.getSourceAs<GeoJsonSource>("drone-pilot")?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(drones?.shown?.pilot?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })))
+    }
+    LaunchedEffect(style, drones, drones?.drones) {
+        val l = drones?.drones.orEmpty()
+        style?.getSourceAs<GeoJsonSource>("drone-paths")?.setGeoJson(FeatureCollection.fromFeatures(l.filter { it.path.size > 1 }.map { d -> Feature.fromGeometry(LineString.fromLngLats(d.path.map { Point.fromLngLat(it.second, it.first) })) }))
+        style?.getSourceAs<GeoJsonSource>("drones")?.setGeoJson(FeatureCollection.fromFeatures(l.map {
+            Feature.fromGeometry(Point.fromLngLat(it.spot.lon, it.spot.lat)).apply { addStringProperty("key", it.key); addStringProperty("label", it.title); addStringProperty("icon", if (it.emergency) "drone-emergency" else "drone") }
         }))
     }
     LaunchedEffect(style, balloons?.shown?.landing) {
@@ -703,6 +731,7 @@ private fun StationMap(
         val s = style ?: return@LaunchedEffect
         s.addImage("plane", planeBitmap(planeGlyph, HamColors.onMap.text, HamColors.onMap.background, density))
         for (down in listOf(false, true)) s.addImage(if (down) "balloon-down" else "balloon-up", balloonBitmap(down, HamColors.onMap, density))
+        for (bad in listOf(false, true)) s.addImage(if (bad) "drone-emergency" else "drone", droneBitmap(bad, HamColors.onMap, density))
         ShipIcon.entries.forEach { s.addImage(it.name, shipBitmap(it, HamColors.onMap, density)) }
         StationKind.entries.forEach { s.addImage(it.name, markerBitmap(glyphs.getValue(it), kindColor(it), HamColors.Background, density)) }
     }
