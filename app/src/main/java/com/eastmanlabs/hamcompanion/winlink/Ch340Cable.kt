@@ -11,6 +11,9 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.TimeoutException
 
+/** Held while something uses the radio's cable: Winlink and JS8 take turns. */
+internal val CABLE_IN_USE = java.util.concurrent.atomic.AtomicBoolean(false)
+
 private const val GONE = "the USB cable came unplugged"
 
 /** The (tr)uSDX's USB serial chip, if one is plugged in. Other radios and gadgets use the same chip. */

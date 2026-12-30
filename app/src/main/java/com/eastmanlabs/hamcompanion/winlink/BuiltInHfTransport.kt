@@ -7,7 +7,6 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 private const val TX_LIMIT_MS = 35_000L // the modem's own limit is 30 seconds
@@ -50,11 +49,11 @@ class BuiltInHfTransport(
     override suspend fun connect(myCall: String, gateway: String): ByteStream = withContext(Dispatchers.IO) {
         synchronized(lock) {
             if (stopped) throw IOException("Stopped")
-            if (!IN_USE.compareAndSet(false, true)) throw IOException("another HF session is still running")
+            if (!CABLE_IN_USE.compareAndSet(false, true)) throw IOException("the radio's USB cable is still in use")
             try {
                 cable = openCable()
                 if (!modem.start(myCall, bandwidth, port)) throw IOException("the modem is already running")
-            } catch (e: Exception) { runCatching { cable?.close() }; cable = null; IN_USE.set(false); throw e }
+            } catch (e: Exception) { runCatching { cable?.close() }; cable = null; CABLE_IN_USE.set(false); throw e }
             val c = cable!!
             threads = listOf(thread(name = "hf-radio-in", isDaemon = true) { listen(c) }, thread(name = "hf-radio-out", isDaemon = true) { talk(c) })
         }
@@ -154,11 +153,10 @@ class BuiltInHfTransport(
             thread(name = "hf-modem-stop", isDaemon = true) { runCatching { modem.stop() } }.join(5_000)
             // Closing the port under a read that is still waiting can crash Android's USB code.
             threads.forEach { it.join(2_000) }
-        } finally { runCatching { c.close() }; cable = null; synchronized(status) { status.value = null }; IN_USE.set(false) }
+        } finally { runCatching { c.close() }; cable = null; synchronized(status) { status.value = null }; CABLE_IN_USE.set(false) }
     }
 
     private companion object {
-        val IN_USE = AtomicBoolean(false)
         /** Two free ports in a row, away from the ones the XARA app uses. */
         fun freePorts(): Int {
             val home = InetAddress.getByName("127.0.0.1")

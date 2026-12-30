@@ -49,6 +49,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.eastmanlabs.hamcompanion.aprs.ListenPrefs
 import com.eastmanlabs.hamcompanion.geo.maidenhead
 import com.eastmanlabs.hamcompanion.sdr.Ft8Station
+import com.eastmanlabs.hamcompanion.sdr.askForUsb
 import com.eastmanlabs.hamcompanion.sdr.whereText
 import com.eastmanlabs.hamcompanion.ui.Group
 import com.eastmanlabs.hamcompanion.ui.GroupLabel
@@ -61,6 +62,7 @@ import com.eastmanlabs.hamcompanion.ui.Segmented
 import com.eastmanlabs.hamcompanion.ui.Tag
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
+import com.eastmanlabs.hamcompanion.winlink.pluggedCh340
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -73,11 +75,17 @@ private const val ABOUT = "$JS8_UNTESTED\n\n" +
     "JS8 sends short typed messages with very weak signals. The app reads and makes the tones itself, so it only needs the radio's sound:\n\n" +
     "• Microphone: lay the phone next to the radio's speaker, somewhere quiet.\n" +
     "• USB sound: radios with a sound card inside, such as the QMX, IC-7300 and IC-705, on a USB-C adapter.\n" +
+    "• (tr)uSDX: one USB data cable carries everything. The app sets the frequency and switches the radio to transmit. It needs firmware with sound over USB.\n" +
     "• SDR receiver: listening only, on 12 m and up.\n\n" +
-    "Set the radio to upper sideband on a frequency from the list. The phone's clock must be right to about a second. Phones set to automatic time are.\n\n" +
-    "The app can't switch the radio to transmit. To send, turn on the radio's VOX, which transmits when it hears sound."
+    "Set other radios to upper sideband on a frequency from the list. The phone's clock must be right to about a second. Phones set to automatic time are.\n\n" +
+    "The app can't switch other radios to transmit. To send with them, turn on the radio's VOX, which transmits when it hears sound."
 private const val BEFORE_SENDING = "The app plays the message as sound in the next turns. If the radio has VOX on, it goes on the air.\n\n" +
     "• Use a frequency and mode your license allows.\n• Use low power: the radio transmits without a break during a turn.\n• Turn the volume down until the radio's ALC barely moves.\n• Silence calls and notifications, which would be heard too."
+private const val BEFORE_TRUSDX = "The app switches the (tr)uSDX to transmit in the next turns.\n\n" +
+    "• Connect an antenna made for the band, and listen first.\n• Use a frequency and mode your license allows.\n• The radio transmits without a break during a turn. Let it cool if it gets hot.\n" +
+    "• Stay on this page: leaving it or locking the phone stops the radio.\n\nKeep the radio's power switch in reach. If the USB cable comes loose while it's transmitting, the app can't stop it."
+/** The bands a (tr)uSDX can have. */
+private val TRUSDX_DIALS = JS8_DIALS.filter { it.second < 29_000_000 }
 
 /** What to say above the messages. */
 internal fun js8Status(turns: Int, messages: Int): String = when {
@@ -128,19 +136,27 @@ fun Js8Page(prefs: ListenPrefs, location: () -> Pair<Double, Double>?, rt950: Bo
         val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) leave() }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o); leave() }
     }
-    var usb by rememberSaveable { mutableStateOf(false) }
+    var usb by rememberSaveable { mutableStateOf(Js8Source.Microphone) }
+    var stopAsking by remember { mutableStateOf({}) }
+    DisposableEffect(Unit) { onDispose { stopAsking() } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
         if (yes) vm.phone.start(usb) else vm.phone.error = "The app needs the microphone permission to hear the radio, also over USB. You can allow it in the phone's settings for Ham Companion."
     }
     val words by produceState<Js8Words?>(null) { value = withContext(Dispatchers.Default) { Js8WordList.of(ctx.applicationContext).also { it.longest("A") } } }
-    Js8Content(vm.phone, prefs.callsign, remember { location() }, words, onSdr) {
-        usb = it
-        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.phone.start(it) else ask.launch(Manifest.permission.RECORD_AUDIO)
+    Js8Content(vm.phone, prefs.callsign, remember { location() }, words, onSdr) { source, hz ->
+        if (source == Js8Source.Trusdx) {
+            val radio = pluggedCh340(ctx); stopAsking()
+            if (radio == null) vm.phone.error = "No (tr)uSDX found. Turn it on and plug it in with a USB data cable."
+            else stopAsking = askForUsb(ctx, radio) { yes -> if (yes) vm.phone.start(source, hz) else vm.phone.error = "Android didn't let the app use the radio's USB cable. Tap (tr)uSDX again and allow it." }
+            return@Js8Content
+        }
+        usb = source
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.phone.start(source) else ask.launch(Manifest.permission.RECORD_AUDIO)
     }
 }
 
 @Composable
-internal fun Js8Content(phone: Js8Phone, call: String, me: Pair<Double, Double>?, words: Js8Words?, onSdr: () -> Unit, onStart: (Boolean) -> Unit) {
+internal fun Js8Content(phone: Js8Phone, call: String, me: Pair<Double, Double>?, words: Js8Words?, onSdr: () -> Unit, onStart: (Js8Source, Long) -> Unit) {
     val view = LocalView.current
     DisposableEffect(phone.listening) { view.keepScreenOn = phone.listening; onDispose { view.keepScreenOn = false } }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -153,20 +169,29 @@ internal fun Js8Content(phone: Js8Phone, call: String, me: Pair<Double, Double>?
     }
 }
 
+private fun mhz(hz: Long) = String.format(Locale.US, "%.3f", hz / 1e6)
+
 @Composable
-private fun Idle(phone: Js8Phone, me: Pair<Double, Double>?, call: String, onSdr: () -> Unit, onStart: (Boolean) -> Unit) {
+private fun Idle(phone: Js8Phone, me: Pair<Double, Double>?, call: String, onSdr: () -> Unit, onStart: (Js8Source, Long) -> Unit) {
+    var band by rememberSaveable { mutableIntStateOf(TRUSDX_DIALS.indexOfFirst { it.first == "40 m" }) }
+    var trusdx by remember { mutableStateOf(phone.trusdxPlugged()) }
     var plugged by remember { mutableStateOf(phone.usbName()) }
-    LaunchedEffect(phone) { while (true) { delay(1_000); plugged = phone.usbName() } }
+    LaunchedEffect(phone) { while (true) { delay(1_000); plugged = phone.usbName(); trusdx = phone.trusdxPlugged() } }
     Text("Short typed messages over very weak signals. $JS8_UNTESTED", color = HamColors.Text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
     phone.error?.let { Text(it, color = HamColors.Amber, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp)) }
     GroupLabel("Listen with")
     Group {
-        GroupRow("Microphone", sub = "Lay the phone next to the radio's speaker", first = true, onClick = { onStart(false) })
-        GroupRow("USB sound", sub = plugged?.let { "Found $it" } ?: "Plug in a radio that has a sound card", onClick = { onStart(true) }.takeIf { plugged != null })
+        GroupRow("Microphone", sub = "Lay the phone next to the radio's speaker", first = true, onClick = { onStart(Js8Source.Microphone, 0) })
+        GroupRow("USB sound", sub = plugged?.let { "Found $it" } ?: "Plug in a radio that has a sound card", onClick = { onStart(Js8Source.UsbSound, 0) }.takeIf { plugged != null })
+        GroupRow("(tr)uSDX", sub = if (trusdx) "Tap to listen on ${mhz(TRUSDX_DIALS[band].second)} MHz" else "Plug it in with a USB data cable, and turn it on", onClick = { onStart(Js8Source.Trusdx, TRUSDX_DIALS[band].second) }.takeIf { trusdx })
         GroupRow("SDR receiver", sub = "Listening only, on 12 m and up", onClick = onSdr)
     }
-    GroupLabel("Set the radio to upper sideband on")
-    Group { Text(JS8_DIALS.joinToString("  ·  ") { (band, hz) -> "${band.replace(' ', '\u00A0')}\u00A0${String.format(Locale.US, "%.3f", hz / 1e6)}" }, color = HamColors.Text, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(12.dp)) }
+    if (trusdx) {
+        GroupLabel("(tr)uSDX band, in meters")
+        Segmented(TRUSDX_DIALS.map { it.first.removeSuffix(" m") }, band, { band = it })
+    }
+    GroupLabel("Set other radios to upper sideband on")
+    Group { Text(JS8_DIALS.joinToString("  ·  ") { (band, hz) -> "${band.replace(' ', '\u00A0')}\u00A0${mhz(hz)}" }, color = HamColors.Text, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(12.dp)) }
     val before = phone.listener.messages
     if (before.isNotEmpty()) {
         val time = remember { SimpleDateFormat("h:mm:ss", Locale.US) }
@@ -181,11 +206,12 @@ private fun Talking(phone: Js8Phone, call: String, me: Pair<Double, Double>?, wo
     var to by rememberSaveable { mutableStateOf("") }
     var text by rememberSaveable { mutableStateOf("") }
     var speed by rememberSaveable { mutableIntStateOf(Js8Speed.Normal.ordinal) }
-    var understood by rememberSaveable { mutableStateOf(false) }
+    var understood by rememberSaveable(phone.source) { mutableStateOf(false) }
     var asked by remember { mutableStateOf<(() -> Unit)?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     val heard = phone.listener.messages
     Column(modifier) {
+        if (phone.source == Js8Source.Trusdx) Text("(tr)uSDX on ${mhz(phone.hz)} MHz, upper sideband", color = HamColors.Secondary, fontSize = 13.sp)
         Text(js8Status(phone.listener.turns, heard.count { it.from != call || call.isEmpty() }), color = HamColors.Secondary, fontSize = 13.sp)
         Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LinearProgressIndicator({ kotlin.math.sqrt(phone.level.coerceIn(0f, 1f)) }, Modifier.weight(1f), color = if (phone.level > 0.95f) HamColors.Amber else HamColors.Green)
@@ -226,7 +252,7 @@ private fun Talking(phone: Js8Phone, call: String, me: Pair<Double, Double>?, wo
         }
     }
     asked?.let { go ->
-        AlertDialog(onDismissRequest = { asked = null }, title = { Text("Before you send") }, text = { Text(BEFORE_SENDING) },
+        AlertDialog(onDismissRequest = { asked = null }, title = { Text("Before you send") }, text = { Text(if (phone.source == Js8Source.Trusdx) BEFORE_TRUSDX else BEFORE_SENDING) },
             confirmButton = { TextButton(onClick = { asked = null; understood = true; go() }) { Text("Send") } }, dismissButton = { TextButton(onClick = { asked = null }) { Text("Cancel") } })
     }
 }

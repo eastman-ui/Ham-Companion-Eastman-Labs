@@ -143,14 +143,20 @@ firmware.
 
 The phone reads and makes the tones itself, at all four speeds, so it needs only the radio's sound:
 
+- **(tr)uSDX:** one USB data cable carries everything, with no VOX or interface box. Pick a band; the app sets the frequency and switches the
+  radio to transmit. It needs DL2MAN / PE1NNZ firmware with audio over USB.
 - **Microphone:** lay the phone next to the radio's speaker.
 - **USB sound:** a radio with a sound card inside, such as the QMX, IC-7300 or IC-705, on a USB-C adapter.
 - **SDR receiver:** listening only, on 12 m and up. It opens the Receiver page on JS8.
 
-Set the radio to upper sideband on a frequency from the list on the page. Tap a message to answer its sender. The app stops listening when you leave the page.
+Set other radios to upper sideband on a frequency from the list on the page. Tap a message to answer its sender. The app stops listening when you leave the page.
 
-> **Send, CQ, Ask report and Report play sound that a radio with VOX on will transmit.** The app explains this before the first message and can't
-> switch the radio to transmit by any other means. It never sends by itself. **Stop sending** ends it at once.
+> **Send, CQ, Ask report and Report transmit** on a (tr)uSDX, and on any other radio with VOX on. The app explains this before the first
+> message. It never sends by itself, and it doesn't send on a (tr)uSDX that hasn't confirmed its frequency. **Stop sending** ends it at once.
+
+> **Keep a (tr)uSDX's power switch in reach.** If the USB cable comes loose while it's transmitting, the app can't tell it to stop.
+
+JS8 and Winlink take turns with the (tr)uSDX: leave one before starting the other.
 
 ### On the RT-950 Pro
 

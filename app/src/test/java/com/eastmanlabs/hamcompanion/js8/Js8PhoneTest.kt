@@ -39,8 +39,8 @@ class Js8PhoneTest {
     private class Room : Js8Sound {
         val now = AtomicLong(1_000_000_003_000); val played = ArrayList<Pair<Long, FloatArray>>(); @Volatile var open = false
         override fun usbName(): String? = null
-        override fun listen(usb: Boolean, stop: () -> Boolean, got: (FloatArray, Int) -> Unit) { open = true; while (!stop()) Thread.sleep(2); open = false }
-        override fun play(usb: Boolean, sound: FloatArray, stop: () -> Boolean) { played += now.get() to sound; now.addAndGet(sound.size * 1_000L / AUDIO_RATE) }
+        override fun listen(source: Js8Source, hz: Long, stop: () -> Boolean, got: (FloatArray, Int) -> Unit) { open = true; while (!stop()) Thread.sleep(2); open = false }
+        override fun play(source: Js8Source, sound: FloatArray, stop: () -> Boolean) { played += now.get() to sound; now.addAndGet(sound.size * 1_000L / AUDIO_RATE) }
     }
     private fun until(what: String, ok: () -> Boolean) { val end = System.nanoTime() + 20_000_000_000; while (!ok()) { assertTrue(what, System.nanoTime() < end); Thread.sleep(5) } }
 
@@ -49,7 +49,7 @@ class Js8PhoneTest {
             val room = Room(); val began = room.now.get()
             val a = Js8Phone({ words }, room, room.now::get, { room.now.addAndGet(it) })
             assertFalse("not while the sound is off", a.send("K1ABC", "FN42", null, "CQ CQ CQ", "", speed))
-            a.start(false); assertTrue(a.send("K1ABC", "FN42", "W9XYZ", null, "hello from the park", speed))
+            a.start(Js8Source.Microphone); assertTrue(a.send("K1ABC", "FN42", "W9XYZ", null, "hello from the park", speed))
             until("sent") { a.sending == null }; assertNull(a.error)
             assertEquals("HELLO FROM THE PARK", a.listener.messages.single().text); a.stop(); assertFalse(a.listening)
             room.played.forEach { assertEquals("starts on time", (speed.delay * 1_000).toLong(), it.first % (speed.seconds * 1_000), ) }
@@ -68,7 +68,7 @@ class Js8PhoneTest {
     }
 
     @Test fun stopEndsSending() {
-        val room = Room(); val a = Js8Phone({ words }, room, System::currentTimeMillis); a.start(false)
+        val room = Room(); val a = Js8Phone({ words }, room, System::currentTimeMillis); a.start(Js8Source.Microphone)
         assertTrue(a.send("K1ABC", null, null, "CQ CQ CQ", "", Js8Speed.Slow)); assertFalse("one at a time", a.send("K1ABC", null, null, "CQ CQ CQ", "", Js8Speed.Slow))
         assertEquals("K1ABC: CQ CQ CQ", a.sending); a.stopSending(); Thread.sleep(150); assertNull(a.sending); assertTrue(room.played.isEmpty()); assertTrue(a.listener.messages.isEmpty())
         assertFalse(a.send("K1ABC", null, "W9XYZ", null, "\u4e2d", Js8Speed.Normal)); a.stop(); until("closed") { !room.open }
