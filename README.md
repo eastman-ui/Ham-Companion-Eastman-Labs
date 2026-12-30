@@ -21,7 +21,7 @@
 - **APRS:** stations heard, messages, beacons and weather requests, by radio or internet.
 - **Winlink email:** by radio through a nearby gateway, or by internet.
 - **Packet terminal:** connect to nodes and BBSes.
-- **JS8:** run Hiram's JS8 screen from the phone.
+- **JS8 (experimental):** read and send JS8 messages with the phone's microphone or a radio's USB sound, with no interface box, or run Hiram's JS8 screen from the phone.
 - **SDR receiver (experimental):** listen with an RTL-SDR USB receiver, plugged in or on your network. It can also hear APRS, decode FT8, and show aircraft on the map, straight from the air. **NOAA weather, APRS and aircraft have been heard with one NooElec receiver; FT8 hasn't been tested with a real one yet.**
 - **Trips, callsign lookup, contact log with a map and ADIF export, HF conditions and ATAK sharing.**
 - **Move to a new phone:** your settings, contacts, presets and own repeaters in one file.
@@ -92,7 +92,7 @@ the phone. Android asks you to allow installs from that source.
 
 ### Known limits
 
-- Winlink by radio, connected packet sessions and JS8 sending haven't been confirmed on the air.
+- Winlink by radio, connected packet sessions and JS8 (listening and sending) haven't been confirmed on the air.
 - WXNOW weather replies need a position beacon from you first.
 
 ## What the app connects to

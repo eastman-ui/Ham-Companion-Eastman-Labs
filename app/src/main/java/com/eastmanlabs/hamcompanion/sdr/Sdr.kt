@@ -1,6 +1,9 @@
 package com.eastmanlabs.hamcompanion.sdr
 
 import android.app.Application
+import com.eastmanlabs.hamcompanion.js8.Js8Listener
+import com.eastmanlabs.hamcompanion.js8.Js8WordList
+import com.eastmanlabs.hamcompanion.js8.isJs8
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -216,6 +219,9 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     var ft8Turns by mutableIntStateOf(0); private set
     var ft8Last by mutableIntStateOf(0); private set
 
+    /** Gets the sound where people use JS8. */
+    var js8: Js8Listener? = null
+
     private var run = 0
     @Volatile private var radio: SdrSource? = null
     private var commands = Channel<SdrSource.() -> Unit>(Channel.UNLIMITED)
@@ -227,9 +233,9 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     private val decoder = PacketReceiver { f ->
         val at = hz; HeardPacket.of(f, at)?.let { packets = (listOf(it) + packets).take(20) }; onPacket(f, at)
     }
-    private val turns = Ft8Receiver { l, at -> ft8 = ft8Stations(ft8, l, at); ft8Last = l.size; ft8Turns++ }
-    init { dsp.plain = decoder::process; dsp.sideband = { x, n -> if (isFt8(hz, SdrMode.Ssb)) turns.process(x, n) } }
-    private fun clearFt8() { turns.reset(); ft8 = emptyList(); ft8Turns = 0; ft8Last = 0 }
+    private val turns = ft8Receiver { l, at -> ft8 = ft8Stations(ft8, l, at); ft8Last = l.size; ft8Turns++ }
+    init { dsp.plain = decoder::process; dsp.sideband = { x, n -> if (isFt8(hz, SdrMode.Ssb)) turns.process(x, n) else if (isJs8(hz, SdrMode.Ssb)) js8?.process(x, n) } }
+    private fun clearFt8() { turns.reset(); js8?.clear(); ft8 = emptyList(); ft8Turns = 0; ft8Last = 0 }
 
     private fun save(block: SharedPreferences.Editor.() -> Unit) = prefs.edit().apply(block).apply()
     private fun send(c: SdrSource.() -> Unit) { commands.trySend(c) }
@@ -342,6 +348,7 @@ class SdrViewModel(app: Application) : AndroidViewModel(app) {
     val radio = SdrRadio(app.getSharedPreferences("sdr", Context.MODE_PRIVATE), onPacket = { f, hz ->
         if (kotlin.math.abs(hz - APRS_HZ) <= 5_000) decodeAx25(f)?.let { p -> viewModelScope.launch(Dispatchers.IO) { AprsRepository.of(app).ingest(p) } }
     })
+    init { radio.js8 = Js8Listener({ Js8WordList.of(app) }) }
     private val audio = app.getSystemService(AudioManager::class.java)
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())

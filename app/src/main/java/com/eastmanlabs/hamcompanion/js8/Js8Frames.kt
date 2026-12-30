@@ -227,6 +227,10 @@ data class Js8Text(val from: String?, val to: String?, val command: String?, val
 class Js8Talk(private val words: Js8Words?) {
     var messages: List<Js8Text> = emptyList(); private set
 
+    fun clear() { messages = emptyList() }
+    /** Shows a message of our own among the others. */
+    fun sent(m: Js8Text) { messages = (listOf(m) + messages).take(200) }
+
     /** Adds what the turn beginning [at] brought. */
     fun add(heard: List<Js8Heard>, at: Long) {
         for (h in heard) {

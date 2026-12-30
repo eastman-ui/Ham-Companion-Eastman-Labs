@@ -30,8 +30,8 @@ enum class Section(val tab: Tab, val label: String) {
     Lookup(Tab.Log, "Lookup"), Contacts(Tab.Log, "Contacts"),
 }
 
-/** The sections to offer in [tab]. JS8 needs the RT-950 and the packet terminal needs one of the other radios, so only one of them shows. */
-fun sectionsOf(tab: Tab, rt950: Boolean): List<Section> = Section.entries.filter { it.tab == tab && it != if (rt950) Section.Packet else Section.Js8 }
+/** The sections to offer in [tab]. The packet terminal doesn't work with the RT-950. */
+fun sectionsOf(tab: Tab, rt950: Boolean): List<Section> = Section.entries.filter { it.tab == tab && !(rt950 && it == Section.Packet) }
 
 /** Which tab and section is open. Each tab reopens where it was left; [remember] keeps the last Messages section for the next start. */
 class NavState(messages: Section = Section.Aprs, private val remember: (Section) -> Unit = {}) {

@@ -7,7 +7,7 @@ Most pictures use Denver as the location and made-up callsigns for people. For w
 | Tab | Pages |
 |---|---|
 | **Map** | [Map](#map) · [Trip](#trip) |
-| **Messages** | [APRS](#aprs) · [Winlink](#winlink) · [Packet](#packet-terminal), or [JS8](#js8) with the RT-950 Pro |
+| **Messages** | [APRS](#aprs) · [Winlink](#winlink) · [Packet](#packet-terminal) (not with the RT-950 Pro) · [JS8](#js8) |
 | **Radio** | [Radio](#radio) |
 | **Listen** | [Receiver](#receiver-experimental) · [HF conditions](#hf-conditions) |
 | **Log** | [Lookup](#lookup) · [Contacts](#contacts) |
@@ -108,6 +108,23 @@ heard and raw frames. Opening it only listens. **Connect** transmits. Works with
 firmware.
 
 ## JS8
+
+**Messages → JS8.** Short typed messages over very weak signals, mostly on HF.
+
+> **Experimental: not tried on the air yet.** So far it has only run with simulated signals.
+
+The phone reads and makes the tones itself, at all four speeds, so it needs only the radio's sound:
+
+- **Microphone:** lay the phone next to the radio's speaker.
+- **USB sound:** a radio with a sound card inside, such as the QMX, IC-7300 or IC-705, on a USB-C adapter.
+- **SDR receiver:** listening only, on 12 m and up. It opens the Receiver page on JS8.
+
+Set the radio to upper sideband on a frequency from the list on the page. Tap a message to answer its sender. The app stops listening when you leave the page.
+
+> **Send, CQ, Ask report and Report play sound that a radio with VOX on will transmit.** The app explains this before the first message and can't
+> switch the radio to transmit by any other means. It never sends by itself. **Stop sending** ends it at once.
+
+### On the RT-950 Pro
 
 Runs the JS8 screen of an RT-950 Pro on [Hiram](radios.md#hiram) from the phone. It shows decoded text, and lets you change band, send, answer
 and call CQ.

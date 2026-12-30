@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
                         rt950Ferrite = { aprsPrefs.rt950Address?.let { com.eastmanlabs.hamcompanion.radio.ferrite.Rt950Prefs(ctx.applicationContext).get(it) } == com.eastmanlabs.hamcompanion.radio.ferrite.FW_FERRITE },
                     )
                 }
+                val sdrVm: com.eastmanlabs.hamcompanion.sdr.SdrViewModel = viewModel()
                 val aprsVm = viewModel {
                     com.eastmanlabs.hamcompanion.aprs.AprsViewModel(aprsDao.stationsFlow(), aprsDao.inboxFlow(),
                         com.eastmanlabs.hamcompanion.aprs.AprsService.status, com.eastmanlabs.hamcompanion.aprs.lastLocation,
@@ -198,7 +199,11 @@ class MainActivity : ComponentActivity() {
                         Section.Receiver -> com.eastmanlabs.hamcompanion.sdr.ReceiverScreen(db.stations(), here, onAprs = { nav.open(Section.Aprs) }, onAircraft = { plugged ->
                             com.eastmanlabs.hamcompanion.map.showOwnAircraft(ctx, plugged); mapVm.aircraft.reset(); nav.open(Section.Map)
                         })
-                        Section.Js8 -> com.eastmanlabs.hamcompanion.staging.Js8Screen(programVm, aprsPrefs)
+                        Section.Js8 -> androidx.compose.foundation.layout.Column {
+                            com.eastmanlabs.hamcompanion.js8.Js8Page(aprsPrefs, here, rt950, onSdr = { sdrVm.radio.tune(28_078_000, com.eastmanlabs.hamcompanion.sdr.SdrMode.Ssb); nav.open(Section.Receiver) }) {
+                                com.eastmanlabs.hamcompanion.staging.Js8Screen(programVm, aprsPrefs)
+                            }
+                        }
                         Section.Aprs -> com.eastmanlabs.hamcompanion.aprs.AprsScreen(aprsVm, aprsDao, aprsPrefs, onWinlink = { quickMessage("winlink", it) }) { call, lat, lon ->
                             lifecycleScope.launch {
                                 val heard = aprsDao.station(call)

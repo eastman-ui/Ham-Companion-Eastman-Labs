@@ -23,11 +23,11 @@ class NavStateTest {
         n.open(Section.Packet); assertTrue(n.packet); assertEquals(Section.Aprs, n.section(false)); assertTrue(kept.isEmpty())
     }
 
-    @Test fun js8ShowsOnlyWithTheRt950() {
-        assertEquals(listOf(Section.Aprs, Section.Winlink, Section.Packet), sectionsOf(Tab.Messages, rt950 = false))
+    @Test fun packetHidesWithTheRt950() {
+        assertEquals(listOf(Section.Aprs, Section.Winlink, Section.Packet, Section.Js8), sectionsOf(Tab.Messages, rt950 = false))
         assertEquals(listOf(Section.Aprs, Section.Winlink, Section.Js8), sectionsOf(Tab.Messages, rt950 = true))
         val n = NavState(Section.Js8); n.open(Tab.Messages)
-        assertEquals(Section.Js8, n.section(true)); assertEquals(Section.Aprs, n.section(false)) // another radio was picked
+        assertEquals(Section.Js8, n.section(true)); assertEquals(Section.Js8, n.section(false)) // works with any radio
     }
 
     @Test fun tappingMapLeavesATripAndAnyTabLeavesSettings() {
