@@ -29,7 +29,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +63,7 @@ fun FilterMenuButton(
     available: Set<StationKind>, kinds: Set<StationKind>, bands: Set<Band>,
     onKinds: (Set<StationKind>) -> Unit, onBand: (Band) -> Unit,
     topo: Boolean? = null, onTopo: () -> Unit = {}, hills: Boolean? = null, onHills: () -> Unit = {}, radar: Boolean? = null, onRadar: () -> Unit = {},
-    aircraft: Boolean? = null, onAircraft: () -> Unit = {}, ships: Boolean? = null, onShips: () -> Unit = {}, balloons: Boolean? = null, onBalloons: () -> Unit = {}, drones: Boolean? = null, onDrones: () -> Unit = {}, onClearTrip: (() -> Unit)? = null,
+    aircraft: Boolean? = null, onAircraft: () -> Unit = {}, ships: Boolean? = null, onShips: () -> Unit = {}, balloons: Boolean? = null, onBalloons: () -> Unit = {}, drones: Boolean? = null, onDrones: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -95,7 +94,6 @@ fun FilterMenuButton(
                         l.moving?.let { MovingIcon(it, 22.dp) } ?: Icon(l.icon!!, contentDescription = null, tint = if (l.on) HamColors.Text else HamColors.Secondary, modifier = Modifier.size(22.dp))
                     }, l.onToggle) }
                 }
-                onClearTrip?.let { TextButton(onClick = { it(); open = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Clear trip") } }
             }
         }
     }

@@ -200,7 +200,7 @@ internal fun hasLocation(ctx: Context) =
 fun MapScreen(
     vm: MapViewModel, onAddToStaging: (Station) -> Unit, importedMaps: List<ImportedMap> = emptyList(),
     trackFor: suspend (String) -> List<Pair<Double, Double>> = { emptyList() },
-    onMessage: (via: String, call: String) -> Unit = { _, _ -> },
+    onMessage: (via: String, call: String) -> Unit = { _, _ -> }, onTrip: () -> Unit = {},
 ) {
     val st by vm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -302,8 +302,7 @@ fun MapScreen(
                 balloons = showBalloons,
                 onBalloons = { setBalloons(!showBalloons); if (showBalloons && ownBalloons) { setShips(false); if (aircraftFrom != AirFrom.Internet) setAircraft(false) } },
                 drones = showDrones,
-                onDrones = { showDrones = !showDrones; vm.drones.selected = null; mapPrefs.edit { putBoolean("showDrones", showDrones) } },
-                onClearTrip = vm::clearTrip.takeIf { trip != null })
+                onDrones = { showDrones = !showDrones; vm.drones.selected = null; mapPrefs.edit { putBoolean("showDrones", showDrones) } })
         }
         Box(Modifier.padding(pad).fillMaxSize()) {
             // A match stepped to can be farther away than the 200 stations drawn.
@@ -318,11 +317,9 @@ fun MapScreen(
                     Icon(Icons.Filled.Search, contentDescription = "Search", tint = HamColors.Text)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (st.query.isNotBlank() || trip != null) Row(Modifier.heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (st.query.isNotBlank()) Tag("\"${st.query}\"", HamColors.Accent)
-                        if (trip != null) Tag("Trip", HamColors.Blue)
-                    }
+                    if (st.query.isNotBlank()) Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) { Tag("\"${st.query}\"", HamColors.Accent) }
                     if (st.query.isNotBlank()) Box(Modifier.background(HamColors.Panel, RoundedCornerShape(12.dp))) { stepper() }
+                    trip?.let { TripBar(it, onOpen = onTrip, onClear = vm::clearTrip) }
                     radar?.let { RadarBar(it) }
                     airBar(Modifier)
                 }
@@ -341,6 +338,7 @@ fun MapScreen(
                     IconButton(onClick = { showSearch = false }) { Icon(Icons.Filled.Close, contentDescription = "Hide search") }
                 }
                 stepper()
+                trip?.let { TripBar(it, Modifier.padding(top = 8.dp), onOpen = onTrip, onClear = vm::clearTrip) }
                 radar?.let { RadarBar(it, Modifier.padding(top = 8.dp)) }
                 airBar(Modifier.padding(top = 8.dp))
             }
@@ -353,7 +351,7 @@ fun MapScreen(
                     IconButton(onClick = { vm.drones.selected = null; vm.aircraft.selected = null; vm.ships.selected = null; vm.balloons.selected = null }, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 }
             } else (st.nearby.firstOrNull { it.station.id == selectedId }
-                ?: (trip?.second.orEmpty() + listOfNotNull(focused) + st.stacked.values.flatten()).firstOrNull { it.id == selectedId }
+                ?: (trip?.stations.orEmpty() + listOfNotNull(focused) + st.stacked.values.flatten()).firstOrNull { it.id == selectedId }
                     ?.let { nearest(listOf(it), st.myLat, st.myLon, 1).first() })?.let { n ->
                 // Not modal: the map stays pannable and the card only closes with its close button.
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.End) {
@@ -500,7 +498,7 @@ private fun LocationUpdates(permitted: Boolean, onFix: (Double, Double) -> Unit)
 private fun StationMap(
     stations: List<Station>, permitted: Boolean, vm: MapViewModel, imported: List<ImportedMap>,
     trackFor: suspend (String) -> List<Pair<Double, Double>>,
-    trip: Pair<List<com.eastmanlabs.hamcompanion.trip.LatLon>, List<Station>>?,
+    trip: ShownTrip?,
     focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?, air: AircraftState?, ships: ShipState?, balloons: BalloonState?, drones: DroneState?,
 ) {
     val ctx = LocalContext.current
@@ -714,7 +712,7 @@ private fun StationMap(
     }
     LaunchedEffect(style, trip) {
         val s = style ?: return@LaunchedEffect
-        val (pts, picks) = trip ?: (emptyList<com.eastmanlabs.hamcompanion.trip.LatLon>() to emptyList())
+        val pts = trip?.trip?.route?.points.orEmpty(); val picks = trip?.stations.orEmpty()
         s.getSourceAs<GeoJsonSource>("trip-route")?.setGeoJson(FeatureCollection.fromFeatures(
             if (pts.size < 2) emptyList() else listOf(Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) })))))
         s.getSourceAs<GeoJsonSource>("trip-stations")?.setGeoJson(FeatureCollection.fromFeatures(picks.map {

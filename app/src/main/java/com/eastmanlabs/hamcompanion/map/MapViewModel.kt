@@ -152,12 +152,12 @@ class MapViewModel(
         }
         error("unreachable")
     }
-    private val _trip = MutableStateFlow<Pair<List<com.eastmanlabs.hamcompanion.trip.LatLon>, List<Station>>?>(null)
+    private val _trip = MutableStateFlow<ShownTrip?>(null)
     /** Planned route and its repeaters, drawn on top of everything; null when no trip is shown. */
-    val trip: StateFlow<Pair<List<com.eastmanlabs.hamcompanion.trip.LatLon>, List<Station>>?> = _trip.asStateFlow()
+    val trip: StateFlow<ShownTrip?> = _trip.asStateFlow()
 
-    fun showTrip(points: List<com.eastmanlabs.hamcompanion.trip.LatLon>, stations: List<Station>) {
-        _trip.value = points to stations
+    fun showTrip(t: com.eastmanlabs.hamcompanion.trip.Trip, stations: List<Station>) {
+        val points = t.route.points; _trip.value = ShownTrip(t, stations)
         val all = points.map { it.lat to it.lon } + stations.map { it.lat to it.lon }
         fittedOnce = true
         move(MapArea("Trip", all.minOf { it.first }, all.minOf { it.second }, all.maxOf { it.first }, all.maxOf { it.second }))

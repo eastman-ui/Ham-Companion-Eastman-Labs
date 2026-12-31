@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,6 +82,19 @@ internal fun StatusCard(
         else details.forEach { (t, c) -> StatusLine(t, c, small = true) }
     }
     if (reading) AlertDialog(onDismissRequest = { reading = false }, title = { Text(title) }, text = { Text(text) }, confirmButton = { TextButton(onClick = { reading = false }) { Text("Close") } })
+}
+
+/** The trip drawn on the map, and the repeaters picked along it. */
+class ShownTrip(val trip: com.eastmanlabs.hamcompanion.trip.Trip, val stations: List<com.eastmanlabs.hamcompanion.station.Station>)
+
+/** Says which trip is on the map. A tap opens its page, and the ✕ takes it off the map; the trip itself stays. */
+@Composable
+internal fun TripBar(t: ShownTrip, modifier: Modifier = Modifier, onOpen: () -> Unit, onClear: () -> Unit) {
+    val n = t.stations.size
+    StatusCard("Trip", Icons.Filled.Route, "", null, "Trip " + t.trip.name.replaceFirstChar { it.lowercase() }, false,
+        listOf("${com.eastmanlabs.hamcompanion.trip.tripMiles(t.trip)} · $n ${if (n == 1) "repeater" else "repeaters"}" to HamColors.Secondary), modifier, onTap = onOpen, tapLabel = "Open the trip") {
+        IconButton(onClick = onClear) { Icon(Icons.Filled.Close, contentDescription = "Clear trip from the map", tint = HamColors.Text, modifier = Modifier.size(20.dp)) }
+    }
 }
 
 /** A small button with an icon, for the row of things to do with a station. [on] marks one whose result is showing. */

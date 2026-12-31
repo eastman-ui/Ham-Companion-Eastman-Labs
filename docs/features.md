@@ -86,6 +86,7 @@ These are estimates from ground heights. They don't know about trees or building
 
 Enter where you're going. The app finds the route, then lists repeaters along it in driving order. Set how far from the road to
 look and which bands to include, then send the picks to your radio.
+**Show on map** draws the route. The card at the top of the map opens the trip again, and its ✕ takes it off the map.
 
 ## APRS
 
