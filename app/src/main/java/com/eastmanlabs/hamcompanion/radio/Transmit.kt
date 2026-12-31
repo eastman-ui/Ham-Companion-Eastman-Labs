@@ -32,6 +32,29 @@ fun sendDataMessages(frame: ByteArray): List<ByteArray> {
  */
 suspend fun RadioLink.transmit(frame: ByteArray): String? = transmitFrame(frame)
 
+/** True if the radio's KISS TNC is on; false if it's off, unknown, or the radio has no such setting. */
+suspend fun RadioLink.kissIsOn(): Boolean = hasKissSetting &&
+    try { decodeRadioSettings(call(encodeReadSettings(), REPLY_READ_SETTINGS))?.kissOn == true }
+    catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { false }
+
+/** Asks the radio for the packets it hears, with its KISS TNC on or off. Every packet listener starts here. Returns [kissIsOn]. Never transmits. */
+suspend fun RadioLink.startPacketReceive(): Boolean {
+    startAprsReceive()
+    return kissIsOn().also { if (it) startKissReceive() }
+}
+
+/**
+ * Notices KISS TNC being turned on while already listening, and takes packets from there too. [kissOn] is what
+ * [startPacketReceive] returned. Asks only while [busy] is null, and stops asking once it is on.
+ */
+suspend fun RadioLink.followKiss(kissOn: Boolean, busy: kotlinx.coroutines.flow.StateFlow<String?>) {
+    if (!hasKissSetting || kissOn) return
+    while (true) {
+        kotlinx.coroutines.delay(60_000)
+        if (busy.value == null && kissIsOn()) return startKissReceive()
+    }
+}
+
 /** The UV-Pro path: KISS service when KISS TNC is on, else HT_SEND_DATA. */
 internal suspend fun RadioLink.uvProTransmit(frame: ByteArray): String? {
     // With KISS TNC on, the radio's own modem sends the frame and handles channel access, so squelch 0 doesn't block it.

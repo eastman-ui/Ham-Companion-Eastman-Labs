@@ -38,6 +38,8 @@ interface RadioLink {
     suspend fun writeKiss(bytes: ByteArray): Unit = throw RadioError("This radio link has no KISS service")
     /** Also takes received frames from the radio's KISS service, for when KISS TNC is on. Receive only. */
     suspend fun startKissReceive() {}
+    /** True for a radio whose own KISS TNC setting decides where received packets come out. */
+    val hasKissSetting: Boolean get() = false
     /** Keys the radio and sends one AX.25 frame. Null when sent, otherwise what went wrong. Only from a confirmed user action. */
     suspend fun transmitFrame(frame: ByteArray): String? = uvProTransmit(frame)
     /** After [transmitFrame]: null once the radio is seen transmitting (or it can't be checked), otherwise why it stayed silent. */
