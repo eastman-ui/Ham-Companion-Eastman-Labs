@@ -57,7 +57,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.selection.selectable
+import com.eastmanlabs.hamcompanion.radio.RadioModel
+import com.eastmanlabs.hamcompanion.radio.SavedRadio
+import com.eastmanlabs.hamcompanion.radio.SavedRadios
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.OutlinedTextField
@@ -80,12 +85,12 @@ internal fun offsetTone(c: RadioChannel): String {
 
 private fun where(g: Int, s: Int) = "Group ${g + 1} ch ${s + 1}"
 
-/** Human row label: radio model (the file's model field, absent = UV-Pro) + date. */
-internal fun backupLabel(f: File): String = runCatching {
+/** Human row label: the radio's own name if it is saved, or its model (the file's model field, absent = UV-Pro) + date. */
+internal fun backupLabel(f: File, nameOf: (String) -> String? = { null }): String = runCatching {
     val o = org.json.JSONObject(f.readText())
     val model = when (o.optString("model")) { "Rt950" -> "RT-950 Pro"; "Ferrite" -> "RT-950 Pro (Ferrite)"; "Uv5rMini" -> "UV-5R Mini"; else -> "UV-Pro" }
     val d = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).parse(f.name.removePrefix("backup-").removeSuffix(".json"))!!
-    SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(d).let { "$model · $it" }
+    SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(d).let { "${nameOf(o.optString("address")) ?: model} · $it" }
 }.getOrDefault(f.name)
 
 /** The "On the radio" half of the Radio tab: read, plan by slot, review & write, backups. */
@@ -95,11 +100,14 @@ fun LazyListScope.radioSection(prog: RadioProgramViewModel, prefs: ListenPrefs) 
     item { Backups(prog) }
 }
 
+private fun savedAs(saved: SavedRadios, address: String) = saved.nameOf(address)?.let { " · saved as $it" }.orEmpty()
+
 /** Runs [action] with the radio's address, asking for Bluetooth permission and a paired radio first if needed. */
 @SuppressLint("MissingPermission")
 @Composable
 private fun rememberWithRadio(prefs: ListenPrefs): ((String) -> Unit) -> Unit {
     val ctx = LocalContext.current
+    val saved = remember { SavedRadios(ctx) }
     var waiting by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var picking by remember { mutableStateOf(false) }
     fun granted() = ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
@@ -117,8 +125,8 @@ private fun rememberWithRadio(prefs: ListenPrefs): ((String) -> Unit) -> Unit {
                 Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                     if (bonded.isEmpty()) Text("No paired radios. Pair the UV-Pro in Android Bluetooth settings first.")
                     bonded.forEach { d ->
-                        Text(d.name ?: d.address, Modifier.fillMaxWidth().clickable {
-                            prefs.radioAddress = d.address; picking = false; go()
+                        Text((d.name ?: d.address) + savedAs(saved, d.address), Modifier.fillMaxWidth().clickable {
+                            saved.found(d.address); picking = false; go()
                         }.padding(vertical = 12.dp))
                     }
                 }
@@ -133,6 +141,7 @@ private fun rememberWithRadio(prefs: ListenPrefs): ((String) -> Unit) -> Unit {
 @Composable
 internal fun rememberWithRt950(prefs: ListenPrefs): ((String) -> Unit) -> Unit {
     val ctx = LocalContext.current
+    val saved = remember { SavedRadios(ctx) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var waiting by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var found by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
@@ -167,8 +176,8 @@ internal fun rememberWithRt950(prefs: ListenPrefs): ((String) -> Unit) -> Unit {
                     if (scanning) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Looking for 10 seconds… turn the radio on with Bluetooth enabled.", fontSize = 12.sp) }
                     else if (list.isEmpty()) Text("Nothing found. Turn on the radio's Bluetooth and try again.")
                     list.forEach { (name, addr) ->
-                        Text("$name  ($addr)", Modifier.fillMaxWidth().clickable {
-                            prefs.rt950Address = addr; prefs.rt950Name = name; found = null; go()
+                        Text("$name  ($addr)${savedAs(saved, addr)}", Modifier.fillMaxWidth().clickable {
+                            saved.found(addr); prefs.rt950Name = name; found = null; go()
                         }.padding(vertical = 12.dp))
                     }
                 }
@@ -183,6 +192,7 @@ internal fun rememberWithRt950(prefs: ListenPrefs): ((String) -> Unit) -> Unit {
 @Composable
 internal fun rememberWithMini(prefs: ListenPrefs): ((String) -> Unit) -> Unit {
     val ctx = LocalContext.current
+    val saved = remember { SavedRadios(ctx) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var waiting by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var found by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
@@ -216,8 +226,8 @@ internal fun rememberWithMini(prefs: ListenPrefs): ((String) -> Unit) -> Unit {
                     if (scanning) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Looking for 10 seconds… ${com.eastmanlabs.hamcompanion.radio.uv5rmini.MINI_READY}", fontSize = 12.sp) }
                     else if (list.isEmpty()) Text("Nothing found. ${com.eastmanlabs.hamcompanion.radio.uv5rmini.MINI_READY} Then try again.")
                     list.forEach { (name, addr) ->
-                        Text("$name  ($addr)", Modifier.fillMaxWidth().clickable {
-                            prefs.miniAddress = addr; prefs.miniName = name; found = null; go()
+                        Text("$name  ($addr)${savedAs(saved, addr)}", Modifier.fillMaxWidth().clickable {
+                            saved.found(addr); prefs.miniName = name; found = null; go()
                         }.padding(vertical = 12.dp))
                     }
                 }
@@ -285,36 +295,47 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     var showDebug by remember { mutableStateOf(false) }
     if (showLog) RadioLogDialog { showLog = false }
     if (showDebug) UvProDebugDialog { showDebug = false }
+    val ctx = LocalContext.current
+    val saved = remember { SavedRadios(ctx) }
+    val version by SavedRadios.version.collectAsStateWithLifecycle()
+    val radios = remember(version) { saved.all() }
+    val current = remember(version) { saved.current }
+    var adding by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var forgetting by remember { mutableStateOf(false) }
+    /** Runs [change], and if that put another radio in use, drops what was read from the old one. */
+    fun use(change: () -> Unit) {
+        val was = saved.current
+        change()
+        if (saved.current?.id == was?.id) return
+        com.eastmanlabs.hamcompanion.radio.Radio.switched(ctx)
+        prog.selectModel(prefs.radioModel, another = true, wasNamed = was?.name)
+    }
+    if (adding) AddRadioDialog(saved, onAdd = { m, n -> use { saved.add(m, n) }; adding = false }, onDismiss = { adding = false })
+    if (renaming && current != null) NameDialog("Rename radio", current.name, com.eastmanlabs.hamcompanion.radio.RADIO_NAME_MAX, "Only in this app. Nothing changes on the radio.", confirm = "Save", upper = false,
+        warn = { n -> "Another radio has this name.".takeIf { radios.any { it.id != current.id && it.name.equals(n.trim(), ignoreCase = true) } } },
+        onDone = { saved.rename(current.id, it); renaming = false }, onDismiss = { renaming = false })
+    if (forgetting && current != null) AlertDialog(
+        onDismissRequest = { forgetting = false },
+        title = { Text("Forget ${current.name}?") },
+        text = { Text("Takes it off this list. Nothing changes on the radio, and its backups stay. APRS stops using it.") },
+        confirmButton = { TextButton(onClick = { use { saved.forget(current.id) }; forgetting = false }) { Text("Forget") } },
+        dismissButton = { TextButton(onClick = { forgetting = false }) { Text("Cancel") } },
+    )
     com.eastmanlabs.hamcompanion.ui.GroupLabel("On the radio")
     HamCard {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        var open by remember { mutableStateOf(false) }
-        Box(Modifier.weight(1f)) {
-            Row(Modifier.clickable(enabled = idle) { open = true }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(model.label, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Icon(Icons.Filled.ExpandMore, contentDescription = "Choose radio", tint = HamColors.Secondary)
-            }
-            DropdownMenu(open, { open = false }) {
-                listOf(com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950, com.eastmanlabs.hamcompanion.radio.RadioModel.UvPro,
-                    com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini).forEach { m ->
-                    DropdownMenuItem(text = { Text(m.label) }, onClick = { open = false; prefs.radioModel = m; prog.selectModel(m) })
-                }
-                androidx.compose.material3.HorizontalDivider()
-                DropdownMenuItem(text = { Text("Other radio…") }, onClick = {
-                    open = false
-                    when { isRt -> prefs.rt950Address = null; isMini -> prefs.miniAddress = null; else -> prefs.radioAddress = null }
-                    withRadio { prog.read(it) }
-                })
-            }
-        }
+        RadioMenu(radios, current, idle, onPick = { r -> if (r.id != current?.id) use { saved.select(r.id) } }, onAdd = { adding = true }, onRename = { renaming = true },
+            onForget = { forgetting = true }, modifier = Modifier.weight(1f))
         com.eastmanlabs.hamcompanion.ui.BatteryBadge(health?.batteryPercent)
         com.eastmanlabs.hamcompanion.ui.SignalBars(health?.rssi)
-        androidx.compose.material3.FilledTonalButton(onClick = { withRadio { prog.read(it) } }, enabled = idle,
+        androidx.compose.material3.FilledTonalButton(onClick = { if (current == null) adding = true else withRadio { prog.read(it) } }, enabled = idle,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-            modifier = Modifier.heightIn(min = 32.dp)) { Text("Read", fontSize = 13.sp) }
+            modifier = Modifier.heightIn(min = 32.dp)) { Text(if (current == null) "Add radio" else "Read", fontSize = 13.sp) }
         com.eastmanlabs.hamcompanion.ui.MoreMenu(listOfNotNull("Radio log" to { showLog = true }, ("Radio debug" to { showDebug = true }).takeIf { !isRt }), "Radio tools")
     }
-    val line = listOfNotNull(
+    val line = if (current == null) "Add each radio you have and give it a name" else listOfNotNull(
+        model.label.takeIf { it != current.name },
         snap?.takeIf { it.model == com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite }?.let { "Ferrite ${it.firmware}" },
         snap?.let { "read " + SimpleDateFormat("h:mm a", Locale.US).format(Date(it.readAt)) } ?: "not read yet",
         "nothing is transmitted".takeIf { isRt || isMini },
@@ -331,6 +352,64 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     ReviewAndWrite(prog, withRadio)
     }
     if (isRt && snap?.model == com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite) TuneCard(prog, prefs, idle)
+}
+
+/** The radio in use by name; tapping it lists the others. */
+@Composable
+internal fun RadioMenu(radios: List<SavedRadio>, current: SavedRadio?, enabled: Boolean, onPick: (SavedRadio) -> Unit, onAdd: () -> Unit, onRename: () -> Unit, onForget: () -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(Modifier.clickable(enabled = enabled) { if (radios.isEmpty()) onAdd() else open = true }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(current?.name ?: if (radios.isEmpty()) "No radio yet" else "Choose a radio", fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (radios.isNotEmpty()) Icon(Icons.Filled.ExpandMore, contentDescription = "Choose radio", tint = HamColors.Secondary)
+        }
+        DropdownMenu(open, { open = false }) {
+            radios.forEach { r ->
+                DropdownMenuItem(
+                    text = { Column {
+                        Text(r.name, fontWeight = if (r.id == current?.id) FontWeight.SemiBold else FontWeight.Normal)
+                        if (r.name != r.model.label) Text(r.model.label, color = HamColors.Secondary, fontSize = 12.sp)
+                    } },
+                    trailingIcon = if (r.id == current?.id) { { Icon(Icons.Filled.Check, contentDescription = "In use", tint = HamColors.Green) } } else null,
+                    onClick = { open = false; onPick(r) })
+            }
+            androidx.compose.material3.HorizontalDivider()
+            DropdownMenuItem(text = { Text("Add a radio…") }, onClick = { open = false; onAdd() })
+            if (current != null) {
+                DropdownMenuItem(text = { Text("Rename…") }, onClick = { open = false; onRename() })
+                DropdownMenuItem(text = { Text("Forget…") }, onClick = { open = false; onForget() })
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddRadioDialog(saved: SavedRadios, onAdd: (RadioModel, String) -> Unit, onDismiss: () -> Unit) {
+    var model by remember { mutableStateOf(RadioModel.UvPro) }
+    var typed by remember { mutableStateOf("") }
+    val suggested = saved.freeName(model.label)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add a radio") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                listOf(RadioModel.UvPro, RadioModel.Rt950, RadioModel.Uv5rMini).forEach { m ->
+                    Row(Modifier.fillMaxWidth().selectable(selected = m == model, role = androidx.compose.ui.semantics.Role.RadioButton) { model = m }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        androidx.compose.material3.RadioButton(selected = m == model, onClick = null)
+                        Text(m.label)
+                    }
+                }
+                OutlinedTextField(typed, { typed = it.filterNot(Char::isISOControl).take(com.eastmanlabs.hamcompanion.radio.RADIO_NAME_MAX) }, label = { Text("Name, such as Truck") }, placeholder = { Text(suggested) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                Text(if (saved.all().any { it.name.equals(typed.trim(), ignoreCase = true) }) "Another radio has this name." else "The first time you tap Read, the app asks which Bluetooth device it is.",
+                    color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+        },
+        confirmButton = { TextButton(onClick = { onAdd(model, typed.ifBlank { suggested }) }) { Text("Add") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 private val MODES = listOf("FM", "NFM", "AM")
@@ -647,8 +726,9 @@ private fun ReviewAndWrite(prog: RadioProgramViewModel, withRadio: ((String) -> 
 
 @Composable
 private fun Backups(prog: RadioProgramViewModel) {
-    val backups by prog.backups.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
+    val saved = remember { SavedRadios(ctx) }
+    val backups by prog.backups.collectAsStateWithLifecycle()
     var saving by remember { mutableStateOf<File?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val f = saving ?: return@rememberLauncherForActivityResult
@@ -667,7 +747,7 @@ private fun Backups(prog: RadioProgramViewModel) {
     Text("Saved automatically after every read and before every write.", color = HamColors.Secondary, fontSize = 12.sp)
     backups.forEach { f ->
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(backupLabel(f), Modifier.weight(1f), fontSize = 13.sp)
+            Text(backupLabel(f, saved::nameOf), Modifier.weight(1f), fontSize = 13.sp)
             TextButton(onClick = { prog.restore(f) }) { Text("Restore") }
             TextButton(onClick = { saving = f; save.launch(f.name) }) { Text("Save copy…") }
         }

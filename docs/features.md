@@ -200,12 +200,13 @@ and call CQ.
 </p>
 
 1. **Read radio.** A backup is saved.
-2. **Add channels:** from the map, by typing them in, or from a ready-made set.
+2. **Add channels:** from the map, by typing them in, or with **+ Add channels**: stations **Nearby**, **My presets** (saved or imported), or ready-made **Channel sets**.
 3. Tap a channel, then tap the slot it should go in. If the slot is taken, you choose to replace or move what's there.
 4. **Review & write.** The app lists every change, saves a backup, writes, reads back and compares.
 
 <p>
   <img src="images/channel-sets.jpg" width="230" alt="Ready-made channel sets">
+  <img src="images/named-radios.jpg" width="230" alt="Choosing between saved radios by name, two of them the same model">
 </p>
 
 **Ready-made sets:** ham calling, NOAA weather, MURS, FRS/GMRS, marine, public safety interop, WWV time signals and airband.
