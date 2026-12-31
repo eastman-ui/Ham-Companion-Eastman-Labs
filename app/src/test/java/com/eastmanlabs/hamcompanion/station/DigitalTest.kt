@@ -23,6 +23,7 @@ class DigitalTest {
         assertEquals("Fusion · D-STAR module C · P25 NAC 250 · NXDN RAN 2 · M17 CAN 0 · DMR CC 5", s.digitalText)
         assertEquals("On a hill", s.plainNotes); assertEquals(VoiceMode.entries.toSet(), s.voiceModes)
         assertEquals("FM + Fusion", modeLabel(hearham("YSF/FM", "100.0"))); assertEquals("FM + Fusion", modeLabel(hearham("FM+YSF")))
+        assertNull(hearham("YSF/FM", "100.0").digitalCodes); assertEquals("P25 NAC 293", hearham("P25YSFD-STAR/FM", "NAC293").digitalCodes)
     }
 
     @Test fun oneNamePerMode() {
@@ -63,6 +64,8 @@ class DigitalTest {
             """[{"talkgroup":"3108","slot":"2","repeaterid":"310012"},{"talkgroup":"93","slot":"1"},{"talkgroup":"0","slot":"1"}]""", mapOf(93 to "North America"))
         assertEquals("Both Slots Linked", l.status); assertNull(l.note)
         assertEquals(listOf(Talkgroup(93, 1, "North America"), Talkgroup(3108, 2, "")), l.repeater.talkgroups)
+        assertEquals("Both Slots Linked · last seen 2 hours ago", l.summary(Instant.parse("2026-12-31T05:20:00Z")))
+        assertEquals("not connected, last seen 4 years ago", l.summary(Instant.parse("2031-06-01T00:00:00Z")))
         assertEquals("2 hours ago", ago(l.seen!!, Instant.parse("2026-12-31T05:20:00Z"))); assertEquals("1 day ago", ago(l.seen!!, Instant.parse("2027-01-01T04:20:00Z")))
     }
 }

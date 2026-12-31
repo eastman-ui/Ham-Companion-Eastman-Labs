@@ -49,6 +49,9 @@ internal fun digitalLine(modes: Set<VoiceMode>, codes: String?, description: Str
 /** Its digital modes with their codes, such as "Fusion · P25 NAC 293"; null when there is nothing to add to the mode. */
 val Station.digitalText: String? get() = notes?.lineSequence()?.firstOrNull()?.takeIf { it.startsWith(LINE) }?.removePrefix(LINE)
 
+/** The part of [digitalText] that says more than the mode names: "P25 NAC 293"; null without any codes. */
+val Station.digitalCodes: String? get() = digitalText?.split(" · ")?.filter { t -> VoiceMode.entries.none { it.label == t } }?.joinToString(" · ")?.ifEmpty { null }
+
 /** Notes without the line [digitalText] shows. */
 val Station.plainNotes: String? get() = if (digitalText == null) notes else notes!!.substringAfter('\n', "").ifEmpty { null }
 

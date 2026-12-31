@@ -54,7 +54,14 @@ fun missingFrom(known: List<Station>, found: List<Station>): List<Station> {
 }
 
 /** What BrandMeister says about one repeater at this moment. */
-data class BmLive(val status: String, val seen: Instant?, val note: String?, val repeater: DmrRepeater)
+data class BmLive(val status: String, val seen: Instant?, val note: String?, val repeater: DmrRepeater) {
+    /** BrandMeister keeps the last status of a repeater that left, so one not seen for a day isn't connected. */
+    fun summary(now: Instant): String = when {
+        seen == null -> status
+        Duration.between(seen, now).toDays() >= 1 -> "not connected, last seen ${ago(seen, now)}"
+        else -> "$status · last seen ${ago(seen, now)}"
+    }
+}
 
 private val SEEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
@@ -74,7 +81,7 @@ fun parseBmLive(device: String, talkgroups: String, names: Map<Int, String>): Bm
 /** "just now", "12 min ago", "3 days ago" */
 fun ago(then: Instant, now: Instant): String = Duration.between(then, now).let { d ->
     fun n(v: Long, unit: String) = "$v $unit${if (v == 1L) "" else "s"} ago"
-    when { d.toMinutes() < 2 -> "just now"; d.toHours() < 1 -> "${d.toMinutes()} min ago"; d.toDays() < 1 -> n(d.toHours(), "hour"); else -> n(d.toDays(), "day") }
+    when { d.toMinutes() < 2 -> "just now"; d.toHours() < 1 -> "${d.toMinutes()} min ago"; d.toDays() < 1 -> n(d.toHours(), "hour"); d.toDays() < 730 -> n(d.toDays(), "day"); else -> n(d.toDays() / 365, "year") }
 }
 
 object BrandMeister {

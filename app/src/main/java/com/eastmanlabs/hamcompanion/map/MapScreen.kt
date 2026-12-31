@@ -35,7 +35,7 @@ import androidx.compose.foundation.layout.size
 import com.eastmanlabs.hamcompanion.station.radioId
 import com.eastmanlabs.hamcompanion.station.plainNotes
 import com.eastmanlabs.hamcompanion.station.modeLabel
-import com.eastmanlabs.hamcompanion.station.digitalText
+import com.eastmanlabs.hamcompanion.station.digitalCodes
 import com.eastmanlabs.hamcompanion.station.Tone
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
@@ -898,7 +898,7 @@ private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) ->
         }
         if (!aprs) Text(listOfNotNull(offsetLabel(s).ifEmpty { "simplex" }, toneLabel(s.txTone),
             receiveToneLabel(s), modeLabel(s)).joinToString(" · "), fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
-        s.digitalText?.let { Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        s.digitalCodes?.let { Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         listOfNotNull(distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, s.city).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp) }
         if (!s.hasLocation) Text("Not on the map: the directory has no real position for it", color = HamColors.Secondary, fontSize = 12.sp)
         actions()
@@ -948,12 +948,13 @@ private fun DmrDetail(n: Nearby, onAdd: (Station) -> Unit, actions: @Composable 
         distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, s.city, "not on the map: no real position in the directory".takeIf { !s.hasLocation }).joinToString(" · "),
         color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
     actions()
-    s.digitalText?.let { Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    s.digitalCodes?.let { Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
     s.radioId?.let { id ->
-        live?.let { l ->
-            Text("BrandMeister: ${l.status}" + (l.seen?.let { " · last heard from ${com.eastmanlabs.hamcompanion.station.ago(it, java.time.Instant.now())}" } ?: ""), fontSize = 14.sp)
+        val l = live
+        if (l != null) {
+            Text("BrandMeister: ${l.summary(java.time.Instant.now())}", fontSize = 14.sp)
             l.note?.let { Text(it, color = HamColors.Secondary, fontSize = 13.sp) }
-        } ?: OutlinedButton(enabled = !asking, modifier = Modifier.padding(vertical = 4.dp), onClick = {
+        } else OutlinedButton(enabled = !asking, modifier = Modifier.padding(vertical = 4.dp), onClick = {
             asking = true; problem = null
             scope.launch {
                 try { live = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.eastmanlabs.hamcompanion.station.BrandMeister.live(id) } }
@@ -971,7 +972,7 @@ private fun DmrDetail(n: Nearby, onAdd: (Station) -> Unit, actions: @Composable 
             Text("TS${t.slot}", color = HamColors.Secondary, fontSize = 14.sp, modifier = Modifier.width(44.dp))
             Column(Modifier.weight(1f)) {
                 Text("TG ${t.tg}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(t.name, color = HamColors.Secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (t.name != "TG ${t.tg}") Text(t.name, color = HamColors.Secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             OutlinedButton(onClick = { onAdd(c) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 modifier = Modifier.height(32.dp)) { Text("+ Radio", fontSize = 12.sp) }
