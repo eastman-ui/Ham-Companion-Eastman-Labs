@@ -223,6 +223,7 @@ a pin on the map to set the location.
 ## Receiver
 
 <p>
+  <img src="images/listen.jpg" width="230" alt="Receiver page with a button for each thing to listen to">
   <img src="images/sdr.jpg" width="230" alt="Receiver page tuned to a weather channel, with signals in the picture (simulated receiver)">
   <img src="images/ft8.jpg" width="230" alt="FT8 stations heard, with their distance and signal strength (simulated receiver, example callsigns)">
   <img src="images/ft8-map.jpg" width="230" alt="FT8 stations on a map, with lines from your location (simulated receiver, example callsigns)">
