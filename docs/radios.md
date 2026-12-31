@@ -249,7 +249,8 @@ Give each radio a name, such as "Truck" or "Go bag", even if several are the sam
 
 - **Pick a radio** to use it. The app drops what it read from the last one, along with any changes you hadn't written, so channels can't go to the wrong radio.
 - **Add a radio…** asks for its kind and a name. The first time you tap **Read**, choose its Bluetooth device.
-- **Rename…** and **Forget…** change only the app's list, never the radio. A forgotten radio keeps its backups.
+- To rename any saved radio, tap the pencil beside it in the list. **Rename radio** in **⋯** does the same for the radio in use.
+- Renaming and **Forget…** change only the app's list, never the radio. A forgotten radio keeps its backups.
 
 The radio you pick is also the one APRS, Winlink and the packet terminal use. Backups show the radio's name.
 

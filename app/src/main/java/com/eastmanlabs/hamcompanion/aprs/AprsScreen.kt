@@ -174,7 +174,7 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
             if (hasSdr) SourceChip("SDR", sdrOn, status.sdr) { if (sdrOn) { prefs.sdrOn = false; apply() } else turnOnSdr() }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            com.eastmanlabs.hamcompanion.ui.PrimaryButton("Message", onClick = { sendTo = "" }, Modifier.weight(1f))
+            com.eastmanlabs.hamcompanion.ui.PrimaryButton("Message", onClick = { sendTo = "" }, Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp))
             com.eastmanlabs.hamcompanion.ui.OutlinedButton(onClick = { weather = true }, Modifier.weight(1f)) { Text("Weather", maxLines = 1) }
             if (!hiram) com.eastmanlabs.hamcompanion.ui.OutlinedButton(onClick = { beacon = true }, Modifier.weight(1f)) { Text("Beacon", maxLines = 1) }
         }
