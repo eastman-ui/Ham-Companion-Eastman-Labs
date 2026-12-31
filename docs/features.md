@@ -337,17 +337,21 @@ Band ratings, Kp, and the maximum usable frequency from the nearest ionosonde. N
 </p>
 
 Search US ham and GMRS licenses on the phone, with no internet. Tap **Log contact** to save one with the time, place and frequency filled in,
-pick the mode, and add the signal reports you sent and received (5-5, 599 or -12).
+pick the mode, and add the signal reports.
+
+**Signal reports:** tap how strong they were (1 to 9) and the app moves on to what they gave you, so two clear signals take two taps. If a
+signal wasn't clear, tap that number first. CW gets a tone of 9 added, and FT8 and JS8 use a slider in dB. Tap **Type** to enter anything
+else, such as 59+20.
 
 ## Contacts
 
 <p>
   <img src="images/contact-log.jpg" width="230" alt="Contact log">
   <img src="images/contact-map.jpg" width="230" alt="Contacts on a map, with lines and the farthest one">
-  <img src="images/park-summit.jpg" width="230" alt="Logging a contact with signal reports and a park number">
+  <img src="images/signal-reports.jpg" width="230" alt="Logging a contact, with buttons for the signal reports">
 </p>
 
-Everyone you've logged, newest first. Tap one to change it. Export the log from **⋯** as ADIF, the format most logging programs read, or as a CSV.
+Everyone you've logged, by day, newest first. Tap one to change it. Export the log from **⋯** as ADIF, the format most logging programs read, or as a CSV.
 
 **Contact map:** tap **Map** above the list to see your contacts, with lines from where you were and the distance to each. The app
 finds where they were from:
