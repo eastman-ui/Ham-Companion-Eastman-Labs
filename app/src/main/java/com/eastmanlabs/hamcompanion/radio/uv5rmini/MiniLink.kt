@@ -112,7 +112,7 @@ class MiniLink(private val context: Context, private val address: String) : Mini
         var last: Exception? = null
         if (miniChangingAddress(address)) {
             val last = answeredAt[address]
-            at = miniResolve(address, runCatching { scanSeen(context, 6_000) { address in it || last in it } }.getOrDefault(emptyList()), last)
+            at = miniResolve(address, runCatching { scanSeen(context, 6_000) { miniHeard(it, address, last) } }.getOrDefault(emptyList()), last)
             if (at != address) log("The radio's address changed to $at")
         }
         repeat(4) { attempt ->
@@ -194,6 +194,9 @@ internal fun miniRandomAddress(address: String) = (address.substringBefore(':').
 /** A resolvable private address (top bits 01) doesn't last. */
 internal fun miniChangingAddress(address: String) = (address.substringBefore(':').toIntOrNull(16) ?: 0) shr 6 == 1
 
+/** Whether the search can stop: the radio is among the addresses [heard]. */
+internal fun miniHeard(heard: Set<String>, address: String, last: String?) = address in heard || (last != null && last in heard)
+
 /** [address] if it's still there, else where it [last] answered, else the one radio of this kind in range. Two or more: no guessing. */
 internal fun miniResolve(address: String, seen: Collection<MiniSeen>, last: String? = null): String =
     listOfNotNull(address, last).firstOrNull { a -> seen.any { it.address == a } } ?: seen.filter { it.serial }.singleOrNull()?.address ?: address
@@ -212,7 +215,7 @@ suspend fun scanMini(context: Context): List<Pair<String, String>> = miniChoices
 
 /** Every device heard in [ms], or until [enough] of the addresses heard. */
 @SuppressLint("MissingPermission")
-private suspend fun scanSeen(context: Context, ms: Long, enough: (Set<String?>) -> Boolean): Collection<MiniSeen> {
+private suspend fun scanSeen(context: Context, ms: Long, enough: (Set<String>) -> Boolean): Collection<MiniSeen> {
     val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: throw RadioError("No Bluetooth")
     if (!adapter.isEnabled) throw RadioError("Bluetooth is off — turn it on, then try again")
     val scanner = adapter.bluetoothLeScanner ?: throw RadioError("Bluetooth scan permission is needed to find the radio")
