@@ -61,9 +61,9 @@ private val KINDS = listOf(
     StationKind.Repeater to "Repeaters", StationKind.Gmrs to "GMRS repeaters", StationKind.WinlinkGateway to "Winlink",
     StationKind.Dmr to "DMR", StationKind.PacketBbs to "Packet BBS", StationKind.Airport to "Airports",
 )
-private val BANDS = listOf(Band.TwoMeter to "2 m", Band.OneTwentyFive to "1.25 m", Band.SeventyCm to "70 cm")
+internal val BANDS = listOf(Band.TwoMeter to "2 m", Band.OneTwentyFive to "1.25 m", Band.SeventyCm to "70 cm")
 
-private fun <T> Set<T>.flip(x: T) = if (x in this) this - x else this + x
+internal fun <T> Set<T>.flip(x: T) = if (x in this) this - x else this + x
 
 /** Full screen, one page each: stations nearby, the user's own presets, and ready-made channel sets (MURS, NOAA, marine...). */
 @Composable
@@ -176,7 +176,7 @@ private fun whereLine(s: NearbySearch): Pair<String?, Boolean> {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Chips(all: List<Pair<T, String>>, on: Set<T>, onFlip: (T) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun <T> Chips(all: List<Pair<T, String>>, on: Set<T>, onFlip: (T) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     all.forEach { (x, label) -> FilterChip(selected = x in on, onClick = { onFlip(x) }, label = { Text(label) }) }
 }
 

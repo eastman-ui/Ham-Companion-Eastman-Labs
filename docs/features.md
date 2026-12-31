@@ -89,8 +89,14 @@ These are estimates from ground heights. They don't know about trees or building
   <img src="images/trip-on-map.jpg" width="230" alt="The route on the map with repeaters along it">
 </p>
 
-Enter where you're going. The app finds the route, then lists repeaters along it in driving order. Set how far from the road to
-look and which bands to include, then send the picks to your radio.
+Enter where you're going. The app finds the route, then lists stations along it in driving order. Choose what to look for: FM,
+digital and GMRS repeaters, DMR, Winlink, packet, APRS and airports. Set the bands, how far from the road to look and how many
+to keep, then send them to your radio. When there are too many, each kind keeps a fair share.
+
+Some are for the map only. All APRS stations share one frequency, and the radios here can't hold D-STAR, Fusion, P25, NXDN or
+M17. A repeater that also has FM is sent as an FM channel. DMR adds one channel per talkgroup, for a DMR radio.
+Airports are receive only and need a radio that can hear AM. You get one frequency for each airport, its weather if it has one.
+
 **Show on map** draws the route. The card at the top of the map opens the trip again, and its ✕ takes it off the map.
 
 ## APRS

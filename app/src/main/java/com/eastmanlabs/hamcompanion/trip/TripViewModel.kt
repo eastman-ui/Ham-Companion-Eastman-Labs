@@ -34,8 +34,8 @@ class TripViewModel(
     val busy = MutableStateFlow<String?>(null)
     val message = MutableStateFlow<String?>(null)
     val corridorMiles = MutableStateFlow(10f)
-    val twoMeter = MutableStateFlow(true)
-    val seventy = MutableStateFlow(true)
+    val kinds = MutableStateFlow(setOf(TripKind.Fm))
+    val bands = MutableStateFlow(setOf(Band.TwoMeter, Band.SeventyCm))
     val max = MutableStateFlow(UV_PRO_GROUP_MAX.toFloat())
     private var pickJob: Job? = null
 
@@ -83,15 +83,15 @@ class TripViewModel(
 
     fun close() { _trip.value = null; _picks.value = emptyList() }
 
-    /** Recomputes the repeaters after the corridor, bands or count change. */
+    /** Finds the stations again after the kinds, bands, distance or count change. */
     fun refreshPicks() { _trip.value?.let(::show) }
 
     private fun show(t: Trip) {
         _trip.value = t
         pickJob?.cancel()
         pickJob = viewModelScope.launch {
-            val bands = buildSet { if (twoMeter.value) add(Band.TwoMeter); if (seventy.value) add(Band.SeventyCm) }
-            _picks.value = repeatersAlong(queries, t.route.points, corridorMiles.value.toDouble(), bands, max.value.toInt())
+            // A long trip with every kind on means thousands of stations: too many to sort through on the screen's thread.
+            _picks.value = withContext(io) { stationsAlong(queries, t.route.points, corridorMiles.value.toDouble(), kinds.value, bands.value, max.value.toInt()) }
         }
     }
 }
