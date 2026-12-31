@@ -13,4 +13,9 @@ class ChannelNumberTest {
     @Test fun oneChangeIsNotPlural() {
         assertEquals("1 change", counted(1, "change")); assertEquals("83 changes", counted(83, "change"))
     }
+
+    @Test fun radiosWithZonesSayZone() {
+        assertEquals("Zone 1 ch 40", where(com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32, 0, 39))
+        assertEquals("No zone ch 1", where(com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32, com.eastmanlabs.hamcompanion.radio.ferrite.FE_NO_ZONE, 0))
+    }
 }

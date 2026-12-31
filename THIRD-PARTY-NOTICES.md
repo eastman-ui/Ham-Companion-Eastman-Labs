@@ -104,7 +104,7 @@ isn't connected with either app.
 ### Baofeng DM-32UV
 - Baofeng's programming session follows [dm32uv-linux](https://github.com/fivelidz/dm32uv-linux), MIT License:
   [dm32uv-linux-MIT.txt](docs/third-party/dm32uv-linux-MIT.txt).
-- The memory layouts of Baofeng's firmware and RadioFoundry are from the specifications in
+- The memory layouts of Baofeng's firmware and RadioFoundry, and how to write to RadioFoundry, are from the specifications in
   [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry), MIT License: [RadioFoundry-MIT.txt](docs/third-party/RadioFoundry-MIT.txt).
 - The questions [WaveX](https://github.com/uv32-wavex/wavex-dm32) answers over the cable were worked out from its published source, GPL-3.0.
   The app has its own code and includes none of WaveX's.

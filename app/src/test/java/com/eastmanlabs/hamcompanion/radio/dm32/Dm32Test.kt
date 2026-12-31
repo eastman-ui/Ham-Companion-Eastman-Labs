@@ -5,7 +5,17 @@ import com.eastmanlabs.hamcompanion.radio.RadioError
 import com.eastmanlabs.hamcompanion.radio.RadioFiles
 import com.eastmanlabs.hamcompanion.radio.RadioModel
 import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
+import com.eastmanlabs.hamcompanion.export.Channel
+import com.eastmanlabs.hamcompanion.radio.WriteResult
+import com.eastmanlabs.hamcompanion.radio.restoreChanges
+import com.eastmanlabs.hamcompanion.staging.ChannelPlan
+import com.eastmanlabs.hamcompanion.staging.OldChannel
 import com.eastmanlabs.hamcompanion.staging.channelsToSave
+import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.StationKind
+import com.eastmanlabs.hamcompanion.station.Tone
+import org.junit.Assert.assertNotNull
+import java.time.LocalDate
 import com.eastmanlabs.hamcompanion.radio.ferrite.FE_NO_ZONE
 import com.eastmanlabs.hamcompanion.staging.offsetTone
 import com.eastmanlabs.hamcompanion.winlink.CABLE_IN_USE
@@ -69,9 +79,42 @@ private class Factory(val flash: ByteArray, val status: ByteArray = byteArrayOf(
     }
 }
 
-/** RadioFoundry, which keeps its own [flash] from 0x700000 and leaves what Baofeng's firmware had ([before]) at the bottom. */
+/** RadioFoundry, which keeps its own [flash] from 0x700000 and leaves what Baofeng's firmware had ([before]) at the bottom. Writes follow its published rules. */
 private class Foundry(val flash: ByteArray, val before: ByteArray = ff(0xC9000)) : (ByteArray) -> ByteArray {
+    private var sector: ByteArray? = null
+    private var at = 0
+    val stored = mutableListOf<Int>()
+    var closed = 0
+    /** Sectors it stores before the cable goes dead. */
+    var dies = Int.MAX_VALUE
+    /** Data blocks that arrive with a wrong byte. */
+    var garbled = 0
+    var refuses = false
+
+    private fun write(q: ByteArray): ByteArray {
+        val ok = q.copyOf(2); val no = "-".toByteArray()
+        if (stored.size >= dies) return ByteArray(0)
+        when (u(q[1])) {
+            1 -> {
+                at = ((u(q[2]) shl 16) or (u(q[3]) shl 8) or u(q[4])) * 0x1000
+                if (sector != null || refuses || at < 0x700000 || at in 0x710000 until 0x720000) { sector = null; return no }
+                sector = flash.copyOfRange(at - 0x700000, at - 0x700000 + 0x1000)
+            }
+            2 -> {
+                val s = sector ?: return no
+                val a = (2..5).fold(0) { v, i -> (v shl 8) or u(q[i]) }; val n = (u(q[6]) shl 8) or u(q[7])
+                assertEquals(q.size, 8 + n)
+                for (i in 0 until n) if (a + i in at until at + 0x1000) s[a + i - at] = if (i == 5 && garbled-- > 0) 0x55 else q[8 + i]
+            }
+            3 -> { (sector ?: return no).copyInto(flash, at - 0x700000); sector = null; stored += at }
+            else -> return no
+        }
+        return ok
+    }
+
     override fun invoke(q: ByteArray): ByteArray {
+        if (q[0] == 'X'.code.toByte()) return write(q)
+        if (q.contentEquals(byteArrayOf('C'.code.toByte(), 5))) { closed++; sector = null; return if (stored.size >= dies) ByteArray(0) else "-".toByteArray() }
         if (q.size != 8 || q[0] != 'R'.code.toByte()) return ByteArray(0)
         val a = (2..5).fold(0) { v, i -> (v shl 8) or u(q[i]) }; val n = (u(q[6]) shl 8) or u(q[7])
         val b = when (u(q[1])) {
@@ -109,6 +152,122 @@ class Dm32Test {
     }
     private fun problem(r: FakeRadio) = runCatching { read(r) }.exceptionOrNull().let { it as RadioError }.message!!
     private fun RadioSnapshot.ch(zone: Int, i: Int) = groups[zone].channels[i] as Dm32Channel
+
+    private fun RadioSnapshot.used(zone: Int) = groups[zone].channels.filterNot { it.isEmpty }.map { it.nameText }
+
+    private fun fm(name: String, rx: Double = 146.94, tx: Double = 146.34, tone: Tone = Tone.Ctcss(103.5), notes: String? = null) =
+        Channel(name, Station("t", StationKind.Repeater, null, rx, tx, tone, Tone.None, "FM", 0.0, 0.0, null, notes, "t", LocalDate.of(2026, 1, 1)))
+    private val files by lazy { RadioFiles(tmp.root) }
+    /** Writes what [plan] does to a fresh read of [f], and checks a second read sees what the app says is there. */
+    private fun write(f: Foundry, from: RadioSnapshot = read(FakeRadio(answer = f)), plan: ChannelPlan.() -> Unit): WriteResult = runBlocking {
+        val r = FakeRadio(answer = f)
+        Dm32Programmer({ r }, MutableStateFlow(null), { r.clock }, { r.clock += it }).write(from, ChannelPlan(from).apply(plan).changes, files)
+    }.also { if (it.allOk) assertEquals(it.snapshot!!.groups, read(FakeRadio(answer = f)).groups) }
+
+    @Test fun addsAChannelAndTouchesNothingElse() {
+        val f = Foundry(foundryFlash()); val old = f.flash.copyOf()
+        val r = write(f) { place(0, fm("Lookout Mtn"), 1, 2, null).getOrThrow() }
+        assertNull(r.error); assertTrue(r.allOk)
+        assertEquals(listOf("HOTSPOT", "SIMPLEX", "Lookout Mtn"), r.snapshot!!.used(0))
+        with(r.snapshot.ch(0, 2)) { assertEquals(2, number); assertEquals(146_940_000L, rxHz); assertEquals(146_340_000L, txHz); assertEquals("103.5", toneText); assertEquals("", rxToneText); assertEquals(ChannelSound.Fm, sound); assertFalse(txDisabled) }
+        // The record byte for byte, as RadioFoundry's own tools make one.
+        val rec = ByteArray(56).also { it.fill(-1, 0, 16) }.put(0, "Lookout Mtn").put(0x10, 0, 0x40, 0x69, 0x14, 0, 0x40, 0x63, 0x14).put(0x20, 0xFF, 0xFF, 0x35, 0x10).put(0x28, 0x16).put(0x33, 2)
+        assertArrayEquals(rec, f.flash.copyOfRange(0x3790 + 56, 0x3790 + 112))
+        rec.copyInto(old, 0x3790 + 56); old.put(0x3780, 0b111).put(0x8030 + 0xB0 + 20, 2, 0)
+        assertArrayEquals(old, f.flash) // and every other byte is as it was
+        assertEquals(1, f.closed); assertTrue(r.backup!!.exists()); assertEquals(3, f.stored.size)
+    }
+
+    @Test fun everyWriteIsInsideTheChannelLists() {
+        assertTrue(inOpenLists(0x3780, 1)); assertTrue(inOpenLists(0x9B1B0 + 7 * 0x1C10 - 1, 1)); assertTrue(inOpenLists(0x8010, OPEN_ZONES_SIZE))
+        for ((a, n) in listOf(0x377F to 1, 0x5390 to 1, 0x538F to 2, 0x800F to 1, 0xAEF0 to 1, 0x9B1AF to 1, 0xA7620 to 1, 0 to 1, -0x700000 to 1, 0x3780 to 0)) assertFalse("%x".format(a), inOpenLists(a, n))
+        val f = Foundry(foundryFlash())
+        val s = runCatching { runBlocking { Dm32Session(Dm32Line(FakeRadio(answer = f), { _, _ -> }), {}).change(listOf(listOf(0x7590 to ByteArray(4)))) {} } }
+        assertTrue(s.isFailure); assertTrue(f.stored.isEmpty())
+    }
+
+    @Test fun renamesEditsAndDeletes() {
+        val f = Foundry(foundryFlash().put(0x3790 + 0x19, 4).put(0x3790 + 0x37, 7)); val before = f.before.copyOf()
+        var r = write(f) { rename(1, 0, "Hot spot"); edit(1, 1, "Calling", 146.52, 0.0, "D023").getOrThrow(); clear(FE_NO_ZONE, 0) }
+        assertTrue(r.allOk); assertEquals(listOf("Mine"), r.snapshot!!.groups.map { it.name }); assertEquals(listOf("Hot spot", "Calling"), r.snapshot.used(0))
+        with(r.snapshot.ch(0, 0)) { assertEquals(258, number); assertEquals("DMR · CC 7 · TS 2 · Parrot", digitalText) }
+        with(r.snapshot.ch(0, 1)) { assertEquals(1, number); assertEquals("D023", toneText); assertEquals(4, u(bytes[0x19])); assertEquals(7, u(bytes[0x37])) } // its power and squelch
+        assertEquals(1, u(f.flash[0x3780])) // the weather channel's mark is gone, its record isn't
+        // The talkgroup list isn't read once nothing uses it, which is no change on the radio.
+        r = write(f, r.snapshot) { clear(1, 0) }
+        assertTrue(r.error.orEmpty(), r.allOk); assertEquals(listOf("Calling"), r.snapshot!!.used(0))
+        r = write(f, r.snapshot) { place(0, fm("One more"), 1, 5, null).getOrThrow() }
+        assertTrue(r.error.orEmpty(), r.allOk); assertEquals(listOf("Calling", "One more"), r.snapshot!!.used(0))
+        assertArrayEquals(before, f.before)
+        assertTrue("digital" in ChannelPlan(read(FakeRadio(answer = Foundry(foundryFlash())))).edit(1, 0, "X", 146.52, 0.0, "").exceptionOrNull()!!.message!!)
+    }
+
+    /** Channel 1 also in a second zone. */
+    private fun shared() = foundryFlash().also { b -> b.put(0x8010, 0b11); ff(0xB0).also { it.fill(0, 16) }.put(0, "Other").put(16, 1, 0).copyInto(b, 0x8030) }
+
+    @Test fun aChannelInTwoZones() {
+        var r = write(Foundry(shared())) { clear(0, 0) }
+        assertEquals(emptyList<String>(), r.snapshot!!.used(0)); assertEquals(listOf("HOTSPOT", "SIMPLEX"), r.snapshot.used(1)) // still in the other
+        r = write(Foundry(shared())) { rename(0, 0, "Same") }
+        assertEquals(listOf("Same"), r.snapshot!!.used(0)); assertEquals(listOf("HOTSPOT", "Same"), r.snapshot.used(1))
+        r = write(Foundry(shared())) { place(0, fm("New"), 0, 0, OldChannel.Delete).getOrThrow() }
+        assertEquals(listOf("New"), r.snapshot!!.used(0)); assertEquals(listOf("HOTSPOT", "SIMPLEX"), r.snapshot.used(1))
+        r = write(Foundry(shared())) { place(0, fm("New"), 0, 0, OldChannel.MoveTo(1)).getOrThrow() }
+        assertEquals(listOf("New", "SIMPLEX"), r.snapshot!!.used(0)); assertEquals(1, r.snapshot.ch(0, 1).number)
+        val f = Foundry(shared()); r = write(f) { rename(0, 0, "This"); rename(1, 1, "That") }
+        assertTrue("two places" in r.error!!); assertTrue(f.stored.isEmpty()); assertNull(r.backup)
+    }
+
+    @Test fun fillsAZoneIntoAnEmptyBank() {
+        val b = foundryFlash().also { it.fill(-1, 0x3780, 0x3790) } // bank 1 is full
+        for (i in 0 until 128) b.copyOfRange(0x3790, 0x3790 + 56).put(0, "CH $i  ").copyInto(b, 0x3790 + i * 56)
+        val f = Foundry(b)
+        var r = write(f) { for (i in 2 until 80) place(i, fm("N$i"), 1, i, null).getOrThrow() }
+        assertTrue(r.error.orEmpty(), r.allOk); assertEquals(80, r.snapshot!!.used(0).size); assertEquals(129, r.snapshot.ch(0, 2).number)
+        r = write(f, r.snapshot) { rename(1, 2, "Again") }
+        assertTrue(r.error.orEmpty(), r.allOk)
+    }
+
+    @Test fun oldCodeplugsWithSixteenToAZone() {
+        val b = foundryFlash().also { it.fill(-1, 0x8030, 0xAEF0) }; b.put(0x8010, 0b11)
+        ff(48).also { it.fill(0, 16) }.put(0, "First").put(16, 1, 0).copyInto(b, 0x8030); ff(48).also { it.fill(0, 16) }.put(0, "Second").put(16, 3, 0).copyInto(b, 0x8060)
+        val f = Foundry(b); val old = b.copyOf()
+        val r = write(f) { place(0, fm("New"), 0, 15, null).getOrThrow() }
+        assertTrue(r.allOk); assertEquals(listOf("SIMPLEX", "New"), r.snapshot!!.used(0)); assertEquals(16, r.snapshot.groups[0].channels.size)
+        assertArrayEquals(old.copyOfRange(0x8060, 0xAEF0), f.flash.copyOfRange(0x8060, 0xAEF0))
+    }
+
+    @Test fun restoresABackupExactly() {
+        val f = Foundry(shared()); val start = read(FakeRadio(answer = f)); val flash = f.flash.copyOf()
+        val changed = write(f) { clear(0, 0); clear(1, 1); clear(FE_NO_ZONE, 0); place(0, fm("New"), 1, 0, OldChannel.Delete).getOrThrow() }.snapshot!!
+        assertEquals(listOf("Other", "Mine"), changed.groups.map { it.name }); assertFalse(dm32ZonesMoved(start, changed))
+        val now = dm32SameSize(changed, start); val list = restoreChanges(now, dm32SameSize(start, now))
+        val cable = FakeRadio(answer = f)
+        val r = runBlocking { Dm32Programmer({ cable }, MutableStateFlow(null), { cable.clock }, { cable.clock += it }).write(changed, list, files) }
+        assertTrue(r.error.orEmpty(), r.allOk); assertEquals(start.groups.map { g -> g.channels.filterNot { it.isEmpty } }, r.snapshot!!.groups.map { g -> g.channels.filterNot { it.isEmpty } })
+        for (part in listOf(0x3780 until 0x3790, 0x8010 until 0xAEF0, 0x9B1B0 until 0xA7620)) assertArrayEquals(flash.copyOfRange(part.first, part.last + 1), f.flash.copyOfRange(part.first, part.last + 1))
+    }
+
+    @Test fun stopsBeforeWritingWhenSomethingIsOff() {
+        val f = Foundry(foundryFlash()); val s = read(FakeRadio(answer = f)); val add: ChannelPlan.() -> Unit = { place(0, fm("New"), 1, 2, null).getOrThrow() }
+        f.flash.put(0x3790, "CHANGED")
+        write(f, s, add).let { assertTrue(it.error!!, "changed since" in it.error); assertNull(it.backup) }
+        f.refuses = true
+        write(f, plan = add).let { assertTrue(it.error!!, "refused" in it.error && "Nothing was written" in it.error); assertNull(it.backup) }
+        assertTrue(f.stored.isEmpty())
+        val baofeng = read(FakeRadio(answer = Factory(factoryFlash())))
+        assertEquals(DM32_READ_ONLY, runBlocking { Dm32Programmer({ error("no") }, MutableStateFlow(null)).write(baofeng, emptyList(), files) }.error)
+    }
+
+    @Test fun mendsWhatArrivesWrongAndReportsWhatStopsHalfway() {
+        val add: ChannelPlan.() -> Unit = { place(0, fm("New"), 1, 2, null).getOrThrow() }
+        assertTrue(write(Foundry(foundryFlash()).also { it.garbled = 2 }, plan = add).allOk)
+        write(Foundry(foundryFlash()).also { it.garbled = 99 }, plan = add).let { assertTrue(it.error!!, "didn't match" in it.error); assertNotNull(it.backup); assertFalse(it.allOk) }
+        val f = Foundry(foundryFlash()).also { it.dies = 2 } // the channel and its mark are there, the zone isn't
+        write(f, plan = add).let { assertTrue(it.error!!, "Some changes may be on the radio" in it.error); assertNotNull(it.backup) }
+        f.dies = Int.MAX_VALUE
+        assertEquals(listOf("HOTSPOT", "SIMPLEX"), read(FakeRadio(answer = f)).used(0)) // still whole
+    }
 
     private fun factoryRecord(name: String, rx: IntArray, tx: IntArray, mode: Int, wide: Int, rest: ByteArray.() -> Unit = {}) =
         ByteArray(48).put(0, name + "\u0000left over").also { it[16] = 0 }.put(0x10, *rx).put(0x14, *tx).put(0x18, mode, wide).apply(rest)
@@ -186,16 +345,16 @@ class Dm32Test {
         rec(0x9B1C0 + 0x1C10 + 56, "HOTSPOT", 0, 0, 0x30, 0x43) { put(0x18, 1).put(0x2C, 7).put(0x2E, 3, 0).put(0x31, 0x40) }
         ff(24).put(0, "Parrot").put(16, 0, 0, 0x99, 0x90).copyInto(this, 0xA7620 + 48)
         fill(0, 0x8010, 0x8030); put(0x8010, 0b10)
-        ff(0xB0).put(0, "Mine").put(16, 2, 1, 1, 0, 0, 0).copyInto(this, 0x8030 + 0xB0)
+        ff(0xB0).put(0, "Mine").put(16, 2, 1, 1, 0, 0, 0, 0, 0).copyInto(this, 0x8030 + 0xB0)
         put(0x806F, 0)
     }
 
     @Test fun readsRadioFoundry() {
         val radio = FakeRadio(answer = Foundry(foundryFlash()))
         val s = read(radio)
-        assertEquals("RadioFoundry 0.9.2", s.firmware)
-        assertEquals(listOf("Mine", "No zone"), s.groups.map { it.name })
-        assertEquals(listOf("HOTSPOT", "SIMPLEX"), s.groups[0].channels.map { it.nameText }); assertEquals(listOf("WX"), s.groups[1].channels.map { it.nameText })
+        assertEquals("RadioFoundry 0.9.2", s.firmware); assertTrue(s.writable)
+        assertEquals(listOf("Mine", "No zone"), s.groups.map { it.name }); assertEquals(80, s.groups[0].channels.size)
+        assertEquals(listOf("HOTSPOT", "SIMPLEX"), s.used(0)); assertEquals(listOf("WX"), s.used(1))
         with(s.ch(0, 0)) { assertEquals(258, number); assertEquals(433_000_000L, rxHz); assertEquals("DMR · CC 7 · TS 2 · Parrot", digitalText) }
         with(s.ch(0, 1)) { assertEquals("88.5", toneText); assertEquals(ChannelSound.Fm, sound); assertEquals(145_200_000L, rxHz) }
         with(s.ch(1, 0)) { assertTrue(txDisabled); assertEquals("D023I", rxToneText); assertEquals(ChannelSound.NarrowFm, sound) }
@@ -207,7 +366,7 @@ class Dm32Test {
         // Its own place is erased, or still full of something else.
         for (own in listOf(ff(0xB0000), ByteArray(0xB0000) { (it * 7 + it / 256).toByte() })) {
             val s = read(FakeRadio(answer = Foundry(own, factoryFlash())))
-            assertEquals("RadioFoundry 0.9.2, with the channels Baofeng's firmware left", s.firmware)
+            assertEquals("RadioFoundry 0.9.2, with the channels Baofeng's firmware left", s.firmware); assertFalse(s.writable); assertTrue(s.ch(0, 0).locked)
             assertEquals(listOf("WEATHER", "REPEATER", "TALK"), s.groups[0].channels.map { it.nameText })
             assertEquals("DMR · CC 3 · TS 2 · Colorado", s.ch(0, 2).digitalText)
         }

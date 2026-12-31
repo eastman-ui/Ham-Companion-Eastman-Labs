@@ -175,9 +175,11 @@ Baofeng's firmware.
 
 ## Baofeng DM-32UV and other radios
 
-The **DM-32UV** has no Bluetooth, so the app uses its programming cable. It only reads for now.
+The **DM-32UV** has no Bluetooth, so the app uses its programming cable. It reads all three firmwares below, and writes to RadioFoundry only.
 
-Reading works on a real radio with RadioFoundry. **Baofeng's firmware and WaveX are experimental: they haven't been tried on a real radio yet.**
+Reading and writing work on a real radio with RadioFoundry. So far the writes tried there are adding an FM channel and deleting it.
+**Reading Baofeng's firmware and WaveX is experimental: they haven't been tried on a real
+radio yet.**
 
 You need the two-pin programming cable, with a CH340 or FTDI chip, and a USB-C adapter for the phone. The radio's own USB-C socket
 only charges it.
@@ -193,6 +195,22 @@ The app works out which firmware the radio runs:
 | Baofeng's own | Channels, zones and talkgroup names. Take off a programming password first |
 | [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) | Channels, zones and talkgroup names. If it has none of its own yet, the ones Baofeng's firmware left |
 | [WaveX](https://github.com/uv32-wavex/wavex-dm32) 1.4.1 or newer | Your zones, and the others the radio shows. First set **Settings > Scan & more > Cable** to **PC link** |
+
+### Writing to RadioFoundry
+
+You can add, edit, rename and delete channels in the zones the radio already has, then tap **Write**. A zone holds 80 channels.
+
+- New channels are FM, 136 to 174 and 400 to 480 MHz. They use the power set on the radio.
+- You can rename or delete a DMR channel, but not add one or change its settings.
+- The app can't add, rename or delete zones yet.
+- A channel can be in several zones. Renaming or editing it changes it in all of them. Deleting it takes it out of that zone only, and off the
+  radio once no zone has it.
+- RadioFoundry needs channels of its own first. If the app shows the ones Baofeng's firmware left, make a codeplug with RadioFoundry's editor.
+
+Before each write the app reads the radio again and saves a backup. It writes only to RadioFoundry's channel and zone lists, never to
+Baofeng's channels or the factory calibration, and reads back every part it changes. Leave the cable in until it's done.
+
+### Presets and exports
 
 You can save FM and AM channels as a preset and add them to another radio. Digital channels show their settings but can't go in a
 preset. If a read fails, turn the radio off and on and try again. The radio log on the ⋮ menu shows what the radio answered.

@@ -54,6 +54,7 @@ class ChannelPlan(val snapshot: RadioSnapshot) {
             RadioModel.Uv5rMini -> com.eastmanlabs.hamcompanion.radio.uv5rmini.miniInRange(out)
             // Ferrite keeps shortwave channels too and opens HF mode on them; receive only (outside its transmit bands).
             RadioModel.Ferrite -> out in 108.0..180.0 || out in 200.0..260.0 || out in 350.0..520.0 || mode == "AM" && out in 1.8..30.0
+            RadioModel.Dm32 -> out in 136.0..174.0 || out in 400.0..480.0
             else -> out in 108.0..180.0 || out in 200.0..260.0 || out in 350.0..520.0
         }
         return if (ok) null else "Out of ${snapshot.model.label} range"
@@ -115,6 +116,7 @@ class ChannelPlan(val snapshot: RadioSnapshot) {
         blocker(Channel(name, s))?.let { error(it) }
         val note = noteFor(s)
         val base = planned[group to slot]?.after ?: before
+        if (snapshot.model == RadioModel.Dm32 && base.digitalText.isNotEmpty()) error("The app can rename or delete a digital channel, but not change its settings yet.")
         val after = (if (base.isEmpty) before.cleared(slot) else base).withStation(s, name.trim(), txDisable = note != null, slot = slot)
         val old = planned[group to slot]
         planned[group to slot] = old?.copy(after = after, note = note) ?: SlotChange(group, slot, before, after, note, null)
