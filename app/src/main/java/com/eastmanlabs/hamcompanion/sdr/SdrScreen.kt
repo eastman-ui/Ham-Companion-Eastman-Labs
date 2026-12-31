@@ -1,24 +1,19 @@
 package com.eastmanlabs.hamcompanion.sdr
 
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.hardware.usb.UsbManager
-import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,10 +23,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,8 +81,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -105,16 +97,13 @@ import com.eastmanlabs.hamcompanion.station.StationQueries
 import com.eastmanlabs.hamcompanion.station.airportType
 import com.eastmanlabs.hamcompanion.ui.Group
 import com.eastmanlabs.hamcompanion.ui.GroupLabel
-import com.eastmanlabs.hamcompanion.js8.JS8_SDR
 import com.eastmanlabs.hamcompanion.js8.Js8Panel
 import com.eastmanlabs.hamcompanion.js8.isJs8
 import com.eastmanlabs.hamcompanion.ui.GroupRow
 import com.eastmanlabs.hamcompanion.ui.InfoButton
 import com.eastmanlabs.hamcompanion.ui.LargeTitle
 import com.eastmanlabs.hamcompanion.ui.OutlinedButton
-import com.eastmanlabs.hamcompanion.ui.PrimaryButton
 import com.eastmanlabs.hamcompanion.ui.Segmented
-import com.eastmanlabs.hamcompanion.ui.Tag
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import java.util.Locale
@@ -126,7 +115,6 @@ import kotlin.math.roundToLong
 internal const val RECEIVER_TESTED = "Listening, APRS and aircraft on 1090 MHz work with a real receiver, a NooElec plugged into a phone. The other tools are still experimental."
 internal const val TRIED = "Tested with a real receiver, a NooElec plugged into a phone."
 internal const val UNTESTED = "Experimental: not yet tested with a real SDR receiver."
-private const val REPORT_URL = "https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues"
 
 private const val ABOUT = "$RECEIVER_TESTED They have only run with simulated signals, so they may not work. Receivers on the network haven't been tried with a real one either.\n\n" +
     "Listens with a USB receiver (RTL-SDR), such as a NooElec NESDR. It can't transmit.\n\n" +
@@ -152,7 +140,7 @@ internal fun tapped(hz: Long, x: Float, step: Int): Long = ((hz + ((x - 0.5) * 2
 
 /** Listen → Receiver. Opening another page stops it, so aircraft and APRS can have the receiver; locking the phone doesn't. [onAircraft] gets whether one is plugged in. */
 @Composable
-fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>?, onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onAprs: () -> Unit, onSatellites: () -> Unit) {
+fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>?, onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onSatellites: () -> Unit) {
     val vm: SdrViewModel = viewModel()
     val activity = LocalActivity.current
     val owner = LocalLifecycleOwner.current
@@ -173,13 +161,13 @@ fun ReceiverScreen(queries: StationQueries, location: () -> Pair<Double, Double>
             askToNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    ReceiverPage(vm.radio, queries, location, vm::stop, vm::takeSound, vm::connectUsb, onAircraft, onShips, onBalloons, onAprs, onSatellites)
+    ReceiverPage(vm.radio, queries, location, vm::stop, vm::takeSound, vm::connectUsb, onAircraft, onShips, onBalloons, onSatellites)
 }
 
 @Composable
 internal fun ReceiverPage(
     radio: SdrRadio, queries: StationQueries, location: () -> Pair<Double, Double>?, onStop: () -> Unit, onSound: () -> Unit, onUsb: () -> Unit,
-    onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onAprs: () -> Unit, onSatellites: () -> Unit = {},
+    onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onSatellites: () -> Unit = {},
 ) {
     val view = LocalView.current
     DisposableEffect(radio.link) { view.keepScreenOn = radio.link == SdrLink.On; onDispose { view.keepScreenOn = false } }
@@ -189,62 +177,11 @@ internal fun ReceiverPage(
             if (radio.link == SdrLink.On) TextButton(onClick = onStop) { Text("Stop") }
         }
         Text(when (radio.link) { SdrLink.Off -> "Not connected"; SdrLink.Connecting -> "Connecting…"; SdrLink.On -> "Connected · ${radio.tuner?.name}" }, color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(key(radio.link == SdrLink.On) { rememberScrollState() })) { // each starts at its top
             radio.following?.let { com.eastmanlabs.hamcompanion.sat.FollowCard(it, radio.link == SdrLink.On, radio::stopFollowing) }
-            if (radio.link == SdrLink.On) Listening(radio, queries, location, onSound) else Connect(radio, onUsb, onAircraft, onShips, onBalloons, onAprs, onSatellites)
+            if (radio.link == SdrLink.On) Listening(radio, queries, location, onSound) else ListenHome(radio, onUsb, onAircraft, onShips, onBalloons, onSatellites)
         }
     }
-}
-
-@Composable
-private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) -> Unit, onShips: () -> Unit, onBalloons: () -> Unit, onAprs: () -> Unit, onSatellites: () -> Unit) {
-    val ctx = LocalContext.current
-    val plugged = pluggedName()
-    var address by rememberSaveable { mutableStateOf(radio.host) }
-    var getDriver by rememberSaveable { mutableStateOf(false) }
-    val driver = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) radio.connectDriver()
-        else radio.error = r.data?.getStringExtra("detailed_exception_message")?.let { "The SDR driver says: ${it.take(200)}" } ?: "The SDR driver didn't start. Check that the receiver is plugged in."
-    }
-    val idle = radio.link == SdrLink.Off
-    Text(RECEIVER_TESTED, color = HamColors.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-    TextButton(onClick = {
-        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPORT_URL))) }
-        catch (_: ActivityNotFoundException) { radio.error = "Couldn't open a browser. Reports go to $REPORT_URL" }
-    }) { Text("Tried it? Tell us how it went") }
-    radio.error?.let { Text(it, color = HamColors.Amber, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp)) }
-    GroupLabel("Plugged into this phone")
-    Text(plugged?.let { "Found $it" } ?: "Plug in the receiver with a USB-C adapter.", color = if (plugged != null) HamColors.Green else HamColors.Secondary, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
-    PrimaryButton("Start listening", enabled = idle && plugged != null, onClick = onUsb)
-    OutlinedButton(enabled = idle, modifier = Modifier.padding(top = 8.dp), onClick = {
-        radio.error = null
-        try { driver.launch(driverIntent(radio.hz - SDR_OFFSET)) } catch (_: ActivityNotFoundException) { getDriver = true }
-    }) { Text("Use the SDR driver app") }
-    GroupLabel("On the network")
-    OutlinedTextField(address, { address = it }, label = { Text("Address of the computer running rtl_tcp") }, placeholder = { Text("192.168.1.20") }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-    if (radio.link == SdrLink.Connecting) OutlinedButton(onClick = radio::stop, modifier = Modifier.padding(top = 8.dp)) { Text("Cancel") }
-    else OutlinedButton(onClick = { radio.connectNetwork(address) }, enabled = address.isNotBlank(), modifier = Modifier.padding(top = 8.dp)) { Text("Connect to network receiver") }
-    GroupLabel("Also from this receiver")
-    val ft8 = isFt8(radio.hz, radio.mode)
-    Group {
-        GroupRow("FT8 stations", sub = if (ft8) "Ready. It starts on FT8 when you connect above" else "Who's on the air, how far away, on a map", first = true, onClick = { radio.pickBand(SdrBand.Ft8) })
-        GroupRow("JS8 messages", sub = if (isJs8(radio.hz, radio.mode)) "Ready. It starts on JS8 when you connect above" else "Short typed messages between stations", onClick = { radio.tune(JS8_SDR.first { it.first == "10 m" }.second, SdrMode.Ssb) })
-        GroupRow("Pictures (SSTV)", sub = if (isSstv(radio.hz)) "Ready. It starts on ${mhzText(radio.hz)} MHz when you connect above" else "Photos that hams and the space station send by radio", onClick = { radio.pickBand(SdrBand.Pictures) })
-        GroupRow("Aircraft on the map", sub = "Planes your own receiver hears on 1090 and 978 MHz", onClick = { onAircraft(plugged != null) })
-        GroupRow("Ships on the map", sub = "Boats and ships near water, on 162 MHz", onClick = onShips)
-        GroupRow("Weather balloons on the map", sub = "They fly twice a day. It finds them on 400 to 406 MHz", onClick = onBalloons)
-        GroupRow("Satellites", sub = "When they come over. It stays tuned as they move", onClick = onSatellites)
-        GroupRow("APRS stations", sub = "Turn on SDR there. It keeps listening with the screen off", onClick = onAprs)
-    }
-    if (getDriver) AlertDialog(onDismissRequest = { getDriver = false }, title = { Text("Get the SDR driver app") },
-        text = { Text("Most receivers work without it. If yours doesn't, install the free \"SDR driver\" app by SDRtouch, plug in the receiver, then come back here.") },
-        confirmButton = { TextButton(onClick = {
-            getDriver = false
-            try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$DRIVER_PACKAGE"))) }
-            catch (_: ActivityNotFoundException) { radio.error = "Couldn't open Google Play. Search it for \"SDR driver\"." }
-        }) { Text("Open Google Play") } },
-        dismissButton = { TextButton(onClick = { getDriver = false }) { Text("Cancel") } })
 }
 
 /** What the plugged-in receiver calls itself; follows plugging in and out. */
@@ -282,6 +219,7 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
     val step = stepAt(radio.hz, radio.mode); val here = nameAt(radio.hz, known); val band = SdrBand.at(radio.hz)
     val starred = radio.saved.any { it.hz == radio.hz }
 
+    ModeRow(radio)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(HamColors.Panel).padding(horizontal = 12.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (radio.scanning && !radio.hearing) "Scanning…" else radio.following?.sat?.name ?: here ?: band?.label ?: "MHz", color = if (radio.scanning) HamColors.Amber else HamColors.Text,
@@ -315,16 +253,6 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
         OutlinedButton(onClick = { radio.startSweep(false) }, modifier = Modifier.weight(1f)) { Text("◀ Scan", Modifier.semantics { contentDescription = "Scan down" }, maxLines = 1) }
         if (radio.scanning) OutlinedButton(onClick = radio::stopScan, modifier = Modifier.weight(1f)) { Text("Stop scan", color = HamColors.Amber, maxLines = 1) }
         OutlinedButton(onClick = { radio.startSweep(true) }, modifier = Modifier.weight(1f)) { Text("Scan ▶", Modifier.semantics { contentDescription = "Scan up" }, maxLines = 1) }
-    }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SdrBand.entries.forEach { b ->
-            val on = b == band
-            Column(Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) HamColors.Raised else HamColors.Panel)
-                .border(1.dp, if (on) HamColors.Accent else HamColors.Border, RoundedCornerShape(10.dp)).selectable(on) { radio.pickBand(b) }.padding(horizontal = 14.dp, vertical = 7.dp)) {
-                Text(b.label, color = HamColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(b.sub, color = HamColors.Secondary, fontSize = 11.sp)
-            }
-        }
     }
     Segmented(SdrMode.entries.map { it.label }, radio.mode.ordinal, { radio.pickMode(SdrMode.entries[it]) }, Modifier.padding(vertical = 8.dp))
     if (radio.mode.squelched) {

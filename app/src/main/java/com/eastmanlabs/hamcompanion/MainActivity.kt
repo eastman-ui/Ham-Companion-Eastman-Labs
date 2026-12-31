@@ -196,7 +196,7 @@ class MainActivity : ComponentActivity() {
                                 android.widget.Toast.makeText(ctx, "Added ${picks.size} in driving order. Pick a group and tap Fill group.", android.widget.Toast.LENGTH_LONG).show()
                             })
                         Section.Radio -> RadioScreen(stagingVm, programVm, aprsPrefs, db.stations(), mapVm::mapCenter, gear, here)
-                        Section.Receiver -> com.eastmanlabs.hamcompanion.sdr.ReceiverScreen(db.stations(), here, onAprs = { nav.open(Section.Aprs) }, onAircraft = { plugged ->
+                        Section.Receiver -> com.eastmanlabs.hamcompanion.sdr.ReceiverScreen(db.stations(), here, onAircraft = { plugged ->
                             com.eastmanlabs.hamcompanion.map.showOwnAircraft(ctx, plugged); mapVm.aircraft.reset(); nav.open(Section.Map)
                         }, onShips = { com.eastmanlabs.hamcompanion.map.showOwnShips(ctx); nav.open(Section.Map) }, onBalloons = { com.eastmanlabs.hamcompanion.map.showOwnBalloons(ctx); nav.open(Section.Map) }, onSatellites = { nav.open(Section.Satellites) })
                         Section.Satellites -> com.eastmanlabs.hamcompanion.sat.SatellitesPage(here, onListen = { sdrVm.radio.follow(it); nav.open(Section.Receiver) }) {

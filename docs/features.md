@@ -230,6 +230,10 @@ a pin on the map to set the location.
 
 **Listen → Receiver** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
 
+**Pick what to hear.** Each thing the receiver can do has its own button: weather, air traffic, FM radio, ham bands, APRS, FT8, JS8, pictures,
+aircraft, ships, balloons and satellites. With a receiver plugged in, one tap starts listening. An amber dot marks what is still experimental.
+The same buttons stay in a row at the top while you listen.
+
 > **Listening, APRS and aircraft on 1090 MHz work with a real receiver**, a NooElec plugged into a phone. Tools marked experimental, and receivers on the
 > network, have only run with simulated signals, so they may not work.
 > If you try it, please [tell us how it went](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues), with your receiver's name and your phone.
@@ -237,9 +241,9 @@ a pin on the map to set the location.
 - **Plugged into the phone:** needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free
   [SDR driver](https://play.google.com/store/apps/details?id=marto.rtl_tcp_andro) app.
 - **On your network:** connects to a Raspberry Pi or computer running `rtl_tcp -a 0.0.0.0`. rtl_tcp has no password, so only use it on
-  your own network. It sends about 1 GB every 8 minutes, so use Wi-Fi.
+  your own network. It sends about 1 GB every 8 minutes, so use Wi-Fi. This and the SDR driver are under **Other ways to connect**.
 - **FM, AM, SSB (upper sideband) and broadcast FM,** from 24 to 1,766 MHz on most receivers, with squelch and gain.
-- **Tune** by tapping the top or bottom of a digit, sliding the picture sideways, tapping a signal, or typing a frequency. Band buttons go back
+- **Tune** by tapping the top or bottom of a digit, sliding the picture sideways, tapping a signal, or typing a frequency. The buttons go back
   to where you last were in each band.
 - **Picture of the signals** 240 kHz to each side. The strongest are labeled, with the station's name when the app knows it.
 - **FT8 (experimental):** tap the FT8 button to decode stations on 10 m, or switch to 12 m, 6 m or 2 m. After each 15-second turn it shows who was heard, how
@@ -257,8 +261,8 @@ a pin on the map to set the location.
 **Locking the phone or opening another app** doesn't stop the sound. A notification shows the frequency and has a **Stop** button. The phone
 keeps working with the screen off, so this uses more battery. Tried with a NooElec receiver on one phone, locked for two minutes.
 
-Opening another page in Ham Companion stops listening, because only one of them can use the receiver at a time. The same receiver can also show [aircraft, ships and weather balloons on the map](#map) and [APRS stations](#aprs):
-they are listed on the page before you connect.
+Opening another page in Ham Companion stops listening, because only one of them can use the receiver at a time. The same receiver can also show [aircraft, ships and weather balloons on the map](#map), which
+have buttons on the page before you connect, and [APRS stations](#aprs) from **Messages → APRS**.
 
 ## Satellites (experimental)
 
