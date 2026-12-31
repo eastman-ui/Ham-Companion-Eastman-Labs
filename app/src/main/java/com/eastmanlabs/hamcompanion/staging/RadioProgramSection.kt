@@ -351,8 +351,8 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         RadioMenu(radios, current, idle, onPick = { r -> if (r.id != current?.id) use { saved.select(r.id) } }, onAdd = { adding = true }, onRename = { renaming = true },
             onForget = { forgetting = true }, modifier = Modifier.weight(1f))
-        com.eastmanlabs.hamcompanion.ui.BatteryBadge(health?.batteryPercent)
-        com.eastmanlabs.hamcompanion.ui.SignalBars(health?.rssi)
+        if (!isDm) com.eastmanlabs.hamcompanion.ui.BatteryBadge(health?.batteryPercent)
+        if (!isDm) com.eastmanlabs.hamcompanion.ui.SignalBars(health?.rssi)
         androidx.compose.material3.FilledTonalButton(onClick = { if (current == null) adding = true else withRadio { prog.read(it) } }, enabled = idle,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             modifier = Modifier.heightIn(min = 32.dp)) { Text(if (current == null) "Add radio" else "Read", fontSize = 13.sp) }
