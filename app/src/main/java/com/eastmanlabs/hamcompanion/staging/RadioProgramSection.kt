@@ -80,7 +80,7 @@ private fun label(c: RadioChannel): String {
 /** "+5 · 118.8" style offset and transmit tone for a channel on the radio. */
 internal fun offsetTone(c: RadioChannel): String {
     val off = if (c.txHz == 0L || c.txHz == c.rxHz) "" else "%+.${if ((c.txHz - c.rxHz) % 100_000 == 0L) 1 else 3}f".format(Locale.US, (c.txHz - c.rxHz) / 1e6).replace("-", "−")
-    return listOf(off, c.toneText, c.digitalText).filter { it.isNotEmpty() }.joinToString(" · ")
+    return listOf(off, c.toneText).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 /** The channel number the radio itself shows: the Mini counts 1 to 999, the others start again in each group. */
@@ -612,12 +612,15 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
                 val number = channelNumber(s.model, g.index, slot)
                 Text("$number", Modifier.width(if (number >= 100) 32.dp else 24.dp), color = HamColors.Secondary, fontSize = 13.sp)
                 if (shown.isEmpty) Text("· empty ·", color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                else {
-                    Text(shown.nameText.ifEmpty { "(no name)" }, fontSize = 14.sp, fontWeight = if (change != null) FontWeight.Bold else FontWeight.Normal,
-                        color = if (change != null) HamColors.Green else HamColors.Text, maxLines = 1, modifier = Modifier.width(96.dp))
-                    Text(freqLabel(shown.rxHz / 1e6), color = HamColors.Text, fontSize = 13.sp, maxLines = 1)
-                    Text(offsetTone(shown), color = HamColors.Secondary, fontSize = 12.sp, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                else Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(shown.nameText.ifEmpty { "(no name)" }, fontSize = 14.sp, fontWeight = if (change != null) FontWeight.Bold else FontWeight.Normal,
+                            color = if (change != null) HamColors.Green else HamColors.Text, maxLines = 2, modifier = Modifier.width(96.dp))
+                        Text(freqLabel(shown.rxHz / 1e6), color = HamColors.Text, fontSize = 13.sp, maxLines = 1)
+                        Text(offsetTone(shown), color = HamColors.Secondary, fontSize = 12.sp, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    }
+                    if (shown.digitalText.isNotEmpty()) Text(shown.digitalText, color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 104.dp))
                 }
                 // Undo goes under the tag: beside it, a narrow phone has no room left for either.
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
