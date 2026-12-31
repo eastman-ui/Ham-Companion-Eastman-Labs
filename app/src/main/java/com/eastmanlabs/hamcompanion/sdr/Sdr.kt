@@ -58,6 +58,7 @@ enum class SdrBand(val label: String, val sub: String, val range: LongRange, val
     Fm("FM radio", "88–108", 87_500_000L..108_000_000L, 100_100_000),
     Aprs("APRS", "144.39", APRS_HZ - 5_000..APRS_HZ + 5_000, APRS_HZ),
     Ft8("FT8", "28.074", 28_074_000L..28_074_000L, 28_074_000),
+    Pictures("Pictures", "28.680", 28_680_000L..28_680_000L, 28_680_000),
     TenMeters("10 m", "28–29.7", 28_000_000L..29_700_000L, 28_400_000),
     SixMeters("6 m", "50–54", 50_000_000L..54_000_000L, 50_125_000),
     TwoMeters("2 m", "144–148", 144_000_000L..148_000_000L, 146_520_000),
@@ -184,7 +185,7 @@ internal fun sweepStep(hz: Long, m: SdrMode) = if (m == SdrMode.Broadcast) 200_0
  * Voice channels and the band's sideband part are swept apart, because steady tones in the sideband part would stop it.
  */
 internal fun sweepRange(hz: Long): LongRange {
-    var r = SdrBand.entries.firstOrNull { it != SdrBand.Ft8 && it != SdrBand.Aprs && hz in it.range }?.range ?: (hz / 1_000_000 * 1_000_000).let { it - 1_000_000..it + 2_000_000 }
+    var r = SdrBand.entries.firstOrNull { it != SdrBand.Ft8 && it != SdrBand.Pictures && it != SdrBand.Aprs && hz in it.range }?.range ?: (hz / 1_000_000 * 1_000_000).let { it - 1_000_000..it + 2_000_000 }
     if (modeFor(hz) == SdrMode.Broadcast) return 87_700_000L..107_900_000L
     for (s in SIDEBAND) r = when { hz in s -> maxOf(r.first, s.first)..minOf(r.last, s.last); s.last in r && s.last < hz -> s.last + 5_000..r.last; s.first in r && s.first > hz -> r.first..s.first - 5_000; else -> r }
     return r
@@ -318,6 +319,12 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     var following by mutableStateOf<com.eastmanlabs.hamcompanion.sat.SatFollow?>(null); private set
     var shift by mutableIntStateOf(0); private set
 
+    /** The picture coming in now, if any, and a count that goes up as it grows. */
+    var picture by mutableStateOf<SstvPicture?>(null); private set
+    var pictureRows by mutableIntStateOf(0); private set
+    /** Keeps the pictures heard. */
+    var pictures: SstvStore? = null
+
     /** Gets the sound where people use JS8. */
     var js8: Js8Listener? = null
 
@@ -336,8 +343,13 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
         val at = hz; HeardPacket.of(f, at)?.let { packets = (listOf(it) + packets).take(20) }; onPacket(f, at)
     }
     private val turns = ft8Receiver { l, at -> ft8 = ft8Stations(ft8, l, at); ft8Last = l.size; ft8Turns++ }
-    init { dsp.plain = decoder::process; dsp.sideband = { x, n -> if (isFt8(hz, SdrMode.Ssb)) turns.process(x, n) else if (isJs8(hz, SdrMode.Ssb)) js8?.process(x, n) } }
-    private fun clearFt8() { turns.reset(); js8?.clear(); ft8 = emptyList(); ft8Turns = 0; ft8Last = 0 }
+    // Pictures are looked for everywhere, because they can be sent on any voice frequency.
+    private val sstv = SstvReceiver({ picture = it; pictureRows = it.rows }, { picture = null; pictures?.add(it, hz) })
+    init {
+        dsp.plain = { x, n -> decoder.process(x, n); sstv.process(x, n) }
+        dsp.sideband = { x, n -> if (isFt8(hz, SdrMode.Ssb)) turns.process(x, n) else if (isJs8(hz, SdrMode.Ssb)) js8?.process(x, n) else sstv.process(x, n) }
+    }
+    private fun clearHeard() { sstv.reset(); picture = null; turns.reset(); js8?.clear(); ft8 = emptyList(); ft8Turns = 0; ft8Last = 0 }
 
     private fun save(block: SharedPreferences.Editor.() -> Unit) = prefs.edit().apply(block).apply()
     private fun send(c: SdrSource.() -> Unit) { commands.trySend(c) }
@@ -366,7 +378,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
     private val retune: SdrSource.() -> Unit = { val f = hz + shift - SDR_OFFSET; if (f != sentHz) { sentHz = f; frequency(f) } }
 
     @Synchronized private fun go(to: Long, m: SdrMode) {
-        waterfall.shift(to - hz); if (to != hz) clearFt8()
+        waterfall.shift(to - hz); if (to != hz) clearHeard()
         hz = to; if (sweep == null) dial = to; pickMode(m); save { putLong("hz", to); SdrBand.at(to)?.let { putLong("at:${it.name}", to) } }
         send(retune)
     }
@@ -400,7 +412,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
         return s.heard
     }
 
-    fun pickMode(m: SdrMode) { mode = m; dsp.mode = m; dsp.squelchDb = squelchFor(m); save { putString("mode", m.name) } }
+    fun pickMode(m: SdrMode) { if (m != mode) { sstv.reset(); picture = null }; mode = m; dsp.mode = m; dsp.squelchDb = squelchFor(m); save { putString("mode", m.name) } }
     fun pickSquelch(db: Float) { squelch = db; dsp.squelchDb = squelchFor(mode); save { putFloat("squelch", db) } }
     private fun squelchFor(m: SdrMode) = if (m.squelched) squelch else 0f
     fun pickGain(step: Int?) { gain = step; save { putInt("gain", step ?: -1) }; send { gain(step) } }
@@ -427,7 +439,7 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
                     if (hz !in r.tuner.range) { following = null; shift = 0; hz = 162_550_000; dial = hz; mode = SdrMode.Fm }
                     if ((gain ?: 0) >= maxOf(r.tuner.gains, 1)) gain = null
                     r.sampleRate(SDR_RATE); r.correction(ppm); r.gain(gain); keepUp(System.currentTimeMillis()); sentHz = hz + shift - SDR_OFFSET; r.frequency(sentHz)
-                    dsp.mode = mode; dsp.squelchDb = squelchFor(mode); waterfall.clear(); clearFt8()
+                    dsp.mode = mode; dsp.squelchDb = squelchFor(mode); waterfall.clear(); clearHeard()
                     val mine = commands
                     sender = thread(name = "sdr-commands") {
                         try { kotlinx.coroutines.runBlocking { for (c in mine) r.c() } } catch (_: InterruptedException) {} catch (e: Exception) { failed = e; r.cancel() }
@@ -449,12 +461,12 @@ class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> Sd
             } catch (e: Exception) { if (run == me) error = problem(failed ?: e, at) }
             finally {
                 sender?.interrupt(); out?.close()
-                synchronized(this) { if (run == me) { radio = null; link = SdrLink.Off } }
+                synchronized(this) { if (run == me) { radio = null; link = SdrLink.Off; picture = null } }
             }
         }
     }
 
-    fun stop() { synchronized(this) { run++; radio?.cancel(); radio = null; link = SdrLink.Off; stopScan(); signals = emptyList() } }
+    fun stop() { synchronized(this) { run++; radio?.cancel(); radio = null; link = SdrLink.Off; stopScan(); signals = emptyList(); picture = null } }
 }
 
 /** A failed connection in plain words. */
@@ -474,7 +486,7 @@ class SdrViewModel(app: Application) : AndroidViewModel(app) {
     val radio = SdrRadio(app.getSharedPreferences("sdr", Context.MODE_PRIVATE), onPacket = { f, hz ->
         if (kotlin.math.abs(hz - APRS_HZ) <= 5_000) decodeAx25(f)?.let { p -> viewModelScope.launch(Dispatchers.IO) { AprsRepository.of(app).ingest(p) } }
     })
-    init { radio.js8 = Js8Listener({ Js8WordList.of(app) }) }
+    init { radio.js8 = Js8Listener({ Js8WordList.of(app) }); radio.pictures = SstvStore.of(app) }
     private val audio = app.getSystemService(AudioManager::class.java)
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())

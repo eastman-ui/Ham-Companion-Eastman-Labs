@@ -244,6 +244,9 @@ a pin on the map to set the location.
   strong, their grid square and distance, and **All stations and map** draws them on a map. It only listens. It needs an antenna that works on
   the band, and the phone's clock right to about a second. 20 m and 40 m are below what most RTL-SDR receivers can tune.
   **Not yet tested with a real SDR receiver**, only with simulated signals.
+- **Pictures (experimental):** draws SSTV pictures as they come in, from hams on 10 m or from the space station during its events. It knows Robot 36 and 72, Martin,
+  Scottie and PD by itself, straightens them, and joins one that has already started. The last 100 stay on the phone, to share or save to your gallery.
+  It looks for pictures on every FM and sideband frequency you listen to. **Not yet tested with a real SDR receiver**, only with simulated signals.
 - **Scan** up or down the band you're in (on ham bands, the FM voice part or the sideband part). It checks every channel, stops on the first station it hears, and moves on when that one goes quiet.
   A broadcast station never does, so press Scan again for the next one.
 - **Stations** lists your saved frequencies, NOAA weather channels, and airports and FM repeaters within 50 miles. **Scan** there goes
@@ -265,6 +268,8 @@ get. Passes that stay below 10° are left out. Tap one for its path over the sky
   as the satellite rises, and step through them. On 2 m, one channel is enough.
 - **Listen-only channels can't transmit,** such as the space station's 145.800 MHz.
 - The space station's packets on 145.825 MHz show on the Receiver page.
+- **Pictures from the space station** draw themselves on the Receiver page. They are sent only during events, a few times a year, which [ARISS](https://www.ariss.org/)
+  announces. In 2026 they were on 437.550 MHz, and before that on 145.800 MHz.
 
 Transmitting needs a ham license. Satellites are switched on and off, so check the [AMSAT status page](https://www.amsat.org/status/) before a pass.
 

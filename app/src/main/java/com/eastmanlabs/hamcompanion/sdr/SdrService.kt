@@ -25,6 +25,7 @@ internal fun listeningText(r: SdrRadio): Pair<String, String> {
     val title = if (r.scanning && !r.hearing) "Scanning" else "Listening · ${mhzText(r.hz)} MHz"
     val under = when {
         r.muted -> "Muted while another app uses the sound"
+        r.picture != null -> "Picture coming in"
         com.eastmanlabs.hamcompanion.js8.isJs8(r.hz, r.mode) -> "JS8 · ${r.js8?.messages?.size ?: 0} messages"
         isFt8(r.hz, r.mode) -> "FT8 · ${r.ft8.size} heard"
         r.following != null -> r.following?.title.orEmpty()
