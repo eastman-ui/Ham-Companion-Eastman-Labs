@@ -17,7 +17,7 @@ private suspend fun <T> quietly(block: suspend () -> T?): T? =
  * Every [intervalMs] while connected (and right after connecting), reads battery and signal into [out].
  * Skips while channel programming owns the radio; null when disconnected.
  */
-suspend fun pollRadioHealth(link: RadioLink, busy: StateFlow<String?>, out: MutableStateFlow<RadioHealth?>, intervalMs: Long = 30_000) {
+suspend fun pollRadioHealth(link: RadioLink, busy: StateFlow<String?>, out: MutableStateFlow<RadioHealth?>, intervalMs: Long = 10_000) {
     while (true) {
         if (link.connectionState.value != LinkState.Connected) out.value = null
         else if (busy.value == null) {

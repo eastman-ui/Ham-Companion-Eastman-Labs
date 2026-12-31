@@ -24,6 +24,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -101,8 +104,50 @@ internal fun backupLabel(f: File, nameOf: (String) -> String? = { null }): Strin
 /** The "On the radio" half of the Radio tab: read, plan by slot, review & write, backups. */
 fun LazyListScope.radioSection(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     item { RadioHeader(prog, prefs) }
-    item { GroupSlots(prog, prefs) }
+    item { if (prog.reachable.collectAsStateWithLifecycle().value) GroupSlots(prog, prefs) }
     item { Backups(prog) }
+}
+
+/** While this page is open and the radio has been read, checks that it's still there. Listens or stays connected; never transmits. */
+@Composable
+internal fun WatchRadio(prog: RadioProgramViewModel, prefs: ListenPrefs) {
+    val ctx = LocalContext.current.applicationContext
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val read = prog.snapshot.collectAsStateWithLifecycle().value != null
+    val model by prog.radioModel.collectAsStateWithLifecycle()
+    val radio by SavedRadios.version.collectAsStateWithLifecycle() // another radio may be the same kind
+    androidx.compose.runtime.LaunchedEffect(read, model, radio) {
+        if (!read) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { watchRadio(ctx, prog, prefs, model) }
+    }
+}
+
+private suspend fun watchRadio(ctx: android.content.Context, prog: RadioProgramViewModel, prefs: ListenPrefs, model: RadioModel) {
+    val busy = com.eastmanlabs.hamcompanion.radio.Radio.busy
+    suspend fun listenFor(address: String, services: Set<java.util.UUID>, health: kotlinx.coroutines.flow.MutableStateFlow<com.eastmanlabs.hamcompanion.radio.RadioHealth?>) = kotlinx.coroutines.coroutineScope {
+        val aprs = com.eastmanlabs.hamcompanion.radio.Radio.aprsLink(ctx)
+        // An old battery reading would look like the radio is still on.
+        launch { prog.reachable.collect { if (!it) health.value = null } }
+        com.eastmanlabs.hamcompanion.radio.watchAdverts(com.eastmanlabs.hamcompanion.radio.advertsOf(ctx, address, services),
+            held = { busy.value != null || prog.working.value || aprs.connectionState.value == com.eastmanlabs.hamcompanion.radio.LinkState.Connected }, prog.reachable) { dbm ->
+            health.update { com.eastmanlabs.hamcompanion.radio.RadioHealth(it?.batteryPercent, dbm) }
+        }
+    }
+    when (model) {
+        RadioModel.Rt950 -> prefs.rt950Address?.let { listenFor(it, emptySet(), com.eastmanlabs.hamcompanion.radio.rt950.Rt950Health.last) }
+        RadioModel.Uv5rMini -> prefs.miniAddress?.let { listenFor(it, com.eastmanlabs.hamcompanion.radio.uv5rmini.miniServices(it), com.eastmanlabs.hamcompanion.radio.uv5rmini.MiniHealth.last) }
+        RadioModel.Dm32 -> com.eastmanlabs.hamcompanion.radio.watchCable(prog.reachable) { com.eastmanlabs.hamcompanion.radio.dm32.pluggedCable(ctx) != null }
+        else -> prefs.radioAddress?.let { address ->
+            val link = com.eastmanlabs.hamcompanion.radio.Radio.link(ctx)
+            com.eastmanlabs.hamcompanion.radio.Radio.watching = true
+            try {
+                com.eastmanlabs.hamcompanion.radio.watchLink(link, address, combine(busy, prog.working) { b, w -> b == null && !w }, prog.reachable)
+            } finally {
+                com.eastmanlabs.hamcompanion.radio.Radio.watching = false
+                if (!prefs.radioOn && busy.value == null && !prog.working.value) link.close()
+            }
+        }
+    }
 }
 
 private fun savedAs(saved: SavedRadios, address: String) = saved.nameOf(address)?.let { " · saved as $it" }.orEmpty()
@@ -298,6 +343,7 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     val progress by prog.progress.collectAsStateWithLifecycle()
     val message by prog.message.collectAsStateWithLifecycle()
     val idle = busy == null && !working
+    val reachable by prog.reachable.collectAsStateWithLifecycle()
     val model by prog.radioModel.collectAsStateWithLifecycle()
     val isRt = model == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950
     val isMini = model == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini
@@ -375,9 +421,18 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     }
     // Selectable so a radio error (which may include raw bytes) can be copied.
     message?.let { SelectionContainer { Text(it, color = HamColors.Amber, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) } }
-    ReviewAndWrite(prog, withRadio)
+    if (reachable) ReviewAndWrite(prog, withRadio) else NotAnswering(prog, isDm)
     }
-    if (isRt && snap?.model == com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite) TuneCard(prog, prefs, idle)
+    if (reachable && isRt && snap?.model == com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite) TuneCard(prog, prefs, idle)
+}
+
+/** Stands in for the channels while the radio doesn't answer. */
+@Composable
+private fun NotAnswering(prog: RadioProgramViewModel, cable: Boolean) {
+    val changes by prog.changes.collectAsStateWithLifecycle()
+    Text(if (cable) "The programming cable is unplugged. The channels come back when you plug it in."
+        else "The radio isn't answering. It may be off, out of range, or have its Bluetooth off. The channels come back when it answers.", color = HamColors.Amber, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
+    if (changes.isNotEmpty()) Text("Your ${counted(changes.size, "unwritten change")} ${if (changes.size == 1) "is" else "are"} kept.", color = HamColors.Secondary, fontSize = 12.sp)
 }
 
 /** The radio in use by name; tapping it lists the others. */

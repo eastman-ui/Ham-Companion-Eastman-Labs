@@ -230,6 +230,20 @@ The radio you pick is also the one APRS, Winlink and the packet terminal use. Ba
 **Two UV-5R Minis with HRL firmware:** the app finds these for APRS by a Bluetooth name they all share, not by which one you picked. Turn on only one
 at a time when you use APRS, Winlink or packet. Reading and writing channels isn't affected.
 
+## Is the radio still on?
+
+After you read a radio, the Radio tab keeps checking that it's there. If it stops answering, the app hides its channels and
+says so. Changes you haven't written are kept, and everything comes back when the radio does.
+
+| Radio | How the app checks | Battery |
+|---|---|---|
+| UV-Pro | Stays connected while the Radio tab is open | About every 10 seconds |
+| RT-950 Pro | Listens for its Bluetooth signal | When you read it |
+| UV-5R Mini | Listens for its Bluetooth signal | Not reported |
+| DM-32UV | Whether the cable is plugged into the phone, not whether the radio is on | Not reported |
+
+It takes up to about 15 seconds to notice. None of this transmits. **This is experimental: it hasn't been tried on real radios yet.**
+
 ## Channel limits
 
 How many channels the app can put on each radio:

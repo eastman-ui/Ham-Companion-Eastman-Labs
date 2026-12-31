@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                 val programVm = viewModel {
                     com.eastmanlabs.hamcompanion.staging.RadioProgramViewModel(
                         com.eastmanlabs.hamcompanion.radio.Radio.link(ctx), com.eastmanlabs.hamcompanion.radio.RadioFiles(java.io.File(ctx.filesDir, "radio")),
-                        stagingVm, com.eastmanlabs.hamcompanion.radio.Radio.busy, keepLinkOpen = { aprsPrefs.radioOn },
+                        stagingVm, com.eastmanlabs.hamcompanion.radio.Radio.busy, keepLinkOpen = { aprsPrefs.radioOn || com.eastmanlabs.hamcompanion.radio.Radio.watching },
                         model = kotlinx.coroutines.flow.MutableStateFlow(aprsPrefs.radioModel),
                         rt950 = { a, askPin ->
                             val app = ctx.applicationContext
