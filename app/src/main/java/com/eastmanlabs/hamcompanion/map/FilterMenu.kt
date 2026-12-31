@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SmallFloatingActionButton
@@ -67,7 +68,7 @@ fun FilterMenuButton(
     onKinds: (Set<StationKind>) -> Unit, onBand: (Band) -> Unit, modes: Set<VoiceMode> = REPEATER_MODES, onMode: (VoiceMode) -> Unit = {},
     topo: Boolean? = null, onTopo: () -> Unit = {}, hills: Boolean? = null, onHills: () -> Unit = {}, radar: Boolean? = null, onRadar: () -> Unit = {},
     aircraft: Boolean? = null, onAircraft: () -> Unit = {}, ships: Boolean? = null, onShips: () -> Unit = {}, balloons: Boolean? = null, onBalloons: () -> Unit = {}, drones: Boolean? = null, onDrones: () -> Unit = {},
-    favorites: Boolean? = null, onFavorites: () -> Unit = {}, parkSpots: Boolean? = null, onParkSpots: () -> Unit = {},
+    favorites: Boolean? = null, onFavorites: () -> Unit = {}, parkSpots: Boolean? = null, onParkSpots: () -> Unit = {}, alerts: Boolean? = null, onAlerts: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -98,7 +99,7 @@ fun FilterMenuButton(
                 }
                 }
                 val layers = listOfNotNull(
-                    radar?.let { Layer("Weather radar", Icons.Filled.Radar, it, onRadar) }, aircraft?.let { Layer("Aircraft", null, it, onAircraft, MovingKind.Aircraft) },
+                    radar?.let { Layer("Weather radar", Icons.Filled.Radar, it, onRadar) }, alerts?.let { Layer("Weather alerts", Icons.Filled.Warning, it, onAlerts) }, aircraft?.let { Layer("Aircraft", null, it, onAircraft, MovingKind.Aircraft) },
                     ships?.let { Layer("Ships (SDR)", null, it, onShips, MovingKind.Ship) }, balloons?.let { Layer("Weather balloons", null, it, onBalloons, MovingKind.Balloon) },
                     parkSpots?.let { Layer("Parks on the air", Icons.Filled.Park, it, onParkSpots) },
                     drones?.let { Layer("Drones", null, it, onDrones, MovingKind.Drone) }, topo?.let { Layer("Topo map", Icons.Filled.Terrain, it, onTopo) }, hills?.let { Layer("Shaded hills", Icons.Filled.Landscape, it, onHills) })

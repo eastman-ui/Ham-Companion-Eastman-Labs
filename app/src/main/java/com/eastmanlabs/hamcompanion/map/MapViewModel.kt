@@ -194,6 +194,7 @@ class MapViewModel(
     val shipReceiver = com.eastmanlabs.hamcompanion.sdr.ShipReceiver()
     val drones = DroneState()
     val parkSpots = ParkSpotsState()
+    val weatherAlerts = WeatherAlertState()
     val balloons = BalloonState()
     val sondeHub = SondeHub()
     val balloonReceiver = com.eastmanlabs.hamcompanion.sdr.BalloonReceiver()
