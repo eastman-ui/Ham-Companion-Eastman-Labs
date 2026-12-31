@@ -27,7 +27,7 @@ enum class Section(val tab: Tab, val label: String) {
     Aprs(Tab.Messages, "APRS"), Winlink(Tab.Messages, "Winlink"), Packet(Tab.Messages, "Packet"), Js8(Tab.Messages, "JS8"),
     Radio(Tab.Radio, "Radio"),
     Receiver(Tab.Listen, "Receiver"), Satellites(Tab.Listen, "Satellites"), Hf(Tab.Listen, "HF conditions"),
-    Lookup(Tab.Log, "Lookup"), Contacts(Tab.Log, "Contacts"), Activate(Tab.Log, "Activate"),
+    Lookup(Tab.Log, "Lookup"), Contacts(Tab.Log, "Contacts"), Activate(Tab.Log, "Activate"), Nets(Tab.Log, "Nets"),
 }
 
 /** The sections to offer in [tab]. The packet terminal doesn't work with the RT-950. */

@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         MapLibre.getInstance(this)
         com.eastmanlabs.hamcompanion.aprs.AprsService.sync(this) // resume listening after a reboot or Stop-less kill
         com.eastmanlabs.hamcompanion.atak.AtakShare.sync(this)
+        com.eastmanlabs.hamcompanion.nets.NetReminders.schedule(this)
         enableEdgeToEdge(SystemBarStyle.dark(0xFF0D1117.toInt()), SystemBarStyle.dark(0xFF0D1117.toInt()))
         val db = StationDb.get(this)
         val stationRepo = StationRepository(db.stations(), filesDir)
@@ -233,6 +234,8 @@ class MainActivity : ComponentActivity() {
                             else com.eastmanlabs.hamcompanion.radio.Radio.link(ctx).takeIf { it.connectionState.value == com.eastmanlabs.hamcompanion.radio.LinkState.Connected }
                                 ?.currentRxMhz()
                         }
+                        Section.Nets -> com.eastmanlabs.hamcompanion.nets.NetsPage(remember { com.eastmanlabs.hamcompanion.nets.NetPrefs(ctx) }, who = { callsigns.lookup(it)?.name },
+                            onContacts = { l -> callLog.addAll(l); nav.open(Section.Contacts) }, onChanged = { com.eastmanlabs.hamcompanion.nets.NetReminders.schedule(ctx) })
                         Section.Hf -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp)) {
                             com.eastmanlabs.hamcompanion.hf.HfConditionsPage()
                         }

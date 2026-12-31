@@ -67,6 +67,7 @@ private val MOVES: Map<String, Map<String, (Any) -> Boolean>> = mapOf(
         "ssid" to whole(1..15), "paclen" to whole(64..255), "maxframe" to whole(1..7), "retries" to whole(1..20),
         "routes" to { it is String },
     ),
+    "nets" to mapOf("list" to { it is String }),
     "sdr" to mapOf("saved" to { it is String }),
     "winlink" to mapOf("connectVia" to { it == "internet" || it == "radio" }),
 )
