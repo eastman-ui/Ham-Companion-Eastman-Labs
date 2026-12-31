@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Repeaters and HF</string>
+    <string name="widget_about">The nearest repeaters, and how the HF bands are doing</string>
+    <string name="widget_sample1">W1XAA  146.940 MHz</string>
+    <string name="widget_sample1_sub">−600 kHz · tone 103.5 Hz · 2.1 mi N</string>
+    <string name="widget_sample2">W1XBB  449.450 MHz</string>
+    <string name="widget_sample2_sub">−5 MHz · tone 100.0 Hz · 4.8 mi SW</string>
+    <string name="widget_sample_hf">HF by day: 30m-20m Good · 17m-15m Fair</string>
+    <color name="widget_text">#E6EDF3</color>
+    <color name="widget_dim">#9DA7B3</color>
+</resources>

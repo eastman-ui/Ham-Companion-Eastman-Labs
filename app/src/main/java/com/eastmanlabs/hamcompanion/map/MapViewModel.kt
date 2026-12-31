@@ -132,6 +132,13 @@ class MapViewModel(
     private var fittedOnce = false
     /** True once anything has asked the map to move (a fix, Locate, See on map, a trip); the map then skips its own start-up jump. */
     var hasCameraTarget = false; private set
+    /** The lower 48, where most park spots are. */
+    fun showCountry() = move(MapArea("Parks on the air", 24.0, -125.0, 50.0, -66.0))
+    /** The park goes in the upper half, because the card covers the lower one. */
+    fun show(s: ParkSpot) = move(MapArea("Park", (s.lat - 0.9).coerceIn(-85.0, 85.0), s.lon - 0.5, (s.lat + 0.4).coerceIn(-85.0, 85.0), s.lon + 0.5))
+
+    fun show(s: AresStation) = move(MapArea(s.name, (s.lat - 0.09).coerceIn(-85.0, 85.0), s.lon - 0.05, (s.lat + 0.04).coerceIn(-85.0, 85.0), s.lon + 0.05))
+
     /** Moves the map to [b] and where it should land. */
     fun show(b: Balloon) {
         // Across the date line the landing is counted on past 180, so the two stay next to each other.
@@ -173,8 +180,13 @@ class MapViewModel(
     /** Planned route and its repeaters, drawn on top of everything; null when no trip is shown. */
     val trip: StateFlow<ShownTrip?> = _trip.asStateFlow()
 
-    fun showTrip(t: com.eastmanlabs.hamcompanion.trip.Trip, stations: List<Station>) {
-        val points = t.route.points; _trip.value = ShownTrip(t, stations)
+    /** [look]: moves the map to it. */
+    fun showTrip(t: com.eastmanlabs.hamcompanion.trip.Trip, stations: List<Station>, look: Boolean = true) {
+        _trip.value = ShownTrip(t, stations); if (look) lookAt(t, stations)
+    }
+
+    fun lookAt(t: com.eastmanlabs.hamcompanion.trip.Trip, stations: List<Station> = emptyList()) {
+        val points = t.route.points
         val all = points.map { it.lat to it.lon } + stations.map { it.lat to it.lon }
         fittedOnce = true
         move(MapArea("Trip", all.minOf { it.first }, all.minOf { it.second }, all.maxOf { it.first }, all.maxOf { it.second }))
@@ -190,6 +202,18 @@ class MapViewModel(
     val ships = ShipState()
     val shipReceiver = com.eastmanlabs.hamcompanion.sdr.ShipReceiver()
     val drones = DroneState()
+    val parkSpots = ParkSpotsState()
+    val trails = OutdoorLayer(Outdoor.Trails)
+    val land = OutdoorLayer(Outdoor.Land)
+    /** The trail or land that was tapped. */
+    val outdoorPick = MutableStateFlow<OutdoorPick?>(null)
+    private var hikePlan: TrailPlan? = null
+    fun hikes(ctx: android.content.Context) = hikePlan ?: ctx.applicationContext.let { app ->
+        TrailPlan(com.eastmanlabs.hamcompanion.trip.TrailRouter(java.io.File(app.filesDir, "brouter")) { app.assets.open("brouter/$it") }.asSource(), viewModelScope)
+    }.also { hikePlan = it }
+    private var topoState: TopoState? = null
+    fun topo(ctx: android.content.Context) = topoState ?: TopoState(java.io.File(ctx.applicationContext.filesDir, "topo"), viewModelScope).also { topoState = it }
+    val weatherAlerts = WeatherAlertState()
     val balloons = BalloonState()
     val sondeHub = SondeHub()
     val balloonReceiver = com.eastmanlabs.hamcompanion.sdr.BalloonReceiver()

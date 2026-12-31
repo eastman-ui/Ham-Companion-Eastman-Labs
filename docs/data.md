@@ -59,7 +59,7 @@ and an optional UTM grid. Ham Companion can show them on the Map tab, with no si
 
 1. Copy the `.mbtiles` file to the phone, for example into **Downloads**.
 2. Open **Settings → Maps → Import .mbtiles map** and pick the file.
-3. Go to the **Map** tab and move to that area. To switch the map off and on, use **Topo map** in the map's filter menu.
+3. Go to the **Map** tab and move to that area. To switch the map off and on, use **Imported maps** in the map's filter menu.
 
 **If it doesn't work**
 
@@ -67,7 +67,7 @@ and an optional UTM grid. Ham Companion can show them on the Map tab, with no si
 | --- | --- |
 | "Not an MBTiles map file." | You picked another kind of file. Use the **ATAK** tab, and check that the name ends in `.mbtiles` |
 | "Vector MBTiles aren't supported" | The file holds map shapes, not pictures. T.REX's ATAK export is the right kind |
-| Nothing on the map | Move to the area you exported, zoom in, and check that **Topo map** is ticked |
+| Nothing on the map | Move to the area you exported, zoom in, and check that **Imported maps** is lit |
 | The map is blurry up close | Export again with a higher top zoom |
 
 Picture-based `.mbtiles` maps from other tools work too. To remove one, use **Remove** next to it in **Settings → Maps**. The

@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         MapLibre.getInstance(this)
         com.eastmanlabs.hamcompanion.aprs.AprsService.sync(this) // resume listening after a reboot or Stop-less kill
         com.eastmanlabs.hamcompanion.atak.AtakShare.sync(this)
+        com.eastmanlabs.hamcompanion.nets.NetReminders.schedule(this)
         enableEdgeToEdge(SystemBarStyle.dark(0xFF0D1117.toInt()), SystemBarStyle.dark(0xFF0D1117.toInt()))
         val db = StationDb.get(this)
         val stationRepo = StationRepository(db.stations(), filesDir)
@@ -68,6 +69,8 @@ class MainActivity : ComponentActivity() {
                 }.getOrNull()?.let(java.time.LocalDate::parse)
                 callsigns.installBundled(asOf) { assets.open("callsigns/callsigns.sqlite") }
             }
+            // The license class on the user's callsign, for what the band guide says elsewhere in the app.
+            runCatching { com.eastmanlabs.hamcompanion.bands.LicensePrefs(this@MainActivity).found(com.eastmanlabs.hamcompanion.aprs.ListenPrefs(this@MainActivity).callsign.ifEmpty { null }?.let { callsigns.lookup(it)?.licenseClass }) }
         }
         val imported = com.eastmanlabs.hamcompanion.map.ImportedMaps(filesDir)
         val importedList = kotlinx.coroutines.flow.MutableStateFlow(imported.list())
@@ -75,6 +78,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             runCatching { stationRepo.seedIfEmpty { assets.open(it) } }
             seeded.value = true
+        }
+        // The widget can't ask where the phone is by itself, so it's told each time the app is opened.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { runCatching { com.eastmanlabs.hamcompanion.widget.HamWidget.moved(this@MainActivity) } }
         }
         // Battery and Bluetooth signal, only while the app is on screen.
         lifecycleScope.launch {
@@ -187,7 +194,10 @@ class MainActivity : ComponentActivity() {
                         // No frame around the map, so nothing should show behind its bar.
                         if (section == Section.Map) androidx.compose.ui.Modifier.background(com.eastmanlabs.hamcompanion.ui.theme.HamColors.Background) else androidx.compose.ui.Modifier)
                     when (section) {
-                        Section.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onTrip = { nav.open(Section.Trip) }, onAddToStaging = {
+                        Section.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onTrip = { nav.open(Section.Trip) }, onHike = { t, old -> tripVm.saveHike(t, old).also { mapVm.showTrip(it, emptyList(), look = false) } }, onLog = {
+                            com.eastmanlabs.hamcompanion.callsign.LogRequest.contact.value = it
+                            nav.open(if (com.eastmanlabs.hamcompanion.callsign.ActivationPrefs(ctx).current != null) Section.Activate else Section.Contacts)
+                        }, onAddToStaging = {
                             stagingVm.add(it)
                             // One toast at a time: "Add all talkgroups" adds several in a row.
                             addedToast?.cancel()
@@ -195,6 +205,11 @@ class MainActivity : ComponentActivity() {
                         })
                         Section.Trip -> com.eastmanlabs.hamcompanion.trip.TripScreen(tripVm, most = programVm.room(programVm.selectedGroup.value).holds,
                             onShowOnMap = { t, picks -> mapVm.showTrip(t, picks.map { it.station }); nav.open(Section.Map) },
+                            onHike = { t ->
+                                mapVm.clearTrip(); mapVm.hikes(ctx).start(t)
+                                if (t != null) mapVm.lookAt(t)
+                                nav.open(Section.Map)
+                            },
                             onSendToRadio = { picks ->
                                 stagingVm.addAll(picks.map { com.eastmanlabs.hamcompanion.export.Channel(com.eastmanlabs.hamcompanion.station.defaultName(it), it) })
                                 nav.open(Section.Radio)
@@ -225,14 +240,19 @@ class MainActivity : ComponentActivity() {
                             stagingVm.add(it)
                             android.widget.Toast.makeText(ctx, "Added ${it.callsign ?: "gateway"} to Radio list", android.widget.Toast.LENGTH_SHORT).show()
                         }
-                        Section.Lookup, Section.Contacts -> LookupScreen(section == Section.Contacts, { nav.open(Section.Contacts) }, callsigns, callLog, db.stations()::townSpot) {
+                        Section.Lookup, Section.Contacts, Section.Activate -> LookupScreen(section, { nav.open(Section.Contacts) }, callsigns, callLog, db.stations()::townSpot, knownMhz = {
                             if (aprsPrefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950) programVm.lastKnownMhz.value
                             else com.eastmanlabs.hamcompanion.radio.Radio.link(ctx).takeIf { it.connectionState.value == com.eastmanlabs.hamcompanion.radio.LinkState.Connected }
                                 ?.currentRxMhz()
-                        }
+                        }, spots = mapVm.parkSpots, here = here, onSpotMap = {
+                            ctx.getSharedPreferences("map", MODE_PRIVATE).edit().putBoolean("showParkSpots", true).apply(); mapVm.showCountry(); nav.open(Section.Map)
+                        })
+                        Section.Nets -> com.eastmanlabs.hamcompanion.nets.NetsPage(remember { com.eastmanlabs.hamcompanion.nets.NetPrefs(ctx) }, who = { callsigns.lookup(it)?.name },
+                            onContacts = { l -> callLog.addAll(l); nav.open(Section.Contacts) }, onChanged = { com.eastmanlabs.hamcompanion.nets.NetReminders.schedule(ctx) })
                         Section.Hf -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp)) {
                             com.eastmanlabs.hamcompanion.hf.HfConditionsPage()
                         }
+                        Section.Bands -> com.eastmanlabs.hamcompanion.bands.BandGuidePage(remember { com.eastmanlabs.hamcompanion.bands.LicensePrefs(ctx) }) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { aprsPrefs.callsign.ifEmpty { null }?.let { callsigns.lookup(it)?.licenseClass } }.getOrNull() } }
                         Section.Packet -> {} // opens on top, below
                     }
                     }

@@ -46,13 +46,14 @@ class ImportedMaps(filesDir: File) {
             require(format != "pbf" && format != "mvt") { "Vector MBTiles aren't supported. Export a raster (image) map." }
             if (format == null) {
                 val head = it.rawQuery("SELECT tile_data FROM tiles LIMIT 1", null).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
-                require(head != null && isImage(head)) { "Vector MBTiles aren't supported. Export a raster (image) map." }
+                require(head != null && isPicture(head)) { "Vector MBTiles aren't supported. Export a raster (image) map." }
             }
         }
     }
 
-    private fun isImage(b: ByteArray) = b.size >= 3 && (
-        (b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte()) ||           // PNG
-        (b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()) ||               // JPEG
-        (b.size >= 12 && String(b, 8, 4, Charsets.US_ASCII) == "WEBP"))   // WebP
 }
+
+internal fun isPicture(b: ByteArray) = b.size >= 3 && (
+    (b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte()) ||           // PNG
+    (b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()) ||               // JPEG
+    (b.size >= 12 && String(b, 8, 4, Charsets.US_ASCII) == "WEBP"))   // WebP

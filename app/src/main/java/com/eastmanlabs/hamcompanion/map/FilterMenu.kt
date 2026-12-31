@@ -23,9 +23,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Emergency
+import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.Hiking
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SmallFloatingActionButton
@@ -66,7 +72,7 @@ fun FilterMenuButton(
     onKinds: (Set<StationKind>) -> Unit, onBand: (Band) -> Unit, modes: Set<VoiceMode> = REPEATER_MODES, onMode: (VoiceMode) -> Unit = {},
     topo: Boolean? = null, onTopo: () -> Unit = {}, hills: Boolean? = null, onHills: () -> Unit = {}, radar: Boolean? = null, onRadar: () -> Unit = {},
     aircraft: Boolean? = null, onAircraft: () -> Unit = {}, ships: Boolean? = null, onShips: () -> Unit = {}, balloons: Boolean? = null, onBalloons: () -> Unit = {}, drones: Boolean? = null, onDrones: () -> Unit = {},
-    favorites: Boolean? = null, onFavorites: () -> Unit = {},
+    favorites: Boolean? = null, onFavorites: () -> Unit = {}, parkSpots: Boolean? = null, onParkSpots: () -> Unit = {}, alerts: Boolean? = null, onAlerts: () -> Unit = {}, ares: Boolean? = null, onAres: () -> Unit = {}, usgs: Boolean? = null, onUsgs: () -> Unit = {}, trails: Boolean? = null, onTrails: () -> Unit = {}, land: Boolean? = null, onLand: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -97,9 +103,10 @@ fun FilterMenuButton(
                 }
                 }
                 val layers = listOfNotNull(
-                    radar?.let { Layer("Weather radar", Icons.Filled.Radar, it, onRadar) }, aircraft?.let { Layer("Aircraft", null, it, onAircraft, MovingKind.Aircraft) },
+                    radar?.let { Layer("Weather radar", Icons.Filled.Radar, it, onRadar) }, alerts?.let { Layer("Weather alerts", Icons.Filled.Warning, it, onAlerts) }, aircraft?.let { Layer("Aircraft", null, it, onAircraft, MovingKind.Aircraft) },
                     ships?.let { Layer("Ships (SDR)", null, it, onShips, MovingKind.Ship) }, balloons?.let { Layer("Weather balloons", null, it, onBalloons, MovingKind.Balloon) },
-                    drones?.let { Layer("Drones", null, it, onDrones, MovingKind.Drone) }, topo?.let { Layer("Topo map", Icons.Filled.Terrain, it, onTopo) }, hills?.let { Layer("Shaded hills", Icons.Filled.Landscape, it, onHills) })
+                    parkSpots?.let { Layer("Parks on the air", Icons.Filled.Park, it, onParkSpots) }, ares?.let { Layer("ARES stations", Icons.Filled.Emergency, it, onAres) },
+                    drones?.let { Layer("Drones", null, it, onDrones, MovingKind.Drone) }, usgs?.let { Layer("USGS topo", Icons.Filled.Terrain, it, onUsgs) }, trails?.let { Layer("Trails", Icons.Filled.Hiking, it, onTrails) }, land?.let { Layer("Public land", Icons.Filled.Forest, it, onLand) }, topo?.let { Layer("Imported maps", Icons.Filled.Map, it, onTopo) }, hills?.let { Layer("Shaded hills", Icons.Filled.Landscape, it, onHills) })
                 if (layers.isNotEmpty()) {
                     Heading("Map layers", Modifier.padding(top = 6.dp))
                     Grid(layers, 2) { l -> Tile(l.label, l.on, {

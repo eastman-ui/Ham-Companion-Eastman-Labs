@@ -23,7 +23,7 @@ internal fun reportDigits(raw: String?): String? = raw?.trim()?.let { r ->
 }
 
 /** Modes whose programs give a report in dB instead of 5-9. */
-internal fun reportsInDb(mode: String?) = mode == "FT8" || mode == "JS8"
+internal fun reportsInDb(mode: String?) = mode == "FT8" || mode == "FT4" || mode == "JS8"
 
 /** The first two numbers of a report like 5-9: how clear, and how strong. Null for anything else. */
 internal fun reportParts(raw: String): Pair<Int, Int>? = RST.matchEntire(raw.trim())?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() }

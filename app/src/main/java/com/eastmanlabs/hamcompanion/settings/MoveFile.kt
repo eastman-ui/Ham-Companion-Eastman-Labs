@@ -58,7 +58,7 @@ private val MOVES: Map<String, Map<String, (Any) -> Boolean>> = mapOf(
     ),
     "theme" to mapOf("palette" to ::words, "accent" to ::words, "contours" to ::yesNo, "icons" to ::words),
     "map" to mapOf(
-        "showTopo" to ::yesNo, "showHills" to ::yesNo, "showRadar" to ::yesNo, "showAircraft" to ::yesNo,
+        "showTopo" to ::yesNo, "showUsgsTopo" to ::yesNo, "showTrails" to ::yesNo, "showLand" to ::yesNo, "showHills" to ::yesNo, "showRadar" to ::yesNo, "showAircraft" to ::yesNo, "showParkSpots" to ::yesNo, "showAlerts" to ::yesNo, "showAres" to ::yesNo,
         "aircraftSeconds" to { it in com.eastmanlabs.hamcompanion.map.AIRCRAFT_RATES }, "coverListener" to ::words, "sightMyFeet" to whole(0..10_000),
         "sightFeet:" to whole(0..10_000), "coverWatts:" to whole(0..10_000), "coverGain:" to whole(-50..50),
         com.eastmanlabs.hamcompanion.station.Favorites.KEY to { it is String },
@@ -67,6 +67,9 @@ private val MOVES: Map<String, Map<String, (Any) -> Boolean>> = mapOf(
         "ssid" to whole(1..15), "paclen" to whole(64..255), "maxframe" to whole(1..7), "retries" to whole(1..20),
         "routes" to { it is String },
     ),
+    "bands" to mapOf("picked" to { it is String && com.eastmanlabs.hamcompanion.bands.OpClass.of(it) != null }),
+    "ares" to mapOf("list" to { it is String }),
+    "nets" to mapOf("list" to { it is String }),
     "sdr" to mapOf("saved" to { it is String }),
     "winlink" to mapOf("connectVia" to { it == "internet" || it == "radio" }),
 )

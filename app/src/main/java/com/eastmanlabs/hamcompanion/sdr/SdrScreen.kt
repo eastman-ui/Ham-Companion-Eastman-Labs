@@ -230,6 +230,9 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
             TextButton(onClick = { typing = true }) { Text("Type") }
         }
         Digits(radio)
+        val ctx = LocalContext.current
+        val license = remember { com.eastmanlabs.hamcompanion.bands.LicensePrefs(ctx).current }
+        license?.let { com.eastmanlabs.hamcompanion.bands.bandLine(radio.hz / 1e6, it) }?.let { Text(it, color = HamColors.Secondary, fontSize = 12.sp) }
         Meter(radio)
         Text(when { radio.muted -> "Sound off"; radio.hearing -> "${radio.signalDb.roundToInt().coerceAtLeast(0)} dB above noise"; else -> "Quiet" },
             color = if (radio.hearing && !radio.muted) HamColors.Green else HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))

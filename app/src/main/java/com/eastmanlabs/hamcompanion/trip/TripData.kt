@@ -17,8 +17,13 @@ import java.net.URLEncoder
 
 data class Place(val name: String, val lat: Double, val lon: Double)
 data class Route(val points: List<LatLon>, val miles: Double, val routed: Boolean)
-/** [via]: places visited on the way, in order, before the last one ([toName]). */
-data class Trip(val name: String, val from: LatLon, val toName: String, val to: LatLon, val route: Route, val via: List<Place> = emptyList()) {
+/** Feet up and down along a hike. */
+data class Hike(val upFeet: Int, val downFeet: Int)
+
+fun hikeText(miles: Double, h: Hike) = "%.1f mi · %,d ft up · %,d ft down".format(miles, h.upFeet, h.downFeet)
+
+/** [via]: places visited on the way, in order, before the last one ([toName]). [hike] is set when it follows trails, planned on the map. */
+data class Trip(val name: String, val from: LatLon, val toName: String, val to: LatLon, val route: Route, val via: List<Place> = emptyList(), val hike: Hike? = null) {
     /** Every place visited, in order. */
     val stops: List<Place> get() = via + Place(toName, to.lat, to.lon)
 }
@@ -118,6 +123,7 @@ private fun JSONArray.latLon() = LatLon(getDouble(0), getDouble(1))
 internal fun tripJson(t: Trip): JSONObject = JSONObject().put("name", t.name).put("from", t.from.json()).put("toName", t.toName).put("to", t.to.json())
     .put("via", JSONArray().also { a -> t.via.forEach { a.put(JSONObject().put("name", it.name).put("at", LatLon(it.lat, it.lon).json())) } })
     .put("miles", t.route.miles).put("routed", t.route.routed)
+    .apply { t.hike?.let { put("upFeet", it.upFeet).put("downFeet", it.downFeet) } }
     .put("points", JSONArray().also { a -> t.route.points.forEach { a.put(it.json()) } })
 
 /** Throws JSONException when the trip can't be read. */
@@ -126,5 +132,6 @@ internal fun tripFromJson(o: JSONObject): Trip {
     return Trip(o.getString("name"), o.getJSONArray("from").latLon(), o.getString("toName"), o.getJSONArray("to").latLon(),
         Route((0 until p.length()).map { p.getJSONArray(it).latLon() }, o.getDouble("miles"), o.getBoolean("routed")),
         // Not in trips saved before a trip could have several stops.
-        o.optJSONArray("via")?.let { v -> (0 until v.length()).map { v.getJSONObject(it) }.map { s -> s.getJSONArray("at").latLon().let { Place(s.getString("name"), it.lat, it.lon) } } }.orEmpty())
+        o.optJSONArray("via")?.let { v -> (0 until v.length()).map { v.getJSONObject(it) }.map { s -> s.getJSONArray("at").latLon().let { Place(s.getString("name"), it.lat, it.lon) } } }.orEmpty(),
+        if (o.has("upFeet")) Hike(o.getInt("upFeet"), o.getInt("downFeet")) else null)
 }

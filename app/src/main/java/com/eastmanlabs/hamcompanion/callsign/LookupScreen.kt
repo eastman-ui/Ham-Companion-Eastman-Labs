@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eastmanlabs.hamcompanion.aprs.ListenPrefs
+import com.eastmanlabs.hamcompanion.aprs.NO_CALLSIGN
 import com.eastmanlabs.hamcompanion.aprs.lastLocation
 import com.eastmanlabs.hamcompanion.geo.maidenhead
 import com.eastmanlabs.hamcompanion.map.Spot
@@ -40,9 +41,14 @@ import com.eastmanlabs.hamcompanion.settings.writeTo
 import com.eastmanlabs.hamcompanion.ui.Group
 import com.eastmanlabs.hamcompanion.ui.GroupLabel
 import com.eastmanlabs.hamcompanion.ui.HamCard
+import com.eastmanlabs.hamcompanion.map.ParkSpotUpdates
+import com.eastmanlabs.hamcompanion.map.ParkSpotsState
+import com.eastmanlabs.hamcompanion.map.SpotList
+import com.eastmanlabs.hamcompanion.map.contact
 import com.eastmanlabs.hamcompanion.ui.LargeTitle
 import com.eastmanlabs.hamcompanion.ui.MoreMenu
 import com.eastmanlabs.hamcompanion.ui.PrimaryButton
+import com.eastmanlabs.hamcompanion.ui.Section
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,10 +59,11 @@ import java.util.Locale
 private val CLASS_NAMES = mapOf("T" to "Technician", "G" to "General", "E" to "Extra", "A" to "Advanced", "N" to "Novice", "P" to "Tech Plus")
 
 /**
- * The Log tab: callsign lookup, or the contacts when [contacts]. [onContacts] opens those. [townSpot] finds a town without the internet. [knownMhz] gives the radio's last known frequency without opening a connection.
+ * The Log tab: callsign lookup, the contacts, or an activation, as [section] says. [onContacts] opens the contacts. [townSpot] finds a town without the internet. [knownMhz] gives the radio's last known frequency without opening a connection.
  */
 @Composable
-fun LookupScreen(contacts: Boolean, onContacts: () -> Unit, repo: CallsignRepository, log: CallLog, townSpot: suspend (String) -> Spot?, knownMhz: suspend () -> Double?) {
+fun LookupScreen(section: Section, onContacts: () -> Unit, repo: CallsignRepository, log: CallLog, townSpot: suspend (String) -> Spot?, knownMhz: suspend () -> Double?,
+    spots: ParkSpotsState, here: () -> Pair<Double, Double>?, onSpotMap: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
@@ -88,6 +95,37 @@ fun LookupScreen(contacts: Boolean, onContacts: () -> Unit, repo: CallsignReposi
         }
     }
 
+    // Which activation the save dialog was opened for, by park and UTC day.
+    var exporting by rememberSaveable { mutableStateOf<String?>(null) }
+    fun ActivationDay.key() = "$park $day"
+    val saveActivation = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val d = activationDays(entries).firstOrNull { it.key() == exporting }
+        if (uri == null || d == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val done = withContext(Dispatchers.IO) { runCatching { writeTo(ctx, uri, adif(d.contacts, ListenPrefs(ctx).callsign)) } }
+            val n = d.contacts.size
+            Toast.makeText(ctx, done.fold({ "Saved $n contact${if (n == 1) "" else "s"}. Upload the file on ${if (isSummit(d.park)) "sotadata.org.uk" else "pota.app"}." },
+                { "Export failed: ${it.message}" }), Toast.LENGTH_LONG).show()
+        }
+    }
+    fun export(d: ActivationDay) {
+        val call = ListenPrefs(ctx).callsign
+        if (call.isEmpty()) { Toast.makeText(ctx, NO_CALLSIGN, Toast.LENGTH_LONG).show(); return } // the log can't be credited without it
+        exporting = d.key(); saveActivation.launch(activationFileName(call, d))
+    }
+
+    // From a park spot on the map. During an activation it counts for that park too.
+    val asked by LogRequest.contact.collectAsStateWithLifecycle()
+    LaunchedEffect(asked) {
+        val c = asked ?: return@LaunchedEffect
+        val here = lastLocation.value; val my = ActivationPrefs(ctx).current
+        val filled = withContext(Dispatchers.IO) {
+            c.copy(name = runCatching { baseCall(c.call)?.let(repo::lookup)?.name }.getOrNull(), grid = here?.let { (la, lo) -> maidenhead(la, lo) } ?: my?.grid,
+                place = here?.let { (la, lo) -> nearestTown(ctx, la, lo) }, myPark = my?.park, myParkName = my?.name)
+        }
+        editing = filled; LogRequest.contact.value = null
+    }
+
     fun startLog(call: String, name: String?) = scope.launch {
         val here = lastLocation.value
         val place = here?.let { (la, lo) -> withContext(Dispatchers.IO) { nearestTown(ctx, la, lo) } }
@@ -96,8 +134,17 @@ fun LookupScreen(contacts: Boolean, onContacts: () -> Unit, repo: CallsignReposi
             mode = "FM".takeIf { mhz != null && mhz >= 29.5 }) // what these radios talk on up there; the sheet shows it
     }
 
+    var listing by rememberSaveable(section) { mutableStateOf(false) }
+    if (listing) {
+        ParkSpotUpdates(spots)
+        SpotList(spots, here(), onDismiss = { listing = false }, hint = if (ActivationPrefs(ctx).current == null) "Tap one to log a contact with them." else "Tap one to log a contact with them. It counts for your activation too.",
+            onMap = { listing = false; onSpotMap() }) { listing = false; LogRequest.contact.value = it.contact(System.currentTimeMillis()) }
+    }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-        if (contacts) Contacts(entries, onEdit = { editing = it }, onMap = { showMap = true }, onAdif = { saveAdif.launch("contacts-${LocalDate.now()}.adi") }, onCsv = {
+        if (section == Section.Activate) ActivationPage(entries, remember { ActivationPrefs(ctx) }, myGrid = { lastLocation.value?.let { (la, lo) -> maidenhead(la, lo) } },
+            find = { findPark(it) }, who = { repo.lookup(it)?.name }, knownMhz = knownMhz, onLog = log::add, onEdit = { editing = it }, onExport = ::export, onSpots = { listing = true })
+        else if (section == Section.Contacts) Contacts(entries, onEdit = { editing = it }, onMap = { showMap = true }, onAdif = { saveAdif.launch("contacts-${LocalDate.now()}.adi") }, onCsv = {
             ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/csv")
                 .putExtra(Intent.EXTRA_SUBJECT, "Call log").putExtra(Intent.EXTRA_TEXT, log.csv()), "Export call log"))
         }) else {
@@ -122,7 +169,7 @@ fun LookupScreen(contacts: Boolean, onContacts: () -> Unit, repo: CallsignReposi
         }
     }
     if (showMap) ContactMap(entries, "Finding where they were…".takeIf { placing }, onDismiss = { showMap = false }, onEdit = { editing = it })
-    editing?.let { e -> LogSheet(e, town = { withContext(Dispatchers.IO) { runCatching { repo.lookup(e.call)?.town()?.let { find(it) } }.getOrNull() } }, onDismiss = { editing = null }, onSave = { if (it.id == 0L) log.add(it) else log.update(it); editing = null; onContacts() },
+    editing?.let { e -> LogSheet(e, town = { withContext(Dispatchers.IO) { runCatching { repo.lookup(e.call)?.town()?.let { find(it) } }.getOrNull() } }, onDismiss = { editing = null }, onSave = { if (it.id == 0L) log.add(it) else log.update(it); editing = null; if (section != Section.Activate) onContacts() },
         onDelete = if (e.id != 0L) ({ log.delete(e.id); editing = null }) else null) }
 }
 

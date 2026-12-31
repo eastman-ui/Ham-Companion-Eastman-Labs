@@ -110,6 +110,11 @@ isn't connected with either app.
   The app has its own code and includes none of WaveX's.
 - The setup of FTDI cables follows usb-serial-for-android, credited above.
 
+### Hiking routes
+The app includes [BRouter](https://github.com/abrensch/brouter), which finds hiking routes on the phone, with its hiking profile, unchanged.
+Copyright (c) 2019 BRouter contributors. MIT License: [BRouter-MIT.txt](docs/third-party/BRouter-MIT.txt). Each phone downloads the trails it needs from
+[brouter.de](https://brouter.de/), data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
+
 ### Drones
 Drone Remote ID messages follow the byte layout documented by [Open Drone ID](https://github.com/opendroneid/opendroneid-core-c) (core library and
 [Android receiver](https://github.com/opendroneid/receiver-android)). Apache-2.0. The app has its own code; the core library's encoder made the test messages.
@@ -159,6 +164,9 @@ none of its code or images are included.
 - Ground heights: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen, with U.S. 3DEP, global GMTED2010 and SRTM data courtesy of the
   U.S. Geological Survey, ETOPO1 from the U.S. National Oceanic and Atmospheric Administration, Canada data under the Open
   Government Licence – Canada, and Mexico data from INEGI, Continental relief, 2016.
+- Topo maps, trails: [U.S. Geological Survey, National Geospatial Program](https://www.usgs.gov/programs/national-geospatial-program). Trails also from the partners named there. Public domain.
+- Public land: U.S. Geological Survey (USGS) Gap Analysis Project (GAP), 2024, Protected Areas Database of the United States (PAD-US) 4.1,
+  [doi.org/10.5066/P96WBCHS](https://doi.org/10.5066/P96WBCHS). Public domain.
 - Topo maps you can import: [T.REX Arms Map Server](https://maps.trex-arms.com/). The app also links to [myGMRS](https://mygmrs.com/map).
 
 Something missing or credited wrong? Please [open an issue](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues).

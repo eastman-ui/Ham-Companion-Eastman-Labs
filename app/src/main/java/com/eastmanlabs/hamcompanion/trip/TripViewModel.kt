@@ -101,6 +101,13 @@ class TripViewModel(
         reloadSaved()
     }
 
+    /** Saves a hike planned on the map, in place of [old] if it's a changed one. Gives back the trip as saved: a name already in use gets a number. */
+    fun saveHike(t: Trip, old: Trip?): Trip {
+        val used = _saved.value.map { it.name.lowercase() }.toSet() - setOfNotNull(old?.name?.lowercase())
+        val name = generateSequence(1) { it + 1 }.map { if (it == 1) t.name else "${t.name} $it" }.first { it.lowercase() !in used }
+        return t.copy(name = name).also { viewModelScope.launch { stopAdding(); keep(it, old) } }
+    }
+
     fun open(t: Trip) { stopAdding(); show(t) }
 
     fun delete(t: Trip) = viewModelScope.launch {
@@ -119,7 +126,7 @@ class TripViewModel(
         pickJob?.cancel()
         pickJob = viewModelScope.launch {
             // A long trip with every kind on means thousands of stations: too many to sort through on the screen's thread.
-            _picks.value = withContext(io) { stationsAlong(queries, t.route.points, corridorMiles.value.toDouble(), kinds.value, bands.value, max.value.toInt()) }
+            _picks.value = withContext(io) { stationsAlong(queries, if (t.hike != null) simplify(t.route.points, 0.1) else t.route.points, corridorMiles.value.toDouble(), kinds.value, bands.value, max.value.toInt()) }
         }
     }
 }

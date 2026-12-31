@@ -54,6 +54,8 @@ import com.eastmanlabs.hamcompanion.radio.LinkState
 import com.eastmanlabs.hamcompanion.radio.Radio
 import android.widget.Toast
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Emergency
+import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SmallFloatingActionButton
@@ -68,7 +70,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.station.APRS_KINDS
 import com.eastmanlabs.hamcompanion.station.airportType
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory.fillColor
+import org.maplibre.android.style.layers.PropertyFactory.fillOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
 import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
@@ -208,7 +213,7 @@ internal fun hasLocation(ctx: Context) =
 fun MapScreen(
     vm: MapViewModel, onAddToStaging: (Station) -> Unit, importedMaps: List<ImportedMap> = emptyList(),
     trackFor: suspend (String) -> List<Pair<Double, Double>> = { emptyList() },
-    onMessage: (via: String, call: String) -> Unit = { _, _ -> }, onTrip: () -> Unit = {},
+    onMessage: (via: String, call: String) -> Unit = { _, _ -> }, onTrip: () -> Unit = {}, onHike: (com.eastmanlabs.hamcompanion.trip.Trip, com.eastmanlabs.hamcompanion.trip.Trip?) -> Unit = { _, _ -> }, onLog: (com.eastmanlabs.hamcompanion.callsign.CallLogEntry) -> Unit = {},
 ) {
     val st by vm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -250,7 +255,35 @@ fun MapScreen(
     val drones = vm.drones.takeIf { showDrones }
     drones?.let { DronesListening(it) }
     ships?.let { ShipsListening(it, vm.shipReceiver, listenAgain) { here } }
+    var showParkSpots by remember { mutableStateOf(mapPrefs.getBoolean("showParkSpots", false)) }
+    val parkSpots = vm.parkSpots.takeIf { showParkSpots }
+    parkSpots?.let { ParkSpotUpdates(it) }
+    var showAlerts by remember { mutableStateOf(mapPrefs.getBoolean("showAlerts", false)) }
+    val alerts = vm.weatherAlerts.takeIf { showAlerts }
+    alerts?.let { WeatherAlertUpdates(it) }
+    var showUsgs by remember { mutableStateOf(mapPrefs.getBoolean("showUsgsTopo", false)) }
+    val topo = remember { vm.topo(ctx) }.takeIf { showUsgs }
+    var showTrails by remember { mutableStateOf(mapPrefs.getBoolean("showTrails", false)) }
+    var showLand by remember { mutableStateOf(mapPrefs.getBoolean("showLand", false)) }
+    val trails = vm.trails.takeIf { showTrails }; val land = vm.land.takeIf { showLand }
+    val outdoors = listOfNotNull(trails, land)
+    val areas = remember { vm.topo(ctx) }
+    val hikes = remember { vm.hikes(ctx) }
+    androidx.activity.compose.BackHandler(hikes.on) { hikes.close() }
+    LaunchedEffect(areas.saved) { vm.trails.saved = areas.withKind(Outdoor.Trails); vm.land.saved = areas.withKind(Outdoor.Land) }
+    outdoors.forEach { OutdoorUpdates(it) }
+    val outdoorPick by vm.outdoorPick.collectAsStateWithLifecycle()
+    var showAres by remember { mutableStateOf(mapPrefs.getBoolean("showAres", false)) }
+    val aresAll = remember { AresStations(ctx) }
+    val ares = aresAll.takeIf { showAres }
+    var aresEdit by remember { mutableStateOf<AresStation?>(null) }
+    aresEdit?.let { e -> AresSheet(e, vm::mapCenter, null, onDismiss = { aresEdit = null }, onDelete = { aresAll.remove(e.key); aresEdit = null }) { aresAll.save(it, e.key); aresAll.selected = it.key; aresEdit = null } }
     val airBar = @Composable { m: Modifier ->
+        topo?.let { TopoBar(it, vm::currentArea, m) }
+        if (outdoors.isNotEmpty()) OutdoorBar(outdoors, m)
+        ares?.let { a -> AresBar(a, here, vm::mapCenter, m) { s -> vm.clearFocus(); a.selected = s.key; vm.show(s) } }
+        alerts?.let { WeatherAlertsBar(it, here, m) }
+        parkSpots?.let { p -> ParkSpotsBar(p, here, m) { s -> vm.clearFocus(); p.selected = s.key; vm.show(s) } }
         drones?.let { DronesBar(it, m) }
         ships?.let { ShipsBar(it, vm.shipReceiver, here, m) { listenAgain++ } }
         balloons?.let { if (ownBalloons) BalloonsBar(it, vm.balloonReceiver, here, m, seeBalloon, pickOwn) { listenAgain++ } else HubBar(it, vm.sondeHub, here, m, seeBalloon, pickOwn) }
@@ -311,18 +344,31 @@ fun MapScreen(
                 balloons = showBalloons,
                 onBalloons = { setBalloons(!showBalloons); if (showBalloons && ownBalloons) { setShips(false); if (aircraftFrom != AirFrom.Internet) setAircraft(false) } },
                 drones = showDrones,
-                onDrones = { showDrones = !showDrones; vm.drones.selected = null; mapPrefs.edit { putBoolean("showDrones", showDrones) } })
+                onDrones = { showDrones = !showDrones; vm.drones.selected = null; mapPrefs.edit { putBoolean("showDrones", showDrones) } },
+                parkSpots = showParkSpots,
+                onParkSpots = { showParkSpots = !showParkSpots; vm.parkSpots.selected = null; mapPrefs.edit { putBoolean("showParkSpots", showParkSpots) } },
+                alerts = showAlerts,
+                onAlerts = { showAlerts = !showAlerts; vm.weatherAlerts.tapped = null; mapPrefs.edit { putBoolean("showAlerts", showAlerts) } },
+                usgs = showUsgs,
+                onUsgs = { showUsgs = !showUsgs; mapPrefs.edit { putBoolean("showUsgsTopo", showUsgs) } },
+                trails = showTrails,
+                onTrails = { showTrails = !showTrails; vm.outdoorPick.value = null; mapPrefs.edit { putBoolean("showTrails", showTrails) } },
+                land = showLand,
+                onLand = { showLand = !showLand; vm.outdoorPick.value = null; mapPrefs.edit { putBoolean("showLand", showLand) } },
+                ares = showAres,
+                onAres = { showAres = !showAres; aresAll.selected = null; mapPrefs.edit { putBoolean("showAres", showAres) } })
         }
         Box(Modifier.padding(pad).fillMaxSize()) {
             // A match stepped to can be farther away than the 200 stations drawn.
             val drawn = st.nearby.map { it.station } + listOfNotNull(st.matches.firstOrNull { m -> m.id == selectedId && st.nearby.none { it.station.id == m.id } })
-            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar, air, ships, balloons, drones)
+            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar, air, ships, balloons, drones, parkSpots, alerts, ares, topo, trails, land, hikes)
             // Status cards go between the two buttons, so they cover as little of the map as they can.
-            if (!showSearch) Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!showSearch || hikes.on) Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallFloatingActionButton(onClick = { showSearch = true }, containerColor = HamColors.Panel) {
                     Icon(Icons.Filled.Search, contentDescription = "Search", tint = HamColors.Text)
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (hikes.on) TrailPlanCard(hikes, onSave = { t -> val old = hikes.editing; hikes.close(); onHike(t, old) }, Modifier.weight(1f))
+                else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (st.query.isNotBlank()) Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) { Tag("\"${st.query}\"", HamColors.Accent) }
                     if (st.query.isNotBlank()) Box(Modifier.background(HamColors.Panel, RoundedCornerShape(12.dp))) { MatchStepper(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) } }
                     trip?.let { TripBar(it, onOpen = onTrip, onClear = vm::clearTrip) }
@@ -332,7 +378,7 @@ fun MapScreen(
                 filterMenu()
             }
             // Solid floating card so the search box and chips stay readable over the map.
-            if (showSearch) Column(Modifier.fillMaxWidth().padding(10.dp)
+            if (showSearch && !hikes.on) Column(Modifier.fillMaxWidth().padding(10.dp)
                 .background(HamColors.Panel, RoundedCornerShape(16.dp))
                 .border(1.dp, HamColors.Border, RoundedCornerShape(16.dp)).padding(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -348,13 +394,18 @@ fun MapScreen(
                 radar?.let { RadarBar(it, Modifier.padding(top = 8.dp)) }
                 airBar(Modifier.padding(top = 8.dp))
             }
-            val plane = air?.shown; val ship = ships?.shown; val balloon = balloons?.shown; val drone = drones?.shown
-            if (drone != null || plane != null || ship != null || balloon != null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.End) {
+            val plane = air?.shown; val ship = ships?.shown; val balloon = balloons?.shown; val drone = drones?.shown; val parkSpot = parkSpots?.shown; val alertsHere = alerts?.shown.orEmpty(); val aresHere = ares?.shown
+            val outdoor = outdoorPick.takeIf { selectedId == null }
+            if (outdoor != null || aresHere != null || alertsHere.isNotEmpty() || parkSpot != null || drone != null || plane != null || ship != null || balloon != null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.End) {
                 LocateButton(permitted, Modifier.padding(16.dp)) { lat, lon -> vm.locate(lat, lon) }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp)
                     .background(HamColors.Panel, RoundedCornerShape(16.dp)).border(1.dp, HamColors.Border, RoundedCornerShape(16.dp)).padding(top = 10.dp)) {
-                    if (drone != null) DroneCard(drone, here, drones.now) else if (plane != null) AircraftCard(plane, here, air.now) else if (ship != null) ShipCard(ship, here, ships.now) else if (balloon != null) BalloonCard(balloon, here, balloons.now, if (ownBalloons) null else ({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, "https://sondehub.org/${Uri.encode(balloon.title)}".toUri())) } }))
-                    IconButton(onClick = { vm.drones.selected = null; vm.aircraft.selected = null; vm.ships.selected = null; vm.balloons.selected = null }, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                    if (aresHere != null) AresCard(aresHere, here, onWinlink = { onMessage("winlink", it) }) { aresEdit = aresHere }
+                    else if (alertsHere.isNotEmpty()) WeatherAlertCard(alertsHere)
+                    else if (parkSpot != null) ParkSpotCard(parkSpot, here, parkSpots.now) { onLog(parkSpot.contact(System.currentTimeMillis())) }
+                    else if (drone != null) DroneCard(drone, here, drones.now) else if (plane != null) AircraftCard(plane, here, air.now) else if (ship != null) ShipCard(ship, here, ships.now) else if (balloon != null) BalloonCard(balloon, here, balloons.now, if (ownBalloons) null else ({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, "https://sondehub.org/${Uri.encode(balloon.title)}".toUri())) } }))
+                    else if (outdoor != null) OutdoorCard(outdoor)
+                    IconButton(onClick = { vm.outdoorPick.value = null; aresAll.selected = null; vm.weatherAlerts.tapped = null; vm.parkSpots.selected = null; vm.drones.selected = null; vm.aircraft.selected = null; vm.ships.selected = null; vm.balloons.selected = null }, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 }
             } else (st.nearby.firstOrNull { it.station.id == selectedId }
                 ?: (trip?.stations.orEmpty() + listOfNotNull(focused) + st.stacked.values.flatten()).firstOrNull { it.id == selectedId }
@@ -506,7 +557,7 @@ private fun StationMap(
     stations: List<Station>, permitted: Boolean, vm: MapViewModel, imported: List<ImportedMap>,
     trackFor: suspend (String) -> List<Pair<Double, Double>>,
     trip: ShownTrip?,
-    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?, air: AircraftState?, ships: ShipState?, balloons: BalloonState?, drones: DroneState?,
+    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?, air: AircraftState?, ships: ShipState?, balloons: BalloonState?, drones: DroneState?, parkSpots: ParkSpotsState?, alerts: WeatherAlertState?, ares: AresStations?, topo: TopoState?, trails: OutdoorLayer?, land: OutdoorLayer?, hikes: TrailPlan,
 ) {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -527,6 +578,7 @@ private fun StationMap(
         lifecycle.addObserver(obs)
         onDispose { lifecycle.removeObserver(obs); mapView.onPause(); mapView.onStop(); mapView.onDestroy() }
     }
+    val aresNow by androidx.compose.runtime.rememberUpdatedState(ares) // the tap listener below is made only once
     LaunchedEffect(mapView) {
         mapView.getMapAsync { m ->
             map = m
@@ -535,21 +587,38 @@ private fun StationMap(
             val (lat, lon, zoom) = vm.startCamera() ?: Triple(DEFAULT_SPOT.first, DEFAULT_SPOT.second, DEFAULT_ZOOM)
             m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build()
             m.addOnMapClickListener { p ->
+                if (hikes.on) { hikes.add(com.eastmanlabs.hamcompanion.trip.LatLon(p.latitude, p.longitude)); return@addOnMapClickListener true }
                 val pt = m.projection.toScreenLocation(p)
-                val drone = m.dotNear(pt, 24f, "drones")?.getStringProperty("key")
+                val station = m.dotNear(pt, 24f, "ares")?.getStringProperty("key")
+                vm.outdoorPick.value = null
+                aresNow?.selected = station
+                val parkSpot = if (station == null) m.dotNear(pt, 24f, "park-spots")?.getStringProperty("key") else null
+                vm.parkSpots.selected = parkSpot; vm.weatherAlerts.tapped = null
+                val drone = if (station == null && parkSpot == null) m.dotNear(pt, 24f, "drones")?.getStringProperty("key") else null
                 vm.drones.selected = drone
-                val plane = if (drone == null) m.dotNear(pt, 24f, "aircraft")?.getStringProperty("hex") else null
+                val plane = if (station == null && parkSpot == null && drone == null) m.dotNear(pt, 24f, "aircraft")?.getStringProperty("hex") else null
                 vm.aircraft.selected = plane
-                val ship = if (drone == null && plane == null) m.dotNear(pt, 24f, "ships")?.getStringProperty("mmsi")?.toIntOrNull() else null
+                val ship = if (station == null && parkSpot == null && drone == null && plane == null) m.dotNear(pt, 24f, "ships")?.getStringProperty("mmsi")?.toIntOrNull() else null
                 vm.ships.selected = ship
-                val balloon = if (drone == null && plane == null && ship == null) m.dotNear(pt, 24f, "balloons")?.getStringProperty("id")?.toIntOrNull() else null
+                val balloon = if (station == null && parkSpot == null && drone == null && plane == null && ship == null) m.dotNear(pt, 24f, "balloons")?.getStringProperty("id")?.toIntOrNull() else null
                 vm.balloons.selected = balloon
-                if (drone != null || plane != null || ship != null || balloon != null) { vm.clearFocus(); return@addOnMapClickListener true }
+                if (station != null || parkSpot != null || drone != null || plane != null || ship != null || balloon != null) { vm.clearFocus(); return@addOnMapClickListener true }
                 val hit = m.dotNear(pt, 24f, "trip-dots", "station-dots") { dot ->
                     val by = if (dot.hasNonNullValueForProperty("aside") && dot.getBooleanProperty("aside")) ASIDE_DP * mapView.resources.displayMetrics.density else 0f
                     android.graphics.PointF(by, -by)
                 }
-                hit?.getStringProperty("id")?.let { vm.selectedId.value = it; true } ?: run { vm.tapped.value = p.latitude to p.longitude; false }
+                hit?.getStringProperty("id")?.let { vm.selectedId.value = it; true } ?: run {
+                    vm.tapped.value = p.latitude to p.longitude
+                    // Not while a card is open: a tap measures coverage then.
+                    if (vm.selectedId.value == null) {
+                        vm.weatherAlerts.tapped = p.latitude to p.longitude
+                        val near = 14 * mapView.resources.displayMetrics.density
+                        fun Feature.read(): (String) -> String? = { k -> if (hasNonNullValueForProperty(k)) getStringProperty(k).trim().ifEmpty { null } else null }
+                        vm.outdoorPick.value = m.queryRenderedFeatures(android.graphics.RectF(pt.x - near, pt.y - near, pt.x + near, pt.y + near), "trails-line").let { l -> l.firstOrNull { it.hasNonNullValueForProperty("name") } ?: l.firstOrNull() }?.let { trailPick(it.read()) }
+                            ?: m.queryRenderedFeatures(pt, "land-fill").firstOrNull()?.let { landPick(it.read()) }
+                    }
+                    false
+                }
             }
             m.addOnCameraIdleListener {
                 val b = m.projection.visibleRegion.latLngBounds
@@ -557,12 +626,28 @@ private fun StationMap(
                 m.cameraPosition.target?.let { t ->
                     vm.aircraft.view = AirView(t.latitude, t.longitude, com.eastmanlabs.hamcompanion.geo.distanceMiles(t.latitude, t.longitude, b.latitudeNorth, b.longitudeEast))
                 }
+                vm.weatherAlerts.view = vm.aircraft.view
+                MapArea("", b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast).let { vm.trails.view = it; vm.land.view = it }
                 m.cameraPosition.target?.let { t -> vm.onCameraIdle(t.latitude, t.longitude, m.cameraPosition.zoom) }
             }
             m.setStyle(Style.Builder().fromUri(MAP_STYLE_URL)) { s ->
                 val ink = HamColors.onMap; val icons = HamColors.movingIcons
                 s.addSource(GeoJsonSource("tracks"))
                 s.addLayer(LineLayer("track-lines", "tracks").withProperties(lineColor(hex(ink.green)), lineWidth(2f), lineOpacity(0.7f)))
+                s.addSource(GeoJsonSource("alerts")); s.addSource(GeoJsonSource("land")); s.addSource(GeoJsonSource("trails"))
+                // Under the place names, so towns can still be read.
+                val names = s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines"
+                val alertColor = switchCase(toBool(get("warning")), literal(hex(ink.red)), literal(hex(ink.amber)))
+                val access = org.maplibre.android.style.expressions.Expression.match(get("Pub_Access"), literal(hex(ink.secondary)), org.maplibre.android.style.expressions.Expression.stop("OA", literal(hex(ink.green))),
+                    org.maplibre.android.style.expressions.Expression.stop("RA", literal(hex(ink.amber))), org.maplibre.android.style.expressions.Expression.stop("XA", literal(hex(ink.red))))
+                s.addLayerBelow(FillLayer("land-fill", "land").withProperties(fillColor(toColor(access)), fillOpacity(0.2f)), names)
+                s.addLayerBelow(LineLayer("land-line", "land").withProperties(lineColor(toColor(access)), lineWidth(1f), lineOpacity(0.8f)), names)
+                fun byZoom(far: Float, near: Float) = org.maplibre.android.style.expressions.Expression.interpolate(org.maplibre.android.style.expressions.Expression.linear(), org.maplibre.android.style.expressions.Expression.zoom(), org.maplibre.android.style.expressions.Expression.stop(10f, far), org.maplibre.android.style.expressions.Expression.stop(13f, near))
+                // A dark edge, so trails show on the light topo map and on the dark one.
+                s.addLayerBelow(LineLayer("trails-edge", "trails").withProperties(lineColor("#1a1a1a"), lineWidth(byZoom(1.6f, 4f)), lineOpacity(0.7f)), names)
+                s.addLayerBelow(LineLayer("trails-line", "trails").withProperties(lineColor("#ff9d5c"), lineWidth(byZoom(0.9f, 2.2f))), names)
+                s.addLayerBelow(FillLayer("alerts-fill", "alerts").withProperties(fillColor(toColor(alertColor)), fillOpacity(0.22f)), names)
+                s.addLayerBelow(LineLayer("alerts-line", "alerts").withProperties(lineColor(toColor(alertColor)), lineWidth(1.5f), lineOpacity(0.9f)), names)
                 s.addSource(GeoJsonSource("stations"))
                 s.addLayer(SymbolLayer("station-dots", "stations").withProperties(
                     iconImage(get("kind")), iconAllowOverlap(true), iconIgnorePlacement(true),
@@ -637,6 +722,16 @@ private fun StationMap(
                     iconImage(get("icon")), iconAllowOverlap(true), iconIgnorePlacement(true),
                     textField(step(zoom(), literal(""), stop(11, get("label")))), textSize(11f), textColor(hex(ink.text)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
                     textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.8f)), textOptional(true)))
+                s.addSource(GeoJsonSource("ares"))
+                s.addLayer(SymbolLayer("ares", "ares").withProperties(
+                    iconImage("ares"), iconAllowOverlap(true), iconIgnorePlacement(true),
+                    textField(step(zoom(), literal(""), stop(9, get("label")))), textSize(11f), textColor(hex(ink.text)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
+                    textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.6f)), textOptional(true)))
+                s.addSource(GeoJsonSource("park-spots"))
+                s.addLayer(SymbolLayer("park-spots", "park-spots").withProperties(
+                    iconImage("park-spot"), iconAllowOverlap(true), iconIgnorePlacement(true), iconSize(interpolate(linear(), zoom(), stop(3, 0.7f), stop(7, 1f))),
+                    textField(step(zoom(), literal(""), stop(5, get("label")))), textSize(11f), textColor(hex(ink.text)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
+                    textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.6f)), textOptional(true)))
                 style = s
             }
         }
@@ -653,6 +748,29 @@ private fun StationMap(
             Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply {
                 addStringProperty("mmsi", "${it.mmsi}"); addStringProperty("label", it.title); addStringProperty("icon", it.icon.name); addNumberProperty("way", it.way ?: 0.0)
             }
+        }))
+    }
+    LaunchedEffect(style, alerts, alerts?.alerts) {
+        // Warnings last, so they're drawn over watches.
+        val l = alerts?.alerts.orEmpty().sortedBy { it.warning }
+        val shapes = withContext(Dispatchers.Default) {
+            FeatureCollection.fromFeatures(l.flatMap { a -> a.areas.map { rings ->
+                Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(rings.map { r -> r.map { Point.fromLngLat(it.second, it.first) } })).apply { addBooleanProperty("warning", a.warning) }
+            } })
+        }
+        style?.getSourceAs<GeoJsonSource>("alerts")?.setGeoJson(shapes)
+    }
+    listOf("trails" to trails, "land" to land).forEach { (id, layer) ->
+        LaunchedEffect(style, layer, layer?.json) { style?.getSourceAs<GeoJsonSource>(id)?.setGeoJson(layer?.json ?: """{"type":"FeatureCollection","features":[]}""") }
+    }
+    LaunchedEffect(style, ares, ares?.list) {
+        style?.getSourceAs<GeoJsonSource>("ares")?.setGeoJson(FeatureCollection.fromFeatures(ares?.list.orEmpty().map {
+            Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply { addStringProperty("key", it.key); addStringProperty("label", it.name) }
+        }))
+    }
+    LaunchedEffect(style, parkSpots, parkSpots?.spots) {
+        style?.getSourceAs<GeoJsonSource>("park-spots")?.setGeoJson(FeatureCollection.fromFeatures(parkSpots?.spots.orEmpty().map {
+            Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply { addStringProperty("key", it.key); addStringProperty("label", it.call) }
         }))
     }
     LaunchedEffect(style, drones?.shown?.pilot) {
@@ -694,15 +812,24 @@ private fun StationMap(
             if (!vm.hasCameraTarget && vm.startCamera() == null) m.locationComponent.lastKnownLocation?.let { m.cameraPosition = CameraPosition.Builder().target(LatLng(it.latitude, it.longitude)).zoom(11.0).build() }
         }
     }
-    LaunchedEffect(style, imported) {
+    val rasters = topo?.saved.orEmpty() + imported
+    LaunchedEffect(style, topo != null, rasters) {
         val s = style ?: return@LaunchedEffect
         s.layers.filter { it.id.startsWith("imp-") }.forEach { s.removeLayer(it) }
         s.sources.filter { it.id.startsWith("imp-") }.forEach { s.removeSource(it) }
+        // The live map first, with the saved areas and imported maps over it.
+        if (topo != null) {
+            s.addSource(RasterSource("imp-usgs", TileSet("2.1.0", TOPO_TILES).apply { setMaxZoom(TOPO_MAX_ZOOM.toFloat()); attribution = TOPO_CREDIT }, 256))
+            s.addLayerBelow(RasterLayer("imp-usgs", "imp-usgs"), "track-lines")
+        }
         // Raster MBTiles (e.g. T.REX Arms ATAK export) drawn above the base map, below station dots.
-        imported.forEachIndexed { i, m ->
+        rasters.forEachIndexed { i, m ->
             s.addSource(RasterSource("imp-$i", "mbtiles://${m.file.absolutePath}", 256))
             s.addLayerBelow(RasterLayer("imp-$i", "imp-$i"), "track-lines") // under every app layer (trip, tracks, dots)
         }
+        // These cover the place names, so what is normally drawn under the names has to move over them, or it couldn't be seen.
+        val above = if (s.layers.any { it.id.startsWith("imp-") }) "track-lines" else s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines"
+        listOf("land-fill", "land-line", "trails-edge", "trails-line", "alerts-fill", "alerts-line").forEach { id -> s.getLayer(id)?.let { s.removeLayer(it); s.addLayerBelow(it, above) } }
     }
     LaunchedEffect(style, stations) {
         // Short tracks for the 20 most recent moving APRS stations in view.
@@ -723,12 +850,13 @@ private fun StationMap(
             }
         }))
     }
-    LaunchedEffect(style, trip) {
+    LaunchedEffect(style, trip, hikes.on, hikes.points, hikes.way) {
         val s = style ?: return@LaunchedEffect
-        val pts = trip?.trip?.route?.points.orEmpty(); val picks = trip?.stations.orEmpty()
+        // A hike being planned takes the place of the trip that's shown.
+        val pts = if (hikes.on) hikes.way?.points.orEmpty() else trip?.trip?.route?.points.orEmpty(); val picks = trip?.stations.orEmpty()
         s.getSourceAs<GeoJsonSource>("trip-route")?.setGeoJson(FeatureCollection.fromFeatures(
             if (pts.size < 2) emptyList() else listOf(Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) })))))
-        s.getSourceAs<GeoJsonSource>("trip-stops")?.setGeoJson(FeatureCollection.fromFeatures(trip?.trip?.stops.orEmpty().mapIndexed { i, p ->
+        s.getSourceAs<GeoJsonSource>("trip-stops")?.setGeoJson(FeatureCollection.fromFeatures((if (hikes.on) hikes.points else trip?.trip?.let { t -> (if (t.hike != null) listOf(t.from) else emptyList()) + t.stops.map { com.eastmanlabs.hamcompanion.trip.LatLon(it.lat, it.lon) } }.orEmpty()).mapIndexed { i, p ->
             Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply { addStringProperty("label", "${i + 1}") }
         }))
         s.getSourceAs<GeoJsonSource>("trip-stations")?.setGeoJson(FeatureCollection.fromFeatures(picks.map {
@@ -739,9 +867,11 @@ private fun StationMap(
     }
     // Recolour dots when the icon pack or theme changes in Settings → Appearance.
     val glyphs = StationKind.entries.associateWith { rememberVectorPainter(kindIcon(it)) }
-    val density = LocalDensity.current
+    val density = LocalDensity.current; val tree = rememberVectorPainter(Icons.Filled.Park); val star = rememberVectorPainter(Icons.Filled.Emergency)
     LaunchedEffect(style, HamColors.iconPack, HamColors.palette) {
         val s = style ?: return@LaunchedEffect
+        s.addImage("ares", aresBitmap(star, HamColors.onMap.red, HamColors.onMap.background, density))
+        s.addImage("park-spot", parkSpotBitmap(tree, HamColors.onMap.green, HamColors.onMap.background, density))
         s.addImage("plane", planeBitmap(HamColors.movingIcons.aircraft, HamColors.onMap.background, density))
         for (down in listOf(false, true)) s.addImage(if (down) "balloon-down" else "balloon-up", balloonBitmap(down, HamColors.onMap, density))
         for (bad in listOf(false, true)) s.addImage(if (bad) "drone-emergency" else "drone", droneBitmap(bad, HamColors.onMap, density))
@@ -788,9 +918,10 @@ private fun StationMap(
         if (old != null) { old.setCoordinates(corners); old.setImage(picture); return@LaunchedEffect }
         s.addSource(ImageSource("coverage", corners, picture))
         // Under the place names, so towns can still be read.
-        s.addLayerBelow(RasterLayer("coverage", "coverage").withProperties(rasterOpacity(COVERAGE_OPACITY), rasterFadeDuration(0f)), s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines")
+        s.addLayerBelow(RasterLayer("coverage", "coverage").withProperties(rasterOpacity(COVERAGE_OPACITY), rasterFadeDuration(0f)),
+            if (s.layers.any { it.id.startsWith("imp-") }) "track-lines" else s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines")
     }
-    LaunchedEffect(style, radar, radar?.latest, radar?.playing, imported) {
+    LaunchedEffect(style, radar, radar?.latest, radar?.playing, topo != null, rasters) {
         val s = style ?: return@LaunchedEffect
         val latest = radar?.latest
         val wanted = if (latest == null) emptyList() else if (radar.playing) radarFrames(latest) else listOf(latest)
@@ -799,7 +930,7 @@ private fun StationMap(
         val ids = wanted.map { "radar-$it" }
         s.sources.map { it.id }.filter { it.startsWith("radar-") && it !in ids }.forEach { s.removeSource(it) }
         // Under the place names, but over an imported map, which covers those.
-        val above = if (imported.isNotEmpty()) "track-lines" else s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines"
+        val above = if (topo != null || imported.isNotEmpty()) "track-lines" else s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines"
         val layers = wanted.map { t ->
             val id = "radar-$t"
             if (s.getSource(id) == null) s.addSource(RasterSource(id, TileSet("2.1.0", radarTiles(t)).apply { setMaxZoom(RADAR_MAX_ZOOM) }, 256))

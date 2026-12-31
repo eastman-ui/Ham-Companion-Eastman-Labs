@@ -39,8 +39,8 @@ class CallLogTest {
         val log = CallLog(tmp.newFile("b.json").also { it.delete() })
         log.add(e("N6ABC", 1_000, note = "He said \"hi\", ok"))
         val lines = log.csv().lines()
-        assertEquals("call,name,date,time,grid,place,mhz,mode,sent,received,park_summit,their_grid,miles,note", lines[0])
-        assertTrue(lines[1], lines[1].endsWith(",\"He said \"\"hi\"\", ok\""))
+        assertEquals("call,name,date,time,grid,place,mhz,mode,sent,received,park_summit,their_grid,miles,note,my_park_summit", lines[0])
+        assertTrue(lines[1], lines[1].endsWith(",\"He said \"\"hi\"\", ok\","))
         assertTrue(lines[1], lines[1].startsWith("N6ABC,Jane Smith,"))
     }
 

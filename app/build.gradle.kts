@@ -57,6 +57,7 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+    implementation(project(":brouter")) // finds hiking routes on the phone
     implementation(libs.maplibre)
     implementation(libs.okhttp) // SondeHub's live feed. Already in the app: MapLibre uses it
     implementation(libs.mlkit.text) // reads repeater details from a photo, on the phone

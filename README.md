@@ -18,9 +18,10 @@
 - **Digital repeaters:** see which ones do Fusion, D-STAR, P25, NXDN or M17, and the color code and talkgroups on DMR.
 - **Will it reach?** Line of sight, coverage and a 3D view of the ground between you and a station.
 - **Trips:** plan a route with several stops, find up to 300 stations along it, and send them to your radio.
+- **Hikes:** tap points on the map and get a route along the trails, with distance and climb. Works without a signal once the area is downloaded.
 - **Weather:** radar, airport reports in plain words, and weather balloons.
 - **Live aircraft,** plus drones heard with the phone itself (experimental).
-- **Offline maps,** including topo maps from the free T.REX Map Server.
+- **Topo maps** from the US Geological Survey, with trails and public land, and areas you can save for use without a signal. T.REX maps can be imported too.
 - **Your own repeaters:** add ones the public lists are missing from a photo, a screenshot, a CSV or JSON list, or by typing them in.
 
 ### Your radios
@@ -43,7 +44,10 @@
 - **More with the receiver (experimental):** FT8, SSTV pictures, aircraft on 978 MHz, ships, weather balloons, and receivers on your network.
 - **Satellites (experimental):** when FM satellites and the space station come over, with a receiver that stays tuned as they move.
 - **Contact log:** with a map, signal reports, park and summit numbers, and ADIF export. Callsign lookup works offline.
-- **HF conditions, ATAK sharing,** and one file to **move to a new phone.**
+- **Activations:** log from a park or summit with only a callsign, and see who's on the air from a park now.
+- **Nets:** reminders for the ones you join, and a check-in list for the ones you run.
+- **Band guide:** what your US license allows on each band.
+- **HF conditions, a home screen widget, ATAK sharing,** and one file to **move to a new phone.**
 
 **Experimental** means it has only run with simulated radios or signals. Nobody has confirmed it with the real thing yet.
 
@@ -136,9 +140,14 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Map tiles | OpenFreeMap | The area you're viewing |
 | Place search | Nominatim (OpenStreetMap) | What you type |
 | Trip routes | OSRM demo server | Start, stops and end |
+| Trails for hiking routes | brouter.de | Which 5-degree square you're downloading. Routes are worked out on the phone |
 | Ground heights | Terrain Tiles on AWS | The area you're checking |
+| Topo map | US Geological Survey (The National Map) | The area you're viewing while the layer is on, or saving |
+| Trails and public land | US Geological Survey | The area you're viewing while a layer is on, or saving |
 | Weather radar | Iowa State University (IEM) | The area you're viewing |
 | Airport weather | US National Weather Service (aviationweather.gov) | The airport you ask about, and your area to about 7 miles when it lists the nearest |
+| Weather alerts | US National Weather Service | The area you're viewing, to about 35 miles, and the alert you read, while the layer is on |
+| Parks on the air | pota.app | That you downloaded the list, while the layer is on or the list is open |
 | Aircraft | adsb.lol | The area you're viewing, while the layer is on |
 | Weather balloons | SondeHub | The area you're viewing, to about 7 miles, and the balloon you tap, while the layer is on |
 | Satellite orbits | CelesTrak | That you downloaded them |
@@ -146,7 +155,7 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Contact log places | Your phone's place lookup, usually Google | The town on a contact's license, and your location when you log |
 | DMR repeater status | BrandMeister | The number of the repeater, when you tap to check it |
 | Station data updates | HearHam, BrandMeister, RadioID.net, Pat's gateway list, TPRFN, WW2BSA (Google My Maps), FAA, FCC | That you downloaded them |
-| HF conditions | hamqsl.com, NOAA, KC2G | That you downloaded them |
+| HF conditions | hamqsl.com, NOAA, KC2G | That you downloaded them. The widget does this about once an hour |
 | APRS by internet | APRS-IS | Your callsign, the area you're listening to, and what you send |
 | Winlink by internet | Winlink | Your callsign, sign-in and messages |
 
