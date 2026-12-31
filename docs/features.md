@@ -38,7 +38,7 @@ the others under **Also at this spot**: tap one to switch to it.
   directory has them (many entries don't). **Repeater modes** in the filters shows only the ones your radio can use. DMR has its own station type.
 - **DMR repeaters:** shows the color code and talkgroups. **Check status and talkgroups** asks [BrandMeister](https://brandmeister.network/) whether the repeater is
   linked now and which talkgroups are always on. Refreshing station data also adds BrandMeister repeaters the main list is missing.
-- **Search:** by callsign, town or frequency. It shows "x of n" and steps through the matches.
+- **Search:** by callsign, town or frequency. The count and arrows in the search box step through the matches.
 - **Nearby:** pull up the bottom sheet for a list, closest first.
 - **Weather radar:** animated US radar from Iowa State University. Needs internet.
 - **Aircraft:** planes in the air from [adsb.lol](https://www.adsb.lol/), within about 290 miles of the middle of the map. Tap one for its altitude,

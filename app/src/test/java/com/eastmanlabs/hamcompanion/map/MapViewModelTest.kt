@@ -285,6 +285,7 @@ class MapViewModelTest {
         assertEquals("No matches", matchLabel(-1, 0, false)); assertEquals("1 match", matchLabel(-1, 1, false))
         assertEquals("12 matches", matchLabel(-1, 12, false)); assertEquals("3 of 12", matchLabel(2, 12, false))
         assertEquals("1 of 2,000+", matchLabel(0, 2000, true))
+        assertEquals(listOf("None", "12", "3/12", "1/2,000+"), listOf(shortMatchLabel(-1, 0, false), shortMatchLabel(-1, 12, false), shortMatchLabel(2, 12, false), shortMatchLabel(0, 2000, true)))
     }
     @Test fun mapCenterIsWhereTheMapWasLeft() {
         val v = vm(ni6bb); assertNull(v.mapCenter())

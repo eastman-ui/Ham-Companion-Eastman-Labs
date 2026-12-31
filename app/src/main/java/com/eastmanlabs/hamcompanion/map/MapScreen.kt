@@ -312,9 +312,6 @@ fun MapScreen(
             // A match stepped to can be farther away than the 200 stations drawn.
             val drawn = st.nearby.map { it.station } + listOfNotNull(st.matches.firstOrNull { m -> m.id == selectedId && st.nearby.none { it.station.id == m.id } })
             StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar, air, ships, balloons, drones)
-            val stepper = @Composable {
-                if (st.query.isNotBlank()) MatchStepper(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) }
-            }
             // Status cards go between the two buttons, so they cover as little of the map as they can.
             if (!showSearch) Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallFloatingActionButton(onClick = { showSearch = true }, containerColor = HamColors.Panel) {
@@ -322,7 +319,7 @@ fun MapScreen(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (st.query.isNotBlank()) Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) { Tag("\"${st.query}\"", HamColors.Accent) }
-                    if (st.query.isNotBlank()) Box(Modifier.background(HamColors.Panel, RoundedCornerShape(12.dp))) { stepper() }
+                    if (st.query.isNotBlank()) Box(Modifier.background(HamColors.Panel, RoundedCornerShape(12.dp))) { MatchStepper(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) } }
                     trip?.let { TripBar(it, onOpen = onTrip, onClear = vm::clearTrip) }
                     radar?.let { RadarBar(it) }
                     airBar(Modifier)
@@ -337,11 +334,11 @@ fun MapScreen(
                     OutlinedTextField(
                         value = st.query, onValueChange = vm::onQuery, singleLine = true,
                         placeholder = { Text("Callsign, frequency or town", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f),
+                        trailingIcon = if (st.query.isBlank()) null else ({ MatchStepperInside(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) } }),
                     )
                     filterMenu()
                     IconButton(onClick = { showSearch = false }) { Icon(Icons.Filled.Close, contentDescription = "Hide search") }
                 }
-                stepper()
                 trip?.let { TripBar(it, Modifier.padding(top = 8.dp), onOpen = onTrip, onClear = vm::clearTrip) }
                 radar?.let { RadarBar(it, Modifier.padding(top = 8.dp)) }
                 airBar(Modifier.padding(top = 8.dp))
