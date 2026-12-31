@@ -211,7 +211,8 @@ and call CQ.
 
 **Ready-made sets:** ham calling, NOAA weather, MURS, FRS/GMRS, marine, public safety interop, WWV time signals and airband.
 
-**Your own presets:** save channels or a whole group you read from one radio, and put them on another. You can also
+**Your own presets:** save channels, a group, or several groups you read from one radio, and put them on another. Groups
+saved together go back into separate groups, starting at the one you have open. You can also
 import a CSV. DMR, YSF and NXDN channels are left out, and the app tells you which.
 
 **Also here:** rename and delete groups, tune the radio, backups, a radio log, and exports for the UV-Pro and DM-32UV.

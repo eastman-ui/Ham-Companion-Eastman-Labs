@@ -43,6 +43,19 @@ class SavedPresetsTest {
     private fun put(m: RadioModel, c: Channel): RadioChannel = plan(m).run { place(0, c, 0, 0, null).getOrThrow(); current(0, 0) }
     private fun facts(c: RadioChannel) = listOf(c.nameText, c.rxHz, c.txHz, c.toneText, c.rxToneText, c.sound, c.txDisabled)
 
+    @Test fun groupsAreKeptAndOldPresetsStillOpen() {
+        val list = listOf("A", "B", "C").map { Channel(it, rpt(null, 146.52, input = 146.52)) }
+        val file = tmp.newFile().also { it.delete() }
+        SavedPresets(file).save("Two", list, listOf(PresetGroup("1–100", 2), PresetGroup("101–200", 1)))
+        assertEquals(listOf("1–100" to listOf("A", "B"), "101–200" to listOf("C")), SavedPresets(file).load().single().split.map { (n, c) -> n to c.map { it.name } })
+        // One group, or groups that don't add up, is a plain list.
+        for (groups in listOf(emptyList(), listOf(PresetGroup("1–100", 3)), listOf(PresetGroup("1–100", 2), PresetGroup("101–200", 5)))) {
+            val p = SavedPresets(file).save("Two", list, groups).single()
+            assertEquals(3, p.channels.size); assertTrue(p.groups.isEmpty()); assertEquals("A, B, C", p.about)
+        }
+        assertFalse(file.readText().contains("groups")) // what older versions wrote, and still read
+    }
+
     /** Read from any radio, save, close the app, put on any radio: the channel is the same. */
     @Test fun everyRadioToEveryRadio() {
         val made = listOf(

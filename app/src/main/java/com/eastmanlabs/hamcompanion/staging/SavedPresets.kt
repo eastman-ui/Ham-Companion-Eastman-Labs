@@ -67,9 +67,9 @@ class SavedPresets(private val file: File) {
     }
 
     /** Adds the preset, replacing one with the same name (any case). */
-    @Synchronized fun save(name: String, channels: List<Channel>): List<PresetSet> {
+    @Synchronized fun save(name: String, channels: List<Channel>, groups: List<PresetGroup> = emptyList()): List<PresetSet> {
         val old = load(); val at = old.indexOfFirst { it.name.equals(name, ignoreCase = true) }
-        val new = set(name, channels)
+        val new = set(name, channels, groups)
         return write(if (at < 0) old + new else old.toMutableList().also { it[at] = new })
     }
 
@@ -81,14 +81,19 @@ class SavedPresets(private val file: File) {
     }
 }
 
-private fun set(name: String, channels: List<Channel>) =
-    PresetSet(name, channels.take(4).joinToString { it.name } + if (channels.size > 4) "…" else "", channels)
+/** Groups that don't add up to the channels are dropped: the channels still count. */
+private fun set(name: String, channels: List<Channel>, groups: List<PresetGroup>): PresetSet {
+    val kept = groups.takeIf { it.size > 1 && it.all { g -> g.count > 0 } && it.sumOf { g -> g.count } == channels.size }.orEmpty()
+    val about = if (kept.isEmpty()) channels.take(4).joinToString { it.name } + if (channels.size > 4) "…" else ""
+        else "${kept.size} groups: " + kept.take(4).joinToString { it.name } + if (kept.size > 4) "…" else ""
+    return PresetSet(name, about, channels, kept)
+}
 
 internal fun presetsJson(sets: List<PresetSet>): JSONObject = JSONObject().put("version", 1).put("presets", JSONArray(sets.map { p ->
     JSONObject().put("name", p.name).put("channels", JSONArray(p.channels.map { (name, s) ->
         JSONObject().put("name", name).put("rx", s.outputMhz).put("tx", s.inputMhz).put("txTone", toneText(s.txTone))
             .put("rxTone", toneText(s.rxTone)).put("mode", s.mode).put("notes", s.notes.orEmpty())
-    }))
+    })).apply { if (p.groups.isNotEmpty()) put("groups", JSONArray(p.groups.map { JSONObject().put("name", it.name).put("count", it.count) })) }
 }))
 
 /** Throws JSONException or [IOException] when a preset can't be read. */
@@ -101,6 +106,6 @@ internal fun presetsFromJson(o: JSONObject): List<PresetSet> {
             val c = list.getJSONObject(n)
             Channel(c.getString("name"), savedStation("saved:$name:$n", c.getDouble("rx"), c.getDouble("tx"),
                 tone(c.getString("txTone")), tone(c.getString("rxTone")), c.getString("mode"), c.optString("notes").ifEmpty { null }))
-        })
+        }, p.optJSONArray("groups")?.let { g -> List(g.length()) { n -> g.getJSONObject(n).run { PresetGroup(getString("name"), getInt("count")) } } }.orEmpty())
     }
 }

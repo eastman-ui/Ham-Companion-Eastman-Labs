@@ -527,10 +527,15 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         val slots = savingPreset // null = the whole group
         fun close() { savingGroup = false; savingPreset = null }
         val taken by prog.presets.collectAsStateWithLifecycle()
-        NameDialog("Save as preset", if (slots == null) g.name.trim().take(PRESET_NAME_MAX) else "", PRESET_NAME_MAX,
+        val filled = remember { if (slots == null) prog.filledGroups() else emptyList() }
+        var groups by remember { mutableStateOf(setOf(g.index)) }
+        val radioName = com.eastmanlabs.hamcompanion.radio.SavedRadios(androidx.compose.ui.platform.LocalContext.current).currentName
+        val start = when { slots != null -> ""; groups.size > 1 -> radioName; else -> filled.firstOrNull { it.first in groups }?.second.orEmpty() }
+        NameDialog("Save as preset", start.take(PRESET_NAME_MAX), PRESET_NAME_MAX,
             "Saves names, frequencies, tones and FM width on this phone. Add them to any radio from + Add channels.", confirm = "Save", upper = false,
             warn = { n -> "Replaces your preset with this name.".takeIf { taken.any { it.name.equals(n.trim(), ignoreCase = true) } } },
-            onDone = { n -> prog.savePreset(n, g.index, slots); close(); picked = emptySet() }, onDismiss = ::close)
+            extra = if (filled.size > 1) { { PresetGroups(filled, groups, if (isFe) "zones" else "groups") { groups = it } } } else null, ready = groups.isNotEmpty(),
+            onDone = { n -> if (slots == null) prog.savePreset(n, groups) else prog.savePreset(n, g.index, slots); close(); picked = emptySet() }, onDismiss = ::close)
     }
     if (picked.isNotEmpty()) Column {
         Text("${picked.size} selected", color = HamColors.Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -757,22 +762,41 @@ private fun Backups(prog: RadioProgramViewModel) {
 }
 
 /** Name entry: uppercase, printable ASCII, at most [max] characters. */
+/** Which of the radio's [filled] groups go into one preset. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun PresetGroups(filled: List<Triple<Int, String, Int>>, on: Set<Int>, word: String, onChange: (Set<Int>) -> Unit) {
+    val all = filled.map { it.first }.toSet()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("${filled.filter { it.first in on }.sumOf { it.third }} channels from ${on.size} of ${filled.size} $word", Modifier.weight(1f), color = HamColors.Secondary, fontSize = 13.sp)
+        TextButton(onClick = { onChange(all) }, enabled = on != all) { Text("All") }
+    }
+    androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 8.dp).heightIn(max = 180.dp).verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        filled.forEach { (index, name, n) ->
+            FilterChip(selected = index in on, onClick = { onChange(if (index in on) on - index else on + index) }, label = { Text("$name · $n") })
+        }
+    }
+}
+
 @Composable
 internal fun NameDialog(title: String, start: String, max: Int, note: String, confirm: String = "Done", upper: Boolean = true, warn: (String) -> String? = { null },
+                       extra: (@Composable () -> Unit)? = null, ready: Boolean = true,
                        onDone: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf(start) }
+    var typed by remember { mutableStateOf<String?>(null) } // until then the suggestion may still change
+    val name = typed ?: start
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column {
-                androidx.compose.material3.OutlinedTextField(name, { name = (if (upper) it.uppercase() else it).filter { c -> c.code in 32..126 }.take(max) },
+                extra?.invoke()
+                androidx.compose.material3.OutlinedTextField(name, { typed = (if (upper) it.uppercase() else it).filter { c -> c.code in 32..126 }.take(max) },
                     singleLine = true, supportingText = { Text("${name.length}/$max") })
                 Text(note, color = HamColors.Secondary, fontSize = 12.sp)
                 warn(name)?.let { Text(it, color = HamColors.Amber, fontSize = 12.sp) }
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank()) { Text(confirm) } },
+        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = ready && name.isNotBlank()) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
