@@ -83,7 +83,12 @@ internal fun offsetTone(c: RadioChannel): String {
     return listOf(off, c.toneText).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
-private fun where(g: Int, s: Int) = "Group ${g + 1} ch ${s + 1}"
+/** The channel number the radio itself shows: the Mini counts 1 to 999, the others start again in each group. */
+internal fun channelNumber(model: com.eastmanlabs.hamcompanion.radio.RadioModel?, g: Int, s: Int) =
+    if (model == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini) g * 100 + s + 1 else s + 1
+internal fun where(model: com.eastmanlabs.hamcompanion.radio.RadioModel?, g: Int, s: Int) =
+    if (model == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini) "Channel ${channelNumber(model, g, s)}" else "Group ${g + 1} ch ${s + 1}"
+internal fun counted(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
 
 /** Human row label: the radio's own name if it is saved, or its model (the file's model field, absent = UV-Pro) + date. */
 internal fun backupLabel(f: File, nameOf: (String) -> String? = { null }): String = runCatching {
@@ -482,12 +487,13 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     val nameMax = s.model.nameMax
     editingSlot?.let { slot ->
         val cur = prog.plan?.current(g.index, slot)
-        ChannelDialog(if (cur?.isEmpty != false) "Add channel ${slot + 1}" else "Edit channel ${slot + 1}", cur?.takeUnless { it.isEmpty }, nameMax,
+        val n = channelNumber(s.model, g.index, slot)
+        ChannelDialog(if (cur?.isEmpty != false) "Add channel $n" else "Edit channel $n", cur?.takeUnless { it.isEmpty }, nameMax,
             onDone = { n, rx, off, tone, gmrsTx -> prog.editSlot(g.index, slot, n, rx, off, tone, gmrsTx); editingSlot = null }, onDismiss = { editingSlot = null })
     }
     renamingSlot?.let { slot ->
         val shown = prog.plan?.current(g.index, slot)
-        NameDialog("Rename channel ${slot + 1}", shown?.nameText.orEmpty(), nameMax,
+        NameDialog("Rename channel ${channelNumber(s.model, g.index, slot)}", shown?.nameText.orEmpty(), nameMax,
             "Shows in Review; written with your other changes.",
             onDone = { n -> prog.renameSlot(g.index, slot, n); renamingSlot = null; picked = emptySet() }, onDismiss = { renamingSlot = null })
     }
@@ -579,7 +585,7 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
                 .clickable { if (sel != null) prog.tapSlot(g.index, slot) else picked = if (isPicked) picked - slot else picked + slot }
                 .padding(vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val number = if (s.model == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini) g.index * 100 + slot + 1 else slot + 1
+                val number = channelNumber(s.model, g.index, slot)
                 Text("$number", Modifier.width(if (number >= 100) 32.dp else 24.dp), color = HamColors.Secondary, fontSize = 13.sp)
                 if (shown.isEmpty) Text("· empty ·", color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 else {
@@ -589,18 +595,21 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
                     Text(offsetTone(shown), color = HamColors.Secondary, fontSize = 12.sp, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
-                when {
-                    change == null -> if (!c.isEmpty && c.txDisabled) Tag("RX only", HamColors.Secondary)
-                    change.note?.startsWith(NOTE_MOVED_PREFIX) == true -> Tag("moved", HamColors.Blue)
-                    change.after.isEmpty -> Tag("delete", HamColors.Amber)
-                    change.note != null -> Tag("new · RX only", HamColors.Amber)
-                    else -> Tag("new", HamColors.Green)
+                // Undo goes under the tag: beside it, a narrow phone has no room left for either.
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    when {
+                        change == null -> if (!c.isEmpty && c.txDisabled) Tag("RX only", HamColors.Secondary)
+                        change.note?.startsWith(NOTE_MOVED_PREFIX) == true -> Tag("moved", HamColors.Blue)
+                        change.after.isEmpty -> Tag("delete", HamColors.Amber)
+                        change.note != null -> Tag("RX only", HamColors.Amber)
+                        else -> Tag("new", HamColors.Green)
+                    }
+                    if (change != null) Text("Undo", color = HamColors.Amber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                        modifier = Modifier.clickable { prog.undo(g.index, slot) }.padding(horizontal = 6.dp, vertical = 4.dp))
                 }
-                if (change != null) Text("Undo", color = HamColors.Amber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { prog.undo(g.index, slot) }.padding(start = 4.dp))
                 if (!c.locked) Box {
                     androidx.compose.material3.IconButton(onClick = { menuSlot = slot }, modifier = Modifier.size(28.dp)) {
-                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, contentDescription = "Channel ${slot + 1} options", tint = HamColors.Secondary)
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, contentDescription = "Channel $number options", tint = HamColors.Secondary)
                     }
                     androidx.compose.material3.DropdownMenu(expanded = menuSlot == slot, onDismissRequest = { menuSlot = null }) {
                         val items = if (shown.isEmpty) listOf("Add channel" to { editingSlot = slot })
@@ -623,11 +632,11 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         val free = prog.plan?.firstFree(pg)
         AlertDialog(
             onDismissRequest = prog::cancelOld,
-            title = { Text("What happens to ${old.nameText.ifEmpty { "channel ${ps + 1}" }}?") },
-            text = { Text("${where(pg, ps)} already has ${label(old)}.") },
+            title = { Text("What happens to ${old.nameText.ifEmpty { "channel ${channelNumber(s.model, pg, ps)}" }}?") },
+            text = { Text("${where(s.model, pg, ps)} already has ${label(old)}.") },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    if (free != null) TextButton(onClick = { prog.confirmOld(OldChannel.MoveTo(free)) }) { Text("Move it to channel ${free + 1}") }
+                    if (free != null) TextButton(onClick = { prog.confirmOld(OldChannel.MoveTo(free)) }) { Text("Move it to channel ${channelNumber(s.model, pg, free)}") }
                     TextButton(onClick = { prog.confirmOld(OldChannel.Delete) }) { Text("Delete it") }
                     TextButton(onClick = prog::cancelOld) { Text("Cancel") }
                 }
@@ -682,22 +691,23 @@ private fun ReviewAndWrite(prog: RadioProgramViewModel, withRadio: ((String) -> 
     val working by prog.working.collectAsStateWithLifecycle()
     val result by prog.result.collectAsStateWithLifecycle()
     val needsRead by prog.needsRead.collectAsStateWithLifecycle()
+    val model = prog.plan?.snapshot?.model
     var reviewing by remember { mutableStateOf(false) }
     if (needsRead) Text("The radio may have changed. Read it again to see its current channels before writing.", color = HamColors.Amber, fontSize = 13.sp)
     if (changes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { reviewing = true }, enabled = busy == null && !working && !needsRead) {
-            Text(if (restoring) "Review restore · ${changes.size} channels" else "Review & write ${changes.size} changes")
+            Text(if (restoring) "Review restore · ${counted(changes.size, "channel")}" else "Review & write ${counted(changes.size, "change")}")
         }
         if (restoring) TextButton(onClick = prog::cancelRestore) { Text("Cancel restore") }
     }
     if (reviewing) AlertDialog(
         onDismissRequest = { reviewing = false },
-        title = { Text(if (restoring) "Restore ${changes.size} channels?" else "Write ${changes.size} changes?") },
+        title = { Text(if (restoring) "Restore ${counted(changes.size, "channel")}?" else "Write ${counted(changes.size, "change")}?") },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text("A backup of every group is saved first. Each channel is read back to check it.", fontSize = 12.sp, color = HamColors.Secondary)
                 changes.forEach { c ->
-                    Text(where(c.group, c.slot), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                    Text(where(model, c.group, c.slot), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                     Text(label(c.before), fontSize = 12.sp, color = HamColors.Secondary)
                     Text("→ ${label(c.after)}", fontSize = 12.sp, color = HamColors.Green)
                     c.note?.let { Text(it, fontSize = 11.sp, color = HamColors.Amber) }
@@ -716,7 +726,7 @@ private fun ReviewAndWrite(prog: RadioProgramViewModel, withRadio: ((String) -> 
                     r.error?.let { Text(it, color = HamColors.Amber, fontSize = 13.sp) }
                     r.note?.let { Text(it, color = HamColors.Secondary, fontSize = 12.sp) }
                     r.results.forEach { s ->
-                        Text("${if (s.ok) "Done" else "Failed"} ${where(s.group, s.slot)}: ${s.message}", fontSize = 13.sp,
+                        Text("${if (s.ok) "Done" else "Failed"} ${where(model, s.group, s.slot)}: ${s.message}", fontSize = 13.sp,
                             color = if (s.ok) HamColors.Green else HamColors.Amber)
                     }
                 }

@@ -23,6 +23,15 @@ class MiniChoicesTest {
         assertEquals("45:C7", miniResolve("45:C7", emptyList()))
     }
 
+    @Test fun whereTheRadioLastAnsweredSettlesItAmongSeveral() {
+        val mine = MiniSeen(null, "5A:00", true, -50); val other = mine.copy(address = "6B:00")
+        assertEquals("5A:00", miniResolve("45:C7", listOf(other, mine), "5A:00"))
+        assertEquals("45:C7", miniResolve("45:C7", listOf(MiniSeen(null, "45:C7", true, -90), mine), "5A:00"))
+        // It has moved on since: the only radio is taken, two are not guessed between.
+        assertEquals("6B:00", miniResolve("45:C7", listOf(other), "5A:00"))
+        assertEquals("45:C7", miniResolve("45:C7", listOf(other, other.copy(address = "7C:00")), "5A:00"))
+    }
+
     @Test fun randomStaticAddress() {
         assertTrue(miniRandomAddress("C4:00:00:00:00:13")); assertFalse(miniRandomAddress("50:F8:00:00:00:11"))
     }
