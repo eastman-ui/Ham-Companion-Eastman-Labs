@@ -278,6 +278,7 @@ How many channels the app can put on each radio:
 | RT-950 Pro, factory firmware | 99 (69 in zone 10) | 960. Channels 961 to 990 are never written |
 | RT-950 Pro, Ferrite or Hiram | 256 | 4,000 |
 | UV-5R Mini | 100 (99 in the last group) | 999 |
+| DM-32UV on RadioFoundry | 80 | 1,024 |
 
 **+ Add channels** goes up to the limit of one zone or group, and **Trip** goes past it so you can fill several. Once you've read the radio, **+ Add channels** also
 shows how much room is left in the one you picked, and one tap on **Use** sets the number to fill it. For more, pick
