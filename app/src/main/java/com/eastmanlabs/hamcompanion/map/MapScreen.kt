@@ -436,7 +436,7 @@ internal suspend fun phoneLocation(ctx: Context): Pair<Double, Double>? {
 @Composable
 private fun NearbySheet(st: MapState, onAdd: (Station) -> Unit, onOpen: (Station) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        SectionLabel(if (st.favoritesOnly) "Favorites" else "Nearby", top = 0.dp)
+        SectionLabel(if (st.favoritesOnly && st.query.isBlank()) "Favorites" else "Nearby", top = 0.dp)
         if (StationKind.Gmrs in st.filters && !st.favoritesOnly) {
             val ctx = LocalContext.current
             // myGMRS terms forbid bulk copying, so we link out; frequencies/tones need your myGMRS login there.

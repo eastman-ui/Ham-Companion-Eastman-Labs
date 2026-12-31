@@ -53,6 +53,13 @@ class FavoritesTest {
         assertEquals(listOf("FAR"), v.shown())
     }
 
+    @Test fun turningItOnClearsTheSearch() {
+        favorites.toggle(near)
+        val v = vm(); v.onQuery("FAR"); v.toggleFavoritesOnly()
+        assertEquals(listOf("NEAR"), v.shown())
+        assertEquals("", v.state.value.query)
+    }
+
     @Test fun unstarringKeepsTheCardOpen() {
         favorites.toggle(near)
         val v = vm(); v.toggleFavoritesOnly(); v.shown(); v.open(near); v.toggleFavorite(near)

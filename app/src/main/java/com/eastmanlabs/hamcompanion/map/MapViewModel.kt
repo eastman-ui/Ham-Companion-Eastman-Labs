@@ -270,7 +270,8 @@ class MapViewModel(
 
     fun toggleBand(b: com.eastmanlabs.hamcompanion.station.Band) { _state.update { it.copy(bands = if (b in it.bands) it.bands - b else it.bands + b) }; reload() }
     fun toggleMode(m: com.eastmanlabs.hamcompanion.station.VoiceMode) { _state.update { it.copy(modes = if (m in it.modes) it.modes - m else it.modes + m) }; reload() }
-    fun toggleFavoritesOnly() { _state.update { it.copy(favoritesOnly = !it.favoritesOnly) }; reload() }
+    /** Clears the search, which would otherwise go on showing its own matches. */
+    fun toggleFavoritesOnly() { _state.update { it.copy(favoritesOnly = !it.favoritesOnly, query = "", matchId = null) }; reload() }
     /** Stars or unstars [s]. Its card stays open, even when only favorites show. */
     fun toggleFavorite(s: Station) { if (selectedId.value == s.id && _focused.value == null) _focused.value = s; favorites?.toggle(s) }
 
