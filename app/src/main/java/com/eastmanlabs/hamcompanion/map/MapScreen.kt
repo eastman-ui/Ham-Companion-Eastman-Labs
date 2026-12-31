@@ -213,7 +213,7 @@ internal fun hasLocation(ctx: Context) =
 fun MapScreen(
     vm: MapViewModel, onAddToStaging: (Station) -> Unit, importedMaps: List<ImportedMap> = emptyList(),
     trackFor: suspend (String) -> List<Pair<Double, Double>> = { emptyList() },
-    onMessage: (via: String, call: String) -> Unit = { _, _ -> }, onTrip: () -> Unit = {}, onLog: (com.eastmanlabs.hamcompanion.callsign.CallLogEntry) -> Unit = {},
+    onMessage: (via: String, call: String) -> Unit = { _, _ -> }, onTrip: () -> Unit = {}, onHike: (com.eastmanlabs.hamcompanion.trip.Trip, com.eastmanlabs.hamcompanion.trip.Trip?) -> Unit = { _, _ -> }, onLog: (com.eastmanlabs.hamcompanion.callsign.CallLogEntry) -> Unit = {},
 ) {
     val st by vm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -268,6 +268,8 @@ fun MapScreen(
     val trails = vm.trails.takeIf { showTrails }; val land = vm.land.takeIf { showLand }
     val outdoors = listOfNotNull(trails, land)
     val areas = remember { vm.topo(ctx) }
+    val hikes = remember { vm.hikes(ctx) }
+    androidx.activity.compose.BackHandler(hikes.on) { hikes.close() }
     LaunchedEffect(areas.saved) { vm.trails.saved = areas.withKind(Outdoor.Trails); vm.land.saved = areas.withKind(Outdoor.Land) }
     outdoors.forEach { OutdoorUpdates(it) }
     val outdoorPick by vm.outdoorPick.collectAsStateWithLifecycle()
@@ -359,13 +361,14 @@ fun MapScreen(
         Box(Modifier.padding(pad).fillMaxSize()) {
             // A match stepped to can be farther away than the 200 stations drawn.
             val drawn = st.nearby.map { it.station } + listOfNotNull(st.matches.firstOrNull { m -> m.id == selectedId && st.nearby.none { it.station.id == m.id } })
-            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar, air, ships, balloons, drones, parkSpots, alerts, ares, topo, trails, land)
+            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar, air, ships, balloons, drones, parkSpots, alerts, ares, topo, trails, land, hikes)
             // Status cards go between the two buttons, so they cover as little of the map as they can.
-            if (!showSearch) Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!showSearch || hikes.on) Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallFloatingActionButton(onClick = { showSearch = true }, containerColor = HamColors.Panel) {
                     Icon(Icons.Filled.Search, contentDescription = "Search", tint = HamColors.Text)
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (hikes.on) TrailPlanCard(hikes, onSave = { t -> val old = hikes.editing; hikes.close(); onHike(t, old) }, Modifier.weight(1f))
+                else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (st.query.isNotBlank()) Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) { Tag("\"${st.query}\"", HamColors.Accent) }
                     if (st.query.isNotBlank()) Box(Modifier.background(HamColors.Panel, RoundedCornerShape(12.dp))) { MatchStepper(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) } }
                     trip?.let { TripBar(it, onOpen = onTrip, onClear = vm::clearTrip) }
@@ -375,7 +378,7 @@ fun MapScreen(
                 filterMenu()
             }
             // Solid floating card so the search box and chips stay readable over the map.
-            if (showSearch) Column(Modifier.fillMaxWidth().padding(10.dp)
+            if (showSearch && !hikes.on) Column(Modifier.fillMaxWidth().padding(10.dp)
                 .background(HamColors.Panel, RoundedCornerShape(16.dp))
                 .border(1.dp, HamColors.Border, RoundedCornerShape(16.dp)).padding(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -554,7 +557,7 @@ private fun StationMap(
     stations: List<Station>, permitted: Boolean, vm: MapViewModel, imported: List<ImportedMap>,
     trackFor: suspend (String) -> List<Pair<Double, Double>>,
     trip: ShownTrip?,
-    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?, air: AircraftState?, ships: ShipState?, balloons: BalloonState?, drones: DroneState?, parkSpots: ParkSpotsState?, alerts: WeatherAlertState?, ares: AresStations?, topo: TopoState?, trails: OutdoorLayer?, land: OutdoorLayer?,
+    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?, air: AircraftState?, ships: ShipState?, balloons: BalloonState?, drones: DroneState?, parkSpots: ParkSpotsState?, alerts: WeatherAlertState?, ares: AresStations?, topo: TopoState?, trails: OutdoorLayer?, land: OutdoorLayer?, hikes: TrailPlan,
 ) {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -584,6 +587,7 @@ private fun StationMap(
             val (lat, lon, zoom) = vm.startCamera() ?: Triple(DEFAULT_SPOT.first, DEFAULT_SPOT.second, DEFAULT_ZOOM)
             m.cameraPosition = CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build()
             m.addOnMapClickListener { p ->
+                if (hikes.on) { hikes.add(com.eastmanlabs.hamcompanion.trip.LatLon(p.latitude, p.longitude)); return@addOnMapClickListener true }
                 val pt = m.projection.toScreenLocation(p)
                 val station = m.dotNear(pt, 24f, "ares")?.getStringProperty("key")
                 vm.outdoorPick.value = null
@@ -846,12 +850,13 @@ private fun StationMap(
             }
         }))
     }
-    LaunchedEffect(style, trip) {
+    LaunchedEffect(style, trip, hikes.on, hikes.points, hikes.way) {
         val s = style ?: return@LaunchedEffect
-        val pts = trip?.trip?.route?.points.orEmpty(); val picks = trip?.stations.orEmpty()
+        // A hike being planned takes the place of the trip that's shown.
+        val pts = if (hikes.on) hikes.way?.points.orEmpty() else trip?.trip?.route?.points.orEmpty(); val picks = trip?.stations.orEmpty()
         s.getSourceAs<GeoJsonSource>("trip-route")?.setGeoJson(FeatureCollection.fromFeatures(
             if (pts.size < 2) emptyList() else listOf(Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) })))))
-        s.getSourceAs<GeoJsonSource>("trip-stops")?.setGeoJson(FeatureCollection.fromFeatures(trip?.trip?.stops.orEmpty().mapIndexed { i, p ->
+        s.getSourceAs<GeoJsonSource>("trip-stops")?.setGeoJson(FeatureCollection.fromFeatures((if (hikes.on) hikes.points else trip?.trip?.let { t -> (if (t.hike != null) listOf(t.from) else emptyList()) + t.stops.map { com.eastmanlabs.hamcompanion.trip.LatLon(it.lat, it.lon) } }.orEmpty()).mapIndexed { i, p ->
             Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply { addStringProperty("label", "${i + 1}") }
         }))
         s.getSourceAs<GeoJsonSource>("trip-stations")?.setGeoJson(FeatureCollection.fromFeatures(picks.map {

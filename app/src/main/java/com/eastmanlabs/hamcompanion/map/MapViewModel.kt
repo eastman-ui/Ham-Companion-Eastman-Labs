@@ -180,8 +180,13 @@ class MapViewModel(
     /** Planned route and its repeaters, drawn on top of everything; null when no trip is shown. */
     val trip: StateFlow<ShownTrip?> = _trip.asStateFlow()
 
-    fun showTrip(t: com.eastmanlabs.hamcompanion.trip.Trip, stations: List<Station>) {
-        val points = t.route.points; _trip.value = ShownTrip(t, stations)
+    /** [look]: moves the map to it. */
+    fun showTrip(t: com.eastmanlabs.hamcompanion.trip.Trip, stations: List<Station>, look: Boolean = true) {
+        _trip.value = ShownTrip(t, stations); if (look) lookAt(t, stations)
+    }
+
+    fun lookAt(t: com.eastmanlabs.hamcompanion.trip.Trip, stations: List<Station> = emptyList()) {
+        val points = t.route.points
         val all = points.map { it.lat to it.lon } + stations.map { it.lat to it.lon }
         fittedOnce = true
         move(MapArea("Trip", all.minOf { it.first }, all.minOf { it.second }, all.maxOf { it.first }, all.maxOf { it.second }))
@@ -202,6 +207,10 @@ class MapViewModel(
     val land = OutdoorLayer(Outdoor.Land)
     /** The trail or land that was tapped. */
     val outdoorPick = MutableStateFlow<OutdoorPick?>(null)
+    private var hikePlan: TrailPlan? = null
+    fun hikes(ctx: android.content.Context) = hikePlan ?: ctx.applicationContext.let { app ->
+        TrailPlan(com.eastmanlabs.hamcompanion.trip.TrailRouter(java.io.File(app.filesDir, "brouter")) { app.assets.open("brouter/$it") }.asSource(), viewModelScope)
+    }.also { hikePlan = it }
     private var topoState: TopoState? = null
     fun topo(ctx: android.content.Context) = topoState ?: TopoState(java.io.File(ctx.applicationContext.filesDir, "topo"), viewModelScope).also { topoState = it }
     val weatherAlerts = WeatherAlertState()

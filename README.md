@@ -18,6 +18,7 @@
 - **Digital repeaters:** see which ones do Fusion, D-STAR, P25, NXDN or M17, and the color code and talkgroups on DMR.
 - **Will it reach?** Line of sight, coverage and a 3D view of the ground between you and a station.
 - **Trips:** plan a route with several stops, find up to 300 stations along it, and send them to your radio.
+- **Hikes:** tap points on the map and get a route along the trails, with distance and climb. Works without a signal once the area is downloaded.
 - **Weather:** radar, airport reports in plain words, and weather balloons.
 - **Live aircraft,** plus drones heard with the phone itself (experimental).
 - **Topo maps** from the US Geological Survey, with trails and public land, and areas you can save for use without a signal. T.REX maps can be imported too.
@@ -139,6 +140,7 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Map tiles | OpenFreeMap | The area you're viewing |
 | Place search | Nominatim (OpenStreetMap) | What you type |
 | Trip routes | OSRM demo server | Start, stops and end |
+| Trails for hiking routes | brouter.de | Which 5-degree square you're downloading. Routes are worked out on the phone |
 | Ground heights | Terrain Tiles on AWS | The area you're checking |
 | Topo map | US Geological Survey (The National Map) | The area you're viewing while the layer is on, or saving |
 | Trails and public land | US Geological Survey | The area you're viewing while a layer is on, or saving |

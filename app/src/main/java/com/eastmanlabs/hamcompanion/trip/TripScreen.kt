@@ -45,7 +45,7 @@ import com.eastmanlabs.hamcompanion.ui.PrimaryButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 
 @Composable
-fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.export.UV_PRO_GROUP_MAX, onShowOnMap: (Trip, List<AlongRoute>) -> Unit, onSendToRadio: (List<Station>) -> Unit) {
+fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.export.UV_PRO_GROUP_MAX, onShowOnMap: (Trip, List<AlongRoute>) -> Unit, onHike: (Trip?) -> Unit = {}, onSendToRadio: (List<Station>) -> Unit) {
     val trip by vm.trip.collectAsStateWithLifecycle()
     val picks by vm.picks.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
@@ -71,6 +71,10 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
         val t = trip
         if (t == null) {
             placeSearch(vm, query, places, busy == null, vm::choose)
+            item {
+                GroupLabel("On foot")
+                Group { GroupRow("Plan a hike on the map", sub = "Tap points and it follows the trails, without a signal too", first = true, onClick = { onHike(null) }) }
+            }
             if (saved.isNotEmpty()) {
                 item { GroupLabel("Saved trips") }
                 item {
@@ -92,7 +96,8 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
                 Spacer(Modifier.height(4.dp))
                 Group {
                     GroupRow(t.name, sub = tripMiles(t), first = true)
-                    t.stops.forEachIndexed { i, stop ->
+                    if (t.hike != null) GroupRow("Change it on the map", onClick = { onHike(t) })
+                    else t.stops.forEachIndexed { i, stop ->
                         GroupRow(stop.shortName, sub = stop.name.takeIf { it != stop.shortName },
                             leading = { Text("${i + 1}", color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.width(24.dp)) },
                             trailing = if (t.stops.size < 2) null else ({
@@ -101,7 +106,7 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
                                     "Remove" to { vm.removeStop(i) }))
                             }))
                     }
-                    if (adding) GroupRow("Cancel", onClick = vm::stopAdding) else GroupRow("+ Add a stop", onClick = vm::startAdding.takeIf { busy == null })
+                    if (t.hike != null) Unit else if (adding) GroupRow("Cancel", onClick = vm::stopAdding) else GroupRow("+ Add a stop", onClick = vm::startAdding.takeIf { busy == null })
                 }
                 if (adding) Spacer(Modifier.height(8.dp))
             }
@@ -181,7 +186,7 @@ internal fun channelNote(picks: List<AlongRoute>): String {
 }
 
 internal fun tripMiles(t: Trip): String =
-    "%.0f mi%s".format(t.route.miles, if (t.route.routed) " by road" else " · straight line")
+    t.hike?.let { hikeText(t.route.miles, it) } ?: "%.0f mi%s".format(t.route.miles, if (t.route.routed) " by road" else " · straight line")
 
 @Composable
 private fun TripSettings(vm: TripViewModel) {

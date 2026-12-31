@@ -126,6 +126,16 @@ Tap **+ Add a stop** to visit several places. Stops can be moved or removed, and
 needs internet. A trip can list up to 300 stations. If that's more than one zone or group holds, fill one on the Radio tab,
 then pick the next and fill that.
 
+**Plan a hike on the map** follows trails instead of roads:
+
+1. On the Trip tab, tap **Plan a hike on the map**, then tap the map where you'll start.
+2. The first time in an area, tap **Download**. One download covers 5 degrees each way and is 7 to 65 MB for most of the US. After that, no signal is needed.
+3. Tap where you're going, and more points to shape the route. For a loop, end where you started. The card shows the distance, climb and descent.
+4. Tap **Save**. It's kept with your trips, where you can find the repeaters along it or change it.
+
+Trails are from OpenStreetMap, which can be wrong or out of date, and very hard ones are left out. Climb is an estimate. Hikes go up to 60 miles.
+Save the [topo map](#map) for the area too, so you can see where you are.
+
 **Show on map** draws the route. The card at the top of the map opens the trip again, and its ✕ takes it off the map.
 
 ## APRS

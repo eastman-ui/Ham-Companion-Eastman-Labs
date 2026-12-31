@@ -194,7 +194,7 @@ class MainActivity : ComponentActivity() {
                         // No frame around the map, so nothing should show behind its bar.
                         if (section == Section.Map) androidx.compose.ui.Modifier.background(com.eastmanlabs.hamcompanion.ui.theme.HamColors.Background) else androidx.compose.ui.Modifier)
                     when (section) {
-                        Section.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onTrip = { nav.open(Section.Trip) }, onLog = {
+                        Section.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onTrip = { nav.open(Section.Trip) }, onHike = { t, old -> tripVm.saveHike(t, old).also { mapVm.showTrip(it, emptyList(), look = false) } }, onLog = {
                             com.eastmanlabs.hamcompanion.callsign.LogRequest.contact.value = it
                             nav.open(if (com.eastmanlabs.hamcompanion.callsign.ActivationPrefs(ctx).current != null) Section.Activate else Section.Contacts)
                         }, onAddToStaging = {
@@ -205,6 +205,11 @@ class MainActivity : ComponentActivity() {
                         })
                         Section.Trip -> com.eastmanlabs.hamcompanion.trip.TripScreen(tripVm, most = programVm.room(programVm.selectedGroup.value).holds,
                             onShowOnMap = { t, picks -> mapVm.showTrip(t, picks.map { it.station }); nav.open(Section.Map) },
+                            onHike = { t ->
+                                mapVm.clearTrip(); mapVm.hikes(ctx).start(t)
+                                if (t != null) mapVm.lookAt(t)
+                                nav.open(Section.Map)
+                            },
                             onSendToRadio = { picks ->
                                 stagingVm.addAll(picks.map { com.eastmanlabs.hamcompanion.export.Channel(com.eastmanlabs.hamcompanion.station.defaultName(it), it) })
                                 nav.open(Section.Radio)

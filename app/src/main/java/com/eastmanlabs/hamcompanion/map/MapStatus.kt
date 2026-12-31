@@ -91,8 +91,8 @@ class ShownTrip(val trip: com.eastmanlabs.hamcompanion.trip.Trip, val stations: 
 @Composable
 internal fun TripBar(t: ShownTrip, modifier: Modifier = Modifier, onOpen: () -> Unit, onClear: () -> Unit) {
     val n = t.stations.size
-    StatusCard("Trip", Icons.Filled.Route, "", null, "Trip " + t.trip.name.replaceFirstChar { it.lowercase() }, false,
-        listOf("${com.eastmanlabs.hamcompanion.trip.tripMiles(t.trip)} · $n ${if (n == 1) "station" else "stations"}" to HamColors.Secondary), modifier, onTap = onOpen, tapLabel = "Open the trip") {
+    StatusCard("Trip", Icons.Filled.Route, "", null, if (t.trip.hike != null) t.trip.name else "Trip " + t.trip.name.replaceFirstChar { it.lowercase() }, false,
+        listOf((com.eastmanlabs.hamcompanion.trip.tripMiles(t.trip) + if (t.trip.hike != null && n == 0) "" else " · $n ${if (n == 1) "station" else "stations"}") to HamColors.Secondary), modifier, onTap = onOpen, tapLabel = "Open the trip") {
         IconButton(onClick = onClear) { Icon(Icons.Filled.Close, contentDescription = "Clear trip from the map", tint = HamColors.Text, modifier = Modifier.size(20.dp)) }
     }
 }
