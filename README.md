@@ -20,7 +20,7 @@
 - **Trips:** plan a route with several stops, find up to 300 stations along it, and send them to your radio.
 - **Weather:** radar, airport reports in plain words, and weather balloons.
 - **Live aircraft,** plus drones heard with the phone itself (experimental).
-- **Topo maps** from the US Geological Survey, with areas you can save for use without a signal. T.REX maps can be imported too.
+- **Topo maps** from the US Geological Survey, with trails and public land, and areas you can save for use without a signal. T.REX maps can be imported too.
 - **Your own repeaters:** add ones the public lists are missing from a photo, a screenshot, a CSV or JSON list, or by typing them in.
 
 ### Your radios
@@ -141,6 +141,7 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Trip routes | OSRM demo server | Start, stops and end |
 | Ground heights | Terrain Tiles on AWS | The area you're checking |
 | Topo map | US Geological Survey (The National Map) | The area you're viewing while the layer is on, or saving |
+| Trails and public land | US Geological Survey | The area you're viewing while a layer is on, or saving |
 | Weather radar | Iowa State University (IEM) | The area you're viewing |
 | Airport weather | US National Weather Service (aviationweather.gov) | The airport you ask about, and your area to about 7 miles when it lists the nearest |
 | Weather alerts | US National Weather Service | The area you're viewing, to about 35 miles, and the alert you read, while the layer is on |

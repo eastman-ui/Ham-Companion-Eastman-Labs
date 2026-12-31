@@ -198,6 +198,10 @@ class MapViewModel(
     val shipReceiver = com.eastmanlabs.hamcompanion.sdr.ShipReceiver()
     val drones = DroneState()
     val parkSpots = ParkSpotsState()
+    val trails = OutdoorLayer(Outdoor.Trails)
+    val land = OutdoorLayer(Outdoor.Land)
+    /** The trail or land that was tapped. */
+    val outdoorPick = MutableStateFlow<OutdoorPick?>(null)
     private var topoState: TopoState? = null
     fun topo(ctx: android.content.Context) = topoState ?: TopoState(java.io.File(ctx.applicationContext.filesDir, "topo"), viewModelScope).also { topoState = it }
     val weatherAlerts = WeatherAlertState()

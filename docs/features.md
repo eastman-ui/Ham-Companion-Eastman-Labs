@@ -69,6 +69,9 @@ the others under **Also at this spot**: tap one to switch to it.
   **Not yet tried with a real drone**, only with simulated Bluetooth signals and sample messages.
 - **USGS topo:** contour lines, water, roads and many trails, for the US. Turn on **USGS topo** under **Map layers**, move to where you're going, then tap its
   bar to save the area for use without a signal. An area 20 miles across is roughly 50 to 100 MB.
+- **Trails and Public land:** two more map layers, from the US Geological Survey. Tap a trail for its name and what it's listed for. Land is
+  colored by access: green is open to the public, amber is limited, red is closed and gray isn't known. Saving a USGS topo area saves both with it.
+  **Don't use them to decide where you may go:** lines can be off, many trails are missing, and closures change. Follow signs. Private property lines aren't shown.
 - **Offline maps:** save the normal map in **Settings → Maps**, or import a topo map from the free T.REX Map Server, for more places and styles.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
 

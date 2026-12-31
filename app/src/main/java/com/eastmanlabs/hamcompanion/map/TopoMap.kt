@@ -91,7 +91,7 @@ private fun fetchTile(t: Tile): ByteArray? {
 
 /** The USGS topo layer and the areas saved for use without a signal. Lives with the map's view model, so a download goes on when you change tabs. */
 @Stable
-class TopoState internal constructor(private val dir: File, private val scope: CoroutineScope, private val fetch: (Tile) -> ByteArray? = ::fetchTile) {
+class TopoState internal constructor(private val dir: File, private val scope: CoroutineScope, private val extra: (Outdoor, MapArea) -> String = { k, a -> loadOutdoor(k, a) }, private val fetch: (Tile) -> ByteArray? = ::fetchTile) {
     var saved by mutableStateOf<List<ImportedMap>>(emptyList()); private set
     /** 0 to 1 while an area is being saved. */
     var progress by mutableStateOf<Float?>(null); private set
@@ -102,6 +102,19 @@ class TopoState internal constructor(private val dir: File, private val scope: C
     init { scope.launch { reload() } }
     private suspend fun reload() { saved = withContext(Dispatchers.IO) { dir.listFiles { f -> f.name.endsWith(EXT) }.orEmpty().sortedBy { it.name.lowercase() }.map { ImportedMap(it.name.removeSuffix(EXT), it) } } }
 
+    private fun side(m: File, k: Outdoor) = File(dir, "${m.name.removeSuffix(EXT)}.${k.file}.json")
+
+    /** The saved areas that have [kind] with them. */
+    suspend fun withKind(kind: Outdoor): List<Pair<MapArea, File>> = withContext(Dispatchers.IO) {
+        saved.mapNotNull { m -> side(m.file, kind).takeIf { it.exists() }?.let { f -> boundsOf(m)?.to(f) } }
+    }
+
+    private fun boundsOf(m: ImportedMap): MapArea? = runCatching {
+        SQLiteDatabase.openDatabase(m.file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("SELECT value FROM metadata WHERE name='bounds'", null).use { c -> c.moveToFirst(); c.getString(0) }
+        }.split(",").map { it.toDouble() }.let { (w, s, e, n) -> MapArea(m.name, s, w, n, e) }
+    }.getOrNull()
+
     fun freeName(): String = generateSequence(1) { it + 1 }.map { "Area $it" }.first { n -> saved.none { it.name.equals(n, ignoreCase = true) } }
 
     fun save(name: String, plan: TopoPlan) {
@@ -109,7 +122,10 @@ class TopoState internal constructor(private val dir: File, private val scope: C
         progress = 0f; result = null
         job = scope.launch {
             result = try {
-                val n = write(cleanName(name), plan); "Saved $n" to false
+                val n = write(cleanName(name), plan)
+                // The map is worth keeping without these, but it has to be said.
+                val missing = Outdoor.entries.filterNot { k -> keep(k, plan.area, side(File(dir, "$n$EXT"), k)) }
+                if (missing.isEmpty()) "Saved $n, with trails and public land" to false else "Saved $n, but without its ${missing.joinToString(" and ") { it.label }}" to true
             } catch (e: CancellationException) { throw e } catch (e: Exception) { "Not saved. ${e.message ?: "The download stopped."}" to true } finally { progress = null }
             reload()
         }
@@ -117,7 +133,13 @@ class TopoState internal constructor(private val dir: File, private val scope: C
 
     fun cancel() { job?.cancel(); progress = null }
 
-    fun delete(m: ImportedMap) { scope.launch { withContext(Dispatchers.IO) { m.file.delete() }; reload() } }
+    fun delete(m: ImportedMap) { scope.launch { withContext(Dispatchers.IO) { m.file.delete(); Outdoor.entries.forEach { side(m.file, it).delete() } }; reload() } }
+
+    private suspend fun keep(k: Outdoor, a: MapArea, to: File): Boolean = withContext(Dispatchers.IO) {
+        to.delete()
+        val part = File(dir, ".extra")
+        try { part.writeText(extra(k, a)); part.renameTo(to) } catch (e: CancellationException) { throw e } catch (e: Exception) { false } finally { part.delete() }
+    }
 
     /** Into a file of its own first, so a download that stops halfway leaves nothing behind. */
     private suspend fun write(name: String, plan: TopoPlan): String = withContext(Dispatchers.IO) {
@@ -205,7 +227,7 @@ private fun TopoDialog(state: TopoState, area: MapArea?, onDismiss: () -> Unit) 
                 if (plan == null) Text("The map shows too large an area to save. Close this and zoom in, to about 60 miles across.", color = HamColors.Secondary, fontSize = 14.sp)
                 else {
                     OutlinedTextField(name, { name = it.take(40) }, singleLine = true, label = { Text("Name") })
-                    Text("Saves what the map shows now, about ${plan.megabytes} MB." + if (plan.zoom < TOPO_MAX_ZOOM) " Zoom in for the most detail." else "", color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+                    Text("Saves what the map shows now, about ${plan.megabytes} MB, with its trails and public land." + if (plan.zoom < TOPO_MAX_ZOOM) " Zoom in for the most detail." else "", color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
                     PrimaryButton(if (state.saved.any { it.name.equals(cleanName(name), ignoreCase = true) }) "Replace ${cleanName(name)}" else "Save this area", onClick = { state.save(name, plan) })
                 }
             }
