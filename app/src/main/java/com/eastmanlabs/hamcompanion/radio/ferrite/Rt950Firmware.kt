@@ -123,7 +123,7 @@ class Rt950Auto(
             memory.set(address, fw)
             return s
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            if (remembered != null) memory.set(address, null) // maybe reflashed: detect again next time
+            if (remembered != null && (e as? RadioError)?.status != com.eastmanlabs.hamcompanion.radio.RADIO_BUSY) memory.set(address, null) // maybe reflashed: detect again next time
             throw e
         }
     }

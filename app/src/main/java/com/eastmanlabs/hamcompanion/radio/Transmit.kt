@@ -149,10 +149,10 @@ suspend fun sendNow(
     return try {
         if (opened) link.connect(address ?: return "Choose your radio first: turn on Radio in Messages → APRS once.")
         link.transmit(frame) ?: link.confirmKeyed()
-    } catch (e: Exception) {
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
         "Send failed: ${e.message}"
     } finally {
-        busy.value = null
+        busy.compareAndSet("transmitting", null)
         if (opened && !keepOpen) link.close()
     }
 }

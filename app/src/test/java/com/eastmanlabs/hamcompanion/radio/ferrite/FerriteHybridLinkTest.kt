@@ -219,4 +219,23 @@ class FerriteHybridLinkTest {
         assertEquals(LinkState.Connected, l.connectionState.value)
         l.close()
     }
+
+    /** Goes quiet once the frames are held, so a connect can be cancelled right after that. */
+    private class QuietAfterHold(val r: FakeFerrite) : com.eastmanlabs.hamcompanion.radio.rt950.Rt950Port by r, AutoCloseable by r {
+        val waiting = kotlinx.coroutines.CompletableDeferred<Unit>()
+        override suspend fun write(bytes: ByteArray) {
+            if (r.framesHeld) { waiting.complete(Unit); kotlinx.coroutines.awaitCancellation() }
+            r.write(bytes)
+        }
+    }
+
+    @Test fun cancelledConnectLetsGoOfTheRadio() = runBlocking {
+        val port = QuietAfterHold(radio)
+        val l = FerriteHybridLink({ port }, busy, scope, renewMs = 200, quietMs = 300)
+        val connecting = async(Dispatchers.Default) { l.connect("50:F8") }
+        withTimeout(3_000) { port.waiting.await() }
+        connecting.cancel(); connecting.join()
+        assertTrue("Bluetooth closed", radio.closed)
+        assertEquals(LinkState.Off, l.connectionState.value)
+    }
 }

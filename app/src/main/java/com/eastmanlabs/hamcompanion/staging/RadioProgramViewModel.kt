@@ -132,7 +132,7 @@ class RadioProgramViewModel(
                 if (!clearToLetGo()) return@launch
                 // Claim the radio before connecting. APRS holds the RT-950 link until this is set, and the
                 // radio only talks to one Bluetooth connection at a time.
-                busy.value = "JS8"
+                if (!busy.compareAndSet(null, "JS8")) throw RadioError("The radio is busy — wait for the current read or write to finish.")
                 beforeJs8()
                 val radio = programmer(address) as? com.eastmanlabs.hamcompanion.radio.ferrite.Js8Radio
                     ?: throw RadioError("JS8 needs the RT-950 on Hiram firmware.")
@@ -158,7 +158,7 @@ class RadioProgramViewModel(
             } finally {
                 progress.value = null
                 withContext(NonCancellable) { runCatching { js8Link?.js8Close() } }
-                if (busy.value == "JS8") busy.value = null
+                busy.compareAndSet("JS8", null)
                 js8Link = null
                 js8Queue.clear(); js8SawTx = false; js8Parts = 0
                 _js8.value = null
@@ -705,7 +705,7 @@ class RadioProgramViewModel(
                 message.value = e.message ?: "Something went wrong talking to the radio."
             } finally {
                 progress.value = null
-                if (model.value == RadioModel.UvPro && !keepLinkOpen()) link.close()
+                if (model.value == RadioModel.UvPro && !keepLinkOpen() && busy.value == null) link.close() // busy: someone else took it, and is using this link
                 _working.value = false
             }
         }

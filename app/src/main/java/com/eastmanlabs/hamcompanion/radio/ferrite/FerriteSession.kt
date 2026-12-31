@@ -21,6 +21,7 @@ private const val KEY_SHORT = 2
 private const val COOP_RX = 0x65
 /** Stock keypad codes used to open JS8 and to call CQ or stop a transmission. */
 internal const val KEY_BACK = 9; internal const val KEY_1 = 10; internal const val KEY_4 = 14; internal const val KEY_0 = 17
+private const val BAUD = 0x20; private val FAST_RATE = byteArrayOf(0, 0xC2.toByte(), 1, 0) // 115200 as a u32
 private const val CHANNEL = 2; private const val ZONE = 3
 private const val PROTOCOL = 1; private const val LAYOUT = 3; private const val BATCH = 5
 private val READS = setOf(HELLO, AUTH, USED, READ_MANY)
@@ -104,7 +105,7 @@ class FerriteSession(private val port: Rt950Port, private val askPin: suspend ()
     var hiramUnclear = false; private set
 
     internal fun guard(type: Int, payload: ByteArray) {
-        val ok = type in READS || (type == COOP_RX && payload.isEmpty()) ||
+        val ok = type in READS || (type == BAUD && payload.contentEquals(FAST_RATE)) || (type == COOP_RX && payload.isEmpty()) ||
             (type == SUBSCRIBE && payload.isNotEmpty() && (payload[0].toInt() and 0xFF) in SUB_MASKS) ||
             (type == FRAME && hybrid) || (type == MSGS && payload.size == 2) || type == MSG_STOP ||
             (type == READ && payload.size == 6 && payload[0].toInt() == APRS && payload.u16(1) == 0) ||
@@ -399,6 +400,37 @@ class FerriteSession(private val port: Rt950Port, private val askPin: suspend ()
     }
 
     /**
+     * [hello], then the fast Bluetooth rate for the long jobs (about 1.6 KB/s instead of 0.3). The radio agrees first,
+     * then its Bluetooth chip is switched, then a second hello proves it: without one the radio goes back to the normal
+     * rate by itself after 3 s, and the hello's own retries find it there. Never fails a job the normal rate can do.
+     */
+    private suspend fun helloFast(): String {
+        val v = hello()
+        if (!port.canSpeedUp) return v
+        val answer = exchange(BAUD, FAST_RATE)?.firstOrNull()?.toInt()
+        if (answer != null && answer != 0) { port.log("Bluetooth stays at the normal rate: ${STATUS[answer] ?: answer}."); return v }
+        if (answer == 0) {
+            delay(150) // the radio changes its own rate once this answer has left
+            try { port.speedUp(); dropChipAnswer(); port.log("Asked for fast Bluetooth.") }
+            catch (e: RadioError) { port.log("Fast Bluetooth: ${e.message}") }
+        } // no answer: the radio may have switched alone, and hello waits until it is back
+        return try { hello() } catch (e: RadioError) {
+            port.log("After the rate change: ${e.message}")
+            port.reopen(); part.clear(); hello()
+        }
+    }
+
+    /** The Bluetooth chip answers the switch itself ("!!!!" and 16 bytes) on the data channel; it must not run into the next frame. */
+    private suspend fun dropChipAnswer() {
+        var got = 0
+        withTimeoutOrNull(1_500) {
+            try { while (got < 20) got += port.incoming.receive().size }
+            catch (e: ClosedReceiveChannelException) { throw RadioError("The radio dropped the Bluetooth link.") }
+        }
+        part.clear()
+    }
+
+    /**
      * Whether this Hiram has the APRS engine. Hiram brought it back on Dec 28, 2026 in its standard build only, and both
      * builds name themselves "hiram" with the same version. Null when the radio gave no clear answer.
      */
@@ -459,7 +491,7 @@ class FerriteSession(private val port: Rt950Port, private val askPin: suspend ()
     }
 
     suspend fun readAll(progress: (Int, Int) -> Unit = { _, _ -> }): FerriteRead {
-        val v = hello()
+        val v = helloFast()
         val zl = used(ZONE, "Zone list"); val cl = used(CHANNEL, "Channel list")
         port.log("${cl.size} channels and ${zl.size} zones in use.")
         val total = zl.size + cl.size
@@ -474,7 +506,7 @@ class FerriteSession(private val port: Rt950Port, private val askPin: suspend ()
      * stop finishes the job. Returns the numbers that didn't read back as wanted.
      */
     suspend fun writeChannels(base: Map<Int, ByteArray>, want: Map<Int, ByteArray?>, zoneNames: Map<Int, String>): Set<Int> {
-        hello()
+        helloFast()
         val all = want.keys.sorted()
         val zonesUsed = want.values.filterNotNull().map { it.u16(2) }.filter { it != FE_NO_ZONE }.toSet()
         if (zonesUsed.isNotEmpty()) {
@@ -521,7 +553,7 @@ class FerriteSession(private val port: Rt950Port, private val askPin: suspend ()
      * it again after a stop finishes the job. Returns the zones as the radio has them afterwards.
      */
     suspend fun deleteZone(base: FerriteRead, want: FerriteRead, progress: (Int, Int) -> Unit = { _, _ -> }): Map<Int, ByteArray> {
-        hello()
+        helloFast()
         fun changed(): Nothing = throw RadioError("The radio's zones or channels changed since you read it. Nothing was written. Tap Read, then try again.")
         val zones = records(ZONE, "Zones", used(ZONE, "Zone list"))
         for (n in zones.keys + base.zones.keys) if (!sameZone(zones[n], base.zones[n]) && !sameZone(zones[n], want.zones[n])) changed()

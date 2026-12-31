@@ -125,4 +125,21 @@ class KissSendTest {
         val r = FakeRadio(listOf(listOf(ch(0)))).apply { settingsFail = true }
         org.junit.Assert.assertNull(r.transmit(frame)); org.junit.Assert.assertEquals(1, r.transmitted.size)
     }
+
+    @Test fun readWontTakeTheRadioFromASend() = runTest {
+        val radio = FakeRadio(listOf(listOf(emptyCh(0))))
+        val busy = kotlinx.coroutines.flow.MutableStateFlow<String?>("transmitting")
+        try { RadioProgrammer(radio, "AA:BB", busy).readAll { }; org.junit.Assert.fail("read anyway") }
+        catch (e: RadioError) { assertEquals(RADIO_BUSY, e.status) }
+        assertEquals("the send still holds it", "transmitting", busy.value)
+        org.junit.Assert.assertTrue(radio.sent.isEmpty())
+    }
+
+    @Test fun cancelledSendIsNotAFailedSend() = runTest {
+        val radio = FakeRadio(listOf(listOf(emptyCh(0)))).apply { onCall = { throw kotlinx.coroutines.CancellationException("closed") } }
+        val busy = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+        try { sendNow(radio, "AA:BB", ByteArray(5), busy, keepOpen = true); org.junit.Assert.fail("reported a failure") }
+        catch (e: kotlinx.coroutines.CancellationException) { }
+        assertNull(busy.value)
+    }
 }

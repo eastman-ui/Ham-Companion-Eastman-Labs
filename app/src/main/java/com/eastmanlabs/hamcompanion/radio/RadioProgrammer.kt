@@ -79,8 +79,5 @@ class RadioProgrammer(
         return false
     }
 
-    internal suspend fun <T> whileBusy(what: String, block: suspend () -> T): T {
-        busy.value = what
-        try { return block() } finally { busy.value = null }
-    }
+    internal suspend fun <T> whileBusy(what: String, block: suspend () -> T): T = busy.holding(what, block)
 }
