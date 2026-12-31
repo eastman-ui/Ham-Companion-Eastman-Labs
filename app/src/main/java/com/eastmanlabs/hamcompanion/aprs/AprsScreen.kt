@@ -68,11 +68,10 @@ import com.eastmanlabs.hamcompanion.ui.Tag
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import kotlinx.coroutines.launch
 
-/** What the SDR receiver is doing, and that hearing APRS with it is still experimental. */
+/** What the SDR receiver is doing. */
 @Composable
 internal fun SdrLine(text: String) = Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(text, color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
-    com.eastmanlabs.hamcompanion.ui.Tag("Experimental", HamColors.Amber)
     com.eastmanlabs.hamcompanion.ui.InfoButton("APRS from your SDR receiver", "${com.eastmanlabs.hamcompanion.sdr.TRIED}\n\n" +
         "Hears APRS on 144.390 MHz without tying up a radio. It keeps listening with the screen off, which uses more battery, and pauses while the Receiver page or the map's aircraft use the receiver.\n\n" +
         "It only receives. Sending still needs a radio or the internet.")

@@ -261,7 +261,7 @@ fun ListeningBar(
     val (text, warn) = listeningStatus(air.aircraft.size, receiver.messages, receiver.link, receiver.error, from == AirFrom.Network || plugged != null, receiver.since?.let { air.now - it } ?: 0,
         nothing = if (band == AirBand.Mhz978) "Nothing heard yet. Few planes use 978 MHz; Both hears more." else NOTHING, patienceMs = if (band == AirBand.Mhz978) 60_000 else 15_000)
     StatusCard("Aircraft", Icons.Filled.SettingsInputAntenna, "Where aircraft come from", { picking = true }, text, warn,
-        listOf((if (receiver.link == SdrLink.On) listeningDetail(receiver.messages, air.aircraft.map { it.lat to it.lon }, me) else "${band.short} · experimental") to HamColors.Secondary),
+        listOf((if (receiver.link == SdrLink.On) listeningDetail(receiver.messages, air.aircraft.map { it.lat to it.lon }, me) else if (band == AirBand.Mhz1090) band.short else "${band.short} · experimental") to HamColors.Secondary),
         modifier, onRetry = onAgain.takeIf { receiver.error != null }) {
         InfoButton("Aircraft from your receiver", "$TRIED\n\nPlanes heard straight from the air by your RTL-SDR receiver, with no internet or daily limit. It listens only while the map is open, and can't be used in Listen → Receiver at the same time.\n\n" +
             "Airliners and most planes use 1090 MHz. In the US, many small planes use 978 MHz instead. The antenna button lets you pick one, or both in turns: about 8 seconds on 1090 and 4 on 978. 978 MHz hasn't been tried with a real receiver yet.\n\n" +
@@ -275,7 +275,8 @@ fun ListeningBar(
             AirBand.entries.forEach { b ->
                 Row(Modifier.fillMaxWidth().clickable { onBand(b); picking = false }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = b == band, onClick = { onBand(b); picking = false })
-                    Text(b.label, color = HamColors.Text)
+                    Text(b.label, color = HamColors.Text, modifier = Modifier.weight(1f))
+                    if (b != AirBand.Mhz1090) Tag("Experimental", HamColors.Amber)
                 }
             }
         }
@@ -292,7 +293,7 @@ private fun AircraftFrom(from: AirFrom, onFrom: (AirFrom) -> Unit) = Column {
         Row(Modifier.fillMaxWidth().clickable { onFrom(f) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected = f == from, onClick = { onFrom(f) })
             Text(if (f == AirFrom.Network && network != null) "${f.label} (${network.host})" else f.label, color = HamColors.Text, modifier = Modifier.weight(1f))
-            if (f != AirFrom.Internet) Tag("Experimental", HamColors.Amber)
+            if (f == AirFrom.Network) Tag("Experimental", HamColors.Amber)
         }
     }
 }

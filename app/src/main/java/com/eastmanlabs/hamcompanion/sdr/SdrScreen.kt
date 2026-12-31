@@ -122,14 +122,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-/** Shown until the receiver tools have worked with real hardware. */
-/** What has been tried on the Receiver page itself. */
-internal const val RECEIVER_TESTED = "Experimental: NOAA weather and APRS have been heard with a NooElec receiver plugged into a phone. The rest isn't tested with a real SDR receiver yet."
-internal const val TRIED = "Experimental: tried with one real receiver, a NooElec plugged into a phone."
+/** What has worked with a real receiver so far; the pages of the other tools say "Experimental" themselves. */
+internal const val RECEIVER_TESTED = "Listening, APRS and aircraft on 1090 MHz work with a real receiver, a NooElec plugged into a phone. The other tools are still experimental."
+internal const val TRIED = "Tested with a real receiver, a NooElec plugged into a phone."
 internal const val UNTESTED = "Experimental: not yet tested with a real SDR receiver."
 private const val REPORT_URL = "https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues"
 
-private const val ABOUT = "$RECEIVER_TESTED Parts of it may not work.\n\n" +
+private const val ABOUT = "$RECEIVER_TESTED They have only run with simulated signals, so they may not work. Receivers on the network haven't been tried with a real one either.\n\n" +
     "Listens with a USB receiver (RTL-SDR), such as a NooElec NESDR. It can't transmit.\n\n" +
     "• Plugged into this phone: needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free \"SDR driver\" app.\n" +
     "• On the network: a Raspberry Pi or computer running rtl_tcp -a 0.0.0.0. rtl_tcp has no password, so only use it on your own network. " +
@@ -186,7 +185,6 @@ internal fun ReceiverPage(
     DisposableEffect(radio.link) { view.keepScreenOn = radio.link == SdrLink.On; onDispose { view.keepScreenOn = false } }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         LargeTitle("Receiver") {
-            Tag("Experimental", HamColors.Amber)
             InfoButton("Receiver", ABOUT)
             if (radio.link == SdrLink.On) TextButton(onClick = onStop) { Text("Stop") }
         }

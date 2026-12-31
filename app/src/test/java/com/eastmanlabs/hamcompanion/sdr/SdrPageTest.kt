@@ -23,7 +23,7 @@ class SdrPageTest {
 
     @Test fun saysWhatIsTestedAndTakesReports() {
         rule.setContent { ReceiverPage(SdrRadio(ctx.getSharedPreferences("sdr-page", Context.MODE_PRIVATE)), FakeStations(emptyList()), { null }, {}, {}, {}, {}, {}, {}, {}) }
-        rule.onNodeWithText("Experimental").assertIsDisplayed()
+        rule.onNodeWithText("Experimental").assertDoesNotExist()
         rule.onNodeWithText(RECEIVER_TESTED).assertIsDisplayed()
         rule.onNodeWithText("Tried it? Tell us how it went").performClick()
         val opened = shadowOf(ctx).nextStartedActivity

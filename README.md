@@ -22,7 +22,7 @@
 - **Winlink email:** by radio through a nearby gateway, or by internet. On HF with a (tr)uSDX on one USB cable, with the modem built in (experimental, not tried with a real radio yet).
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8 (experimental):** read and send JS8 messages with the phone's microphone or a radio's USB sound, or a (tr)uSDX on one USB cable, with no interface box, or run Hiram's JS8 screen from the phone.
-- **SDR receiver (experimental):** listen with an RTL-SDR USB receiver, plugged in or on your network. It can also hear APRS, decode FT8, draw SSTV pictures, and show aircraft on the map, straight from the air. **NOAA weather, APRS and aircraft have been heard with one NooElec receiver; FT8 and pictures haven't been tested with a real one yet.**
+- **SDR receiver:** listen with an RTL-SDR USB receiver, plugged in or on your network, and hear APRS and aircraft (1090 MHz) straight from the air. Tested with a NooElec receiver. **Experimental, not tried with a real receiver yet:** FT8, SSTV pictures, aircraft on 978 MHz, ships, weather balloons, and receivers on the network.
 - **Satellites (experimental):** when FM satellites and the space station come over, with a receiver that stays tuned as they move, and channels for your radio. **Not tried with a real satellite yet.**
 - **Trips, callsign lookup, contact log with a map and ADIF export, HF conditions and ATAK sharing.**
 - **Move to a new phone:** your settings, contacts, presets and own repeaters in one file.
