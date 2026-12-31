@@ -261,12 +261,15 @@ fun MapScreen(
     var showAlerts by remember { mutableStateOf(mapPrefs.getBoolean("showAlerts", false)) }
     val alerts = vm.weatherAlerts.takeIf { showAlerts }
     alerts?.let { WeatherAlertUpdates(it) }
+    var showUsgs by remember { mutableStateOf(mapPrefs.getBoolean("showUsgsTopo", false)) }
+    val topo = remember { vm.topo(ctx) }.takeIf { showUsgs }
     var showAres by remember { mutableStateOf(mapPrefs.getBoolean("showAres", false)) }
     val aresAll = remember { AresStations(ctx) }
     val ares = aresAll.takeIf { showAres }
     var aresEdit by remember { mutableStateOf<AresStation?>(null) }
     aresEdit?.let { e -> AresSheet(e, vm::mapCenter, null, onDismiss = { aresEdit = null }, onDelete = { aresAll.remove(e.key); aresEdit = null }) { aresAll.save(it, e.key); aresAll.selected = it.key; aresEdit = null } }
     val airBar = @Composable { m: Modifier ->
+        topo?.let { TopoBar(it, vm::currentArea, m) }
         ares?.let { a -> AresBar(a, here, vm::mapCenter, m) { s -> vm.clearFocus(); a.selected = s.key; vm.show(s) } }
         alerts?.let { WeatherAlertsBar(it, here, m) }
         parkSpots?.let { p -> ParkSpotsBar(p, here, m) { s -> vm.clearFocus(); p.selected = s.key; vm.show(s) } }
@@ -335,13 +338,15 @@ fun MapScreen(
                 onParkSpots = { showParkSpots = !showParkSpots; vm.parkSpots.selected = null; mapPrefs.edit { putBoolean("showParkSpots", showParkSpots) } },
                 alerts = showAlerts,
                 onAlerts = { showAlerts = !showAlerts; vm.weatherAlerts.tapped = null; mapPrefs.edit { putBoolean("showAlerts", showAlerts) } },
+                usgs = showUsgs,
+                onUsgs = { showUsgs = !showUsgs; mapPrefs.edit { putBoolean("showUsgsTopo", showUsgs) } },
                 ares = showAres,
                 onAres = { showAres = !showAres; aresAll.selected = null; mapPrefs.edit { putBoolean("showAres", showAres) } })
         }
         Box(Modifier.padding(pad).fillMaxSize()) {
             // A match stepped to can be farther away than the 200 stations drawn.
             val drawn = st.nearby.map { it.station } + listOfNotNull(st.matches.firstOrNull { m -> m.id == selectedId && st.nearby.none { it.station.id == m.id } })
-            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar, air, ships, balloons, drones, parkSpots, alerts, ares)
+            StationMap(onePerAirport(drawn.filter { it.hasLocation }) { it }, permitted, vm, if (showTopo) importedMaps else emptyList(), trackFor, trip, focusLine.takeIf { sightPath == null }, sightPath, showHills || sight != null, coverage, tapped.takeIf { coverage != null }, st.myLat?.let { a -> st.myLon?.let { a to it } }, radar, air, ships, balloons, drones, parkSpots, alerts, ares, topo)
             // Status cards go between the two buttons, so they cover as little of the map as they can.
             if (!showSearch) Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallFloatingActionButton(onClick = { showSearch = true }, containerColor = HamColors.Panel) {
@@ -534,7 +539,7 @@ private fun StationMap(
     stations: List<Station>, permitted: Boolean, vm: MapViewModel, imported: List<ImportedMap>,
     trackFor: suspend (String) -> List<Pair<Double, Double>>,
     trip: ShownTrip?,
-    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?, air: AircraftState?, ships: ShipState?, balloons: BalloonState?, drones: DroneState?, parkSpots: ParkSpotsState?, alerts: WeatherAlertState?, ares: AresStations?,
+    focusLine: MapViewModel.FocusLine?, sight: SightPath?, hills: Boolean, coverage: Coverage?, spot: Pair<Double, Double>?, me: Pair<Double, Double>?, radar: RadarState?, air: AircraftState?, ships: ShipState?, balloons: BalloonState?, drones: DroneState?, parkSpots: ParkSpotsState?, alerts: WeatherAlertState?, ares: AresStations?, topo: TopoState?,
 ) {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -769,15 +774,24 @@ private fun StationMap(
             if (!vm.hasCameraTarget && vm.startCamera() == null) m.locationComponent.lastKnownLocation?.let { m.cameraPosition = CameraPosition.Builder().target(LatLng(it.latitude, it.longitude)).zoom(11.0).build() }
         }
     }
-    LaunchedEffect(style, imported) {
+    val rasters = topo?.saved.orEmpty() + imported
+    LaunchedEffect(style, topo != null, rasters) {
         val s = style ?: return@LaunchedEffect
         s.layers.filter { it.id.startsWith("imp-") }.forEach { s.removeLayer(it) }
         s.sources.filter { it.id.startsWith("imp-") }.forEach { s.removeSource(it) }
+        // The live map first, with the saved areas and imported maps over it.
+        if (topo != null) {
+            s.addSource(RasterSource("imp-usgs", TileSet("2.1.0", TOPO_TILES).apply { setMaxZoom(TOPO_MAX_ZOOM.toFloat()); attribution = TOPO_CREDIT }, 256))
+            s.addLayerBelow(RasterLayer("imp-usgs", "imp-usgs"), "track-lines")
+        }
         // Raster MBTiles (e.g. T.REX Arms ATAK export) drawn above the base map, below station dots.
-        imported.forEachIndexed { i, m ->
+        rasters.forEachIndexed { i, m ->
             s.addSource(RasterSource("imp-$i", "mbtiles://${m.file.absolutePath}", 256))
             s.addLayerBelow(RasterLayer("imp-$i", "imp-$i"), "track-lines") // under every app layer (trip, tracks, dots)
         }
+        // These cover the place names, so what is normally drawn under the names has to move over them, or it couldn't be seen.
+        val above = if (s.layers.any { it.id.startsWith("imp-") }) "track-lines" else s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines"
+        listOf("alerts-fill", "alerts-line").forEach { id -> s.getLayer(id)?.let { s.removeLayer(it); s.addLayerBelow(it, above) } }
     }
     LaunchedEffect(style, stations) {
         // Short tracks for the 20 most recent moving APRS stations in view.
@@ -865,9 +879,10 @@ private fun StationMap(
         if (old != null) { old.setCoordinates(corners); old.setImage(picture); return@LaunchedEffect }
         s.addSource(ImageSource("coverage", corners, picture))
         // Under the place names, so towns can still be read.
-        s.addLayerBelow(RasterLayer("coverage", "coverage").withProperties(rasterOpacity(COVERAGE_OPACITY), rasterFadeDuration(0f)), s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines")
+        s.addLayerBelow(RasterLayer("coverage", "coverage").withProperties(rasterOpacity(COVERAGE_OPACITY), rasterFadeDuration(0f)),
+            if (s.layers.any { it.id.startsWith("imp-") }) "track-lines" else s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines")
     }
-    LaunchedEffect(style, radar, radar?.latest, radar?.playing, imported) {
+    LaunchedEffect(style, radar, radar?.latest, radar?.playing, topo != null, rasters) {
         val s = style ?: return@LaunchedEffect
         val latest = radar?.latest
         val wanted = if (latest == null) emptyList() else if (radar.playing) radarFrames(latest) else listOf(latest)
@@ -876,7 +891,7 @@ private fun StationMap(
         val ids = wanted.map { "radar-$it" }
         s.sources.map { it.id }.filter { it.startsWith("radar-") && it !in ids }.forEach { s.removeSource(it) }
         // Under the place names, but over an imported map, which covers those.
-        val above = if (imported.isNotEmpty()) "track-lines" else s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines"
+        val above = if (topo != null || imported.isNotEmpty()) "track-lines" else s.layers.firstOrNull { it is SymbolLayer }?.id ?: "track-lines"
         val layers = wanted.map { t ->
             val id = "radar-$t"
             if (s.getSource(id) == null) s.addSource(RasterSource(id, TileSet("2.1.0", radarTiles(t)).apply { setMaxZoom(RADAR_MAX_ZOOM) }, 256))

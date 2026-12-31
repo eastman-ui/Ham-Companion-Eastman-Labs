@@ -67,7 +67,9 @@ the others under **Also at this spot**: tap one to switch to it.
   what it hears. Expect a few hundred yards to about a mile, depending on the phone. Drones that use Wi-Fi update only about every half minute. Small drones flown for fun don't always have to send an ID, and
   one that breaks the rules may send nothing or something false, so don't count on this to keep clear of drones. Leave pilots alone; if something looks unsafe, call the local police.
   **Not yet tried with a real drone**, only with simulated Bluetooth signals and sample messages.
-- **Offline maps:** save an area in **Settings → Maps**, or import a topo map from the free T.REX Map Server.
+- **USGS topo:** contour lines, water, roads and many trails, for the US. Turn on **USGS topo** under **Map layers**, move to where you're going, then tap its
+  bar to save the area for use without a signal. An area 20 miles across is roughly 50 to 100 MB.
+- **Offline maps:** save the normal map in **Settings → Maps**, or import a topo map from the free T.REX Map Server, for more places and styles.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
 
 ### Weather alerts, parks on the air and ARES stations

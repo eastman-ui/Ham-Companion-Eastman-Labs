@@ -111,7 +111,7 @@ internal const val ABOUT_CREDITS =
     "Repeater data: HearHam, and BrandMeister when you refresh. Winlink gateways: Winlink (via Pat snapshot). Callsigns: FCC ULS. Airports: FAA NASR (public domain). Parks: Parks on the Air (pota.app). Summits: Summits on the Air (sota.org.uk). Aircraft: adsb.lol contributors (ODbL). Weather balloons: SondeHub contributors (CC BY-SA 2.0). " +
     "Weather warnings: US National Weather Service. HF conditions: N0NBH (hamqsl.com), NOAA SWPC, KC2G / GIRO ionosondes. " +
     "DMR talkgroups: RadioID.net. Packet BBS hubs: TPRFN network map by K1AJD (tprfn.k1ajd.net). Packet nodes: WW2BSA Nationwide AX.25 Packet Directory. " +
-        "Map: OpenFreeMap / OpenStreetMap contributors. 3D view: MapLibre GL JS (BSD-3-Clause). " +
+        "Map: OpenFreeMap / OpenStreetMap contributors. Topo maps: U.S. Geological Survey, National Geospatial Program. 3D view: MapLibre GL JS (BSD-3-Clause). " +
         "Ground heights: Terrain Tiles by Mapzen, with U.S. 3DEP, global GMTED2010 and SRTM data courtesy of the U.S. Geological Survey, ETOPO1 from " +
         "the U.S. National Oceanic and Atmospheric Administration, Canada data under the Open Government Licence – Canada, and Mexico data from INEGI, Continental relief, 2016. Imported topo maps: T.REX Arms Map Server. " +
         "Photo text reading: Google ML Kit, on this phone. Radio protocol: benlink (Apache-2.0), HTCommander (Apache-2.0), PocketRepeater (MIT, Bub's Garage). " +
@@ -343,7 +343,7 @@ private fun MapsPage(
 
     GroupLabel("Imported maps")
     Group {
-        GroupRow("Import .mbtiles map", sub = "Shows on the Map tab", first = true, onClick = onImport)
+        GroupRow("Import .mbtiles map", sub = "Shows on the Map tab. For USGS topo maps, turn on USGS topo in the map's filters", first = true, onClick = onImport)
         GroupRow("Open T.REX map server", sub = "Export a topo map, then import it here", onClick = onOpenTrex)
         importedList.forEach { m ->
             GroupRow(m.name, sub = "%.0f MB".format(m.file.length() / 1e6), trailing = {
