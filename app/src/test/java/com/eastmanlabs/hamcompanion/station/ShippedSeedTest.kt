@@ -44,6 +44,22 @@ class ShippedSeedTest {
         assertEquals(29, world.count { it.source == "hearham" && it.lat == 37.3904943 && it.lon == -121.8854337 })
     }
 
+    /** New installs and phones that already hold the wrong offsets, whose own RadioID list is newer but has no offsets. */
+    @Test fun wrongOffsetsAreCorrectedFromRadioId() = runTest {
+        val asOf = java.time.LocalDate.of(2099, 1, 1)
+        val old = clearPlaceholderSpots(ctx.assets.open("seed/hearham.json").use { readHearHam(it, asOf) })
+        db.stations().replaceSource("hearham", old)
+        val dir = java.nio.file.Files.createTempDirectory("st").toFile()
+        java.io.File(dir, "dmr-talkgroups.json").writeText("""{"asOf":"2099-01-01","repeaters":{}}""")
+        StationRepository(db.stations(), dir).seedIfEmpty { ctx.assets.open(it) }
+        val now = db.stations().hearHam().associateBy { it.id }
+        val changed = old.filter { now.getValue(it.id).inputMhz != it.inputMhz }
+        assertTrue("corrected ${changed.size}", changed.size > 80); assertTrue(changed.all { it.hasOddOffset })
+        assertEquals(441.8, now.values.first { it.callsign == "N0SZ" && it.outputMhz == 446.8 }.inputMhz, 0.0)
+        assertEquals(old.count { it.hasOddOffset } - changed.size, now.values.count { it.hasOddOffset })
+        println("OFFSETS corrected ${changed.size} of ${old.count { it.hasOddOffset }}")
+    }
+
     @Test fun placeholderPileIsGoneFromRealData() = runTest {
         StationRepository(db.stations()).seedIfEmpty { ctx.assets.open(it) }
         assertPileGone()

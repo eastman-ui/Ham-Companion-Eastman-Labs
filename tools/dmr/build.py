@@ -4,7 +4,7 @@
 Usage: build.py rptrs.json out.json      (rptrs.json from https://radioid.net/static/rptrs.json, updated daily)
 
 Keeps, per repeater ID (HearHam's "internet_node"): color code, network, and its talkgroups as
-[talkgroup, timeslot, name]. Trustees, map_info text (which holds emails) and everything else are not copied.
+[talkgroup, timeslot, name], and its frequency "f" and offset "o" in MHz. Trustees, map_info text (which holds emails) and everything else are not copied.
 """
 import datetime, json, sys
 
@@ -21,7 +21,13 @@ def build(rptrs):
         for tg, ts, name in tgs:  # one name per talkgroup+slot
             if (tg, ts) not in seen:
                 seen.add((tg, ts)); keep.append([tg, ts, name])
-        out[str(r["id"])] = {"cc": r.get("color_code"), "net": (r.get("ipsc_network") or "").strip()[:24] or None, "tgs": keep}
+        net = (r.get("ipsc_network") or "").strip()[:24]  # a few owners typed their email here
+        entry = out[str(r["id"])] = {"cc": r.get("color_code"), "net": net if net and "@" not in net else None, "tgs": keep}
+        for key, field in (("f", "frequency"), ("o", "offset")):
+            try:
+                entry[key] = float(str(r.get(field) or "").strip())
+            except ValueError:
+                pass
     return {"asOf": datetime.date.today().isoformat(), "repeaters": out}
 
 

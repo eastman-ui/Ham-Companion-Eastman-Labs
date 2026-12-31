@@ -15,7 +15,7 @@ as your last update. Before a trip, spend a few minutes on Wi-Fi with this page.
 | --- | --- | --- | --- |
 | Repeaters, including GMRS | **Settings → Station data → Refresh station data** | [HearHam](https://hearham.com/) | Replaces the downloaded list. Repeaters you added yourself stay |
 | More DMR repeaters | Same button | [BrandMeister](https://brandmeister.network/) | About 1.2 MB. Only adds the ones missing from the list above. Not bundled with the app, so they appear after your first refresh |
-| DMR talkgroups | Same button | [RadioID.net](https://radioid.net/) | |
+| DMR talkgroups, and corrected offsets | Same button | [RadioID.net](https://radioid.net/) | |
 | Winlink gateways, VHF/UHF and HF | Same button | The list that ships with [Pat](https://github.com/la5nta/pat) | Kept as it is if yours is newer |
 | Packet BBSes and nodes | Same button | TPRFN and WW2BSA's packet directory | |
 | Airports | **Settings → Station data → Update airports from FAA** | FAA | About 10 MB. The FAA publishes a new set every 28 days. The screen shows the next date |

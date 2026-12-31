@@ -8,6 +8,7 @@ import com.eastmanlabs.hamcompanion.station.DmrTarget
 import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.station.dmrNote
 import com.eastmanlabs.hamcompanion.station.dmrTarget
+import com.eastmanlabs.hamcompanion.station.hasOddOffset
 import com.eastmanlabs.hamcompanion.station.gmrsCanSend
 import com.eastmanlabs.hamcompanion.station.gmrsHalfWatt
 import com.eastmanlabs.hamcompanion.station.gmrsTxAsked
@@ -107,13 +108,10 @@ class ChannelPlan(val snapshot: RadioSnapshot) {
         }
         !isAmateur(s.inputMhz) -> NOTE_NOT_HAM
         outOfBand(s) -> NOTE_OUT_OF_BAND
-        oddOffset(s) -> NOTE_ODD_OFFSET
+        s.hasOddOffset -> NOTE_ODD_OFFSET
         s.savedReceiveOnly -> NOTE_SAVED_RX
         else -> null
     }
-
-    /** A 2 m offset on a 70 cm repeater: about 200 in HearHam's list have one, and would transmit where nothing listens. */
-    private fun oddOffset(s: Station) = s.source == "hearham" && s.outputMhz in 420.0..450.0 && kotlin.math.abs(kotlin.math.abs(s.inputMhz - s.outputMhz) - 0.6) < 0.001
 
     private fun outOfBand(s: Station) = snapshot.txBands.isNotEmpty() && snapshot.txBands.none { s.inputMhz >= it.lowMhz && s.inputMhz <= it.highMhz }
 

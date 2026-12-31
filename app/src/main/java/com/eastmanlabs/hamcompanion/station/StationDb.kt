@@ -134,6 +134,14 @@ abstract class StationDao : StationQueries {
         return changed.size
     }
 
+    /** Corrects 2 m offsets on HearHam's 70 cm repeaters from RadioID's [lists], the first that can. Returns how many changed. */
+    @Transaction
+    open suspend fun correctOffsets(vararg lists: Map<String, DmrRepeater>): Int {
+        val fixed = hearHam().filter { it.hasOddOffset }.mapNotNull { s -> s.radioId?.let { id -> lists.firstNotNullOfOrNull { withRadioIdOffset(s, it[id]) } } }
+        insertAll(fixed)
+        return fixed.size
+    }
+
     @Query("SELECT source, MAX(asOf) AS asOf FROM station GROUP BY source")
     protected abstract suspend fun asOfRows(): List<SourceAsOf>
 
