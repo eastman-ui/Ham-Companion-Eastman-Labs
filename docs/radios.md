@@ -62,7 +62,8 @@ This is the simplest radio to use: channels, APRS, Winlink and packet all run on
 
 1. Pair the radio in Android's Bluetooth settings.
 2. Close the BTECH app, HTCommander and PocketPacket. The radio talks to one app at a time.
-3. On the radio, turn **KISS TNC off** and leave **Digital Mode off**. Reading and writing channels needs KISS TNC off.
+3. On the radio, **KISS TNC** and **Digital Mode** can be on or off. APRS was received on a real radio with both on, from
+   version 0.9.79. If writing channels fails, turn KISS TNC off and try again: writing with it on hasn't been confirmed.
 4. In the app: **Radio** tab → **UV-Pro** → **Read**.
 
 **Good to know**
