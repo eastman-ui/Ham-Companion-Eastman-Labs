@@ -106,6 +106,10 @@ abstract class StationDao : StationQueries {
     @Query("SELECT COUNT(*) FROM station WHERE source = 'hearham' AND kind = 'Repeater' AND mode = 'DMR'")
     abstract suspend fun oldDmrRows(): Int
 
+    /** 0 for HearHam rows saved before the app kept a repeater's digital modes. */
+    @Query("SELECT COUNT(*) FROM (SELECT 1 FROM station WHERE source = 'hearham' AND notes LIKE 'Digital modes: %' LIMIT 1)")
+    abstract suspend fun digitalRows(): Int
+
     @Query("SELECT * FROM station WHERE source = 'hearham'") abstract suspend fun hearHam(): List<Station>
 
     /** Quick check for [clearPlaceholderSpots]: coordinates shared by [towns] or more HearHam city names. */

@@ -13,6 +13,7 @@ import com.eastmanlabs.hamcompanion.geo.GroundArea
 import com.eastmanlabs.hamcompanion.geo.GroundPath
 import com.eastmanlabs.hamcompanion.geo.Nearby
 import com.eastmanlabs.hamcompanion.geo.nearest
+import com.eastmanlabs.hamcompanion.station.voiceModes
 import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.station.APRS_KINDS
 import com.eastmanlabs.hamcompanion.station.Station
@@ -28,11 +29,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
+/** The modes the filter offers. DMR repeaters have their own station type. */
+internal val REPEATER_MODES = com.eastmanlabs.hamcompanion.station.VoiceMode.entries.toSet() - com.eastmanlabs.hamcompanion.station.VoiceMode.Dmr
+
+/** Whether the mode filter lets [s] through. It is for repeaters; ones in no known mode need every mode on. */
+internal fun Set<com.eastmanlabs.hamcompanion.station.VoiceMode>.allows(s: Station): Boolean =
+    s.kind != StationKind.Repeater || containsAll(REPEATER_MODES) || s.voiceModes.any { it in this }
+
 data class MapState(
     val myLat: Double? = null,
     val myLon: Double? = null,
     val filters: Set<StationKind> = emptySet(),
     val bands: Set<com.eastmanlabs.hamcompanion.station.Band> = com.eastmanlabs.hamcompanion.station.Band.entries.toSet(),
+    val modes: Set<com.eastmanlabs.hamcompanion.station.VoiceMode> = REPEATER_MODES,
     val nearby: List<Nearby> = emptyList(),
     val query: String = "",
     val asOf: Map<String, LocalDate> = emptyMap(),
@@ -252,6 +261,7 @@ class MapViewModel(
     fun clearFocus() { closeLineOfSight(); closeCoverage(); _focused.value = null; _focusLine.value = null; selectedId.value = null }
 
     fun toggleBand(b: com.eastmanlabs.hamcompanion.station.Band) { _state.update { it.copy(bands = if (b in it.bands) it.bands - b else it.bands + b) }; reload() }
+    fun toggleMode(m: com.eastmanlabs.hamcompanion.station.VoiceMode) { _state.update { it.copy(modes = if (m in it.modes) it.modes - m else it.modes + m) }; reload() }
     fun setFilters(kinds: Set<StationKind>) { _state.update { it.copy(filters = kinds) }; reload() }
     fun toggle(kind: StationKind) { _state.update { it.copy(filters = if (kind in it.filters) it.filters - kind else it.filters + kind) }; reload() }
     fun onQuery(text: String) { _state.update { it.copy(query = text, matchId = null) }; reload() }
@@ -282,12 +292,14 @@ class MapViewModel(
             val asOf = stations.asOfBySource()
             val area = box ?: s.myLat?.let { lat -> s.myLon?.let { lon -> Box(lat - 1, lon - 1, lat + 1, lon + 1) } }
             val searching = s.query.isNotBlank()
+            // Few repeaters have the rarer modes, so look through more of them before picking.
+            val limit = if (s.modes.containsAll(REPEATER_MODES)) 2_000 else 20_000
             val hits = if (searching) stations.search(s.query.trim(), s.filters,
-                s.myLat ?: lastView?.first ?: 0.0, s.myLon ?: lastView?.second ?: 0.0) else null
+                s.myLat ?: lastView?.first ?: 0.0, s.myLon ?: lastView?.second ?: 0.0, limit) else null
             val found = when {
                 hits != null -> hits.stations
                 area != null -> stations.inBox(area.south, area.west, area.north, area.east, s.filters,
-                    s.myLat ?: (area.south + area.north) / 2, s.myLon ?: (area.west + area.east) / 2)
+                    s.myLat ?: (area.south + area.north) / 2, s.myLon ?: (area.west + area.east) / 2, limit)
                 else -> emptyList()
             }
             val live = if (s.query.isBlank() && area != null && s.filters.any { it in APRS_KINDS })
@@ -297,7 +309,7 @@ class MapViewModel(
             val liveCalls = live.mapNotNull { it.callsign }.toSet()
             // A built-in digipeater/iGate that has been heard live shows once, as the live station.
             val all = (found.filterNot { it.source == "aprs-is" && it.callsign in liveCalls } + live)
-                .filter { com.eastmanlabs.hamcompanion.station.bandOf(it.outputMhz) in s.bands }
+                .filter { com.eastmanlabs.hamcompanion.station.bandOf(it.outputMhz) in s.bands && s.modes.allows(it) }
             val reason = when {
                 asOf.isEmpty() -> "No station data yet — refresh station data in Settings"
                 all.isEmpty() && s.query.isNotBlank() -> "Nothing matches \"${s.query.trim()}\""

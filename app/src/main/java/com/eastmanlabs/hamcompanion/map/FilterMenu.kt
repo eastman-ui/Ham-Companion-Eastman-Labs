@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.eastmanlabs.hamcompanion.station.APRS_KINDS
 import com.eastmanlabs.hamcompanion.station.Band
 import com.eastmanlabs.hamcompanion.station.StationKind
+import com.eastmanlabs.hamcompanion.station.VoiceMode
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 
 /** Menu label → kinds it toggles (APRS covers digis, iGates and heard stations). */
@@ -61,7 +62,7 @@ private val TYPES = listOf(
 @Composable
 fun FilterMenuButton(
     available: Set<StationKind>, kinds: Set<StationKind>, bands: Set<Band>,
-    onKinds: (Set<StationKind>) -> Unit, onBand: (Band) -> Unit,
+    onKinds: (Set<StationKind>) -> Unit, onBand: (Band) -> Unit, modes: Set<VoiceMode> = REPEATER_MODES, onMode: (VoiceMode) -> Unit = {},
     topo: Boolean? = null, onTopo: () -> Unit = {}, hills: Boolean? = null, onHills: () -> Unit = {}, radar: Boolean? = null, onRadar: () -> Unit = {},
     aircraft: Boolean? = null, onAircraft: () -> Unit = {}, ships: Boolean? = null, onShips: () -> Unit = {}, balloons: Boolean? = null, onBalloons: () -> Unit = {}, drones: Boolean? = null, onDrones: () -> Unit = {},
 ) {
@@ -84,6 +85,10 @@ fun FilterMenuButton(
                 }
                 Heading("Bands", Modifier.padding(top = 6.dp))
                 Grid(Band.entries, 3) { b -> Tile(b.label, b in bands) { onBand(b) } }
+                if (StationKind.Repeater in kinds) {
+                    Heading("Repeater modes", Modifier.padding(top = 6.dp))
+                    Grid(REPEATER_MODES.toList(), 3) { m -> Tile(m.label, m in modes) { onMode(m) } }
+                }
                 val layers = listOfNotNull(
                     radar?.let { Layer("Weather radar", Icons.Filled.Radar, it, onRadar) }, aircraft?.let { Layer("Aircraft", null, it, onAircraft, MovingKind.Aircraft) },
                     ships?.let { Layer("Ships (SDR)", null, it, onShips, MovingKind.Ship) }, balloons?.let { Layer("Weather balloons", null, it, onBalloons, MovingKind.Balloon) },

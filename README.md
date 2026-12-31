@@ -113,7 +113,8 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Satellite orbits | CelesTrak | That you downloaded them |
 | Park and summit lookup | Parks on the Air, Summits on the Air | The park or summit number you logged |
 | Contact log places | Your phone's place lookup, usually Google | The town on a contact's license, and your location when you log |
-| Station data updates | HearHam, RadioID.net, Pat's gateway list, TPRFN, WW2BSA (Google My Maps), FAA, FCC | That you downloaded them |
+| DMR repeater status | BrandMeister | The number of the repeater, when you tap to check it |
+| Station data updates | HearHam, BrandMeister, RadioID.net, Pat's gateway list, TPRFN, WW2BSA (Google My Maps), FAA, FCC | That you downloaded them |
 | HF conditions | hamqsl.com, NOAA, KC2G | That you downloaded them |
 | APRS by internet | APRS-IS | Your callsign, the area you're listening to, and what you send |
 | Winlink by internet | Winlink | Your callsign, sign-in and messages |
@@ -155,7 +156,7 @@ Ham Companion is built on other people's work. The main ones:
   **[HRL firmware](https://github.com/BubsGarage/hrl-firmware)** (Hamer Radio Labs): the firmware that makes the extra features possible
 - **[MapLibre](https://maplibre.org/)**, **[OpenFreeMap](https://openfreemap.org/)** and
   **[OpenStreetMap](https://www.openstreetmap.org/copyright)** contributors: the map
-- **[HearHam](https://hearham.com/)**, **[RadioID.net](https://radioid.net/)**, the FCC, the FAA, **[Parks on the Air](https://pota.app/)**,
+- **[HearHam](https://hearham.com/)**, **[BrandMeister](https://brandmeister.network/)**, **[RadioID.net](https://radioid.net/)**, the FCC, the FAA, **[Parks on the Air](https://pota.app/)**,
   **[Summits on the Air](https://www.sota.org.uk/)** and others: the data
 
 The complete list, with licenses, is in **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)**.

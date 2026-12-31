@@ -32,6 +32,10 @@ import com.eastmanlabs.hamcompanion.geo.nearest
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.size
+import com.eastmanlabs.hamcompanion.station.radioId
+import com.eastmanlabs.hamcompanion.station.plainNotes
+import com.eastmanlabs.hamcompanion.station.modeLabel
+import com.eastmanlabs.hamcompanion.station.digitalText
 import com.eastmanlabs.hamcompanion.station.Tone
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
@@ -288,7 +292,7 @@ fun MapScreen(
         sheetContent = { NearbySheet(st, onAddToStaging) { vm.selectedId.value = it; scope.launch { sheet.bottomSheetState.partialExpand() } } },
     ) { pad ->
         val filterMenu = @Composable {
-            FilterMenuButton(vm.kindsAvailable, st.filters, st.bands, onKinds = vm::setFilters, onBand = vm::toggleBand,
+            FilterMenuButton(vm.kindsAvailable, st.filters, st.bands, onKinds = vm::setFilters, onBand = vm::toggleBand, modes = st.modes, onMode = vm::toggleMode,
                 topo = showTopo.takeIf { importedMaps.isNotEmpty() },
                 onTopo = { showTopo = !showTopo; mapPrefs.edit().putBoolean("showTopo", showTopo).apply() },
                 hills = showHills,
@@ -460,7 +464,7 @@ private fun NearbyRow(n: Nearby, onAdd: (Station) -> Unit) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(freqLabel(s.outputMhz), color = kindTextColor(s.kind), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, softWrap = false)
-                Text(listOfNotNull(offsetLabel(s), s.mode.takeIf { it != "FM" }).joinToString(" · "), color = HamColors.Secondary,
+                Text(listOfNotNull(offsetLabel(s), modeLabel(s).takeIf { it != "FM" }).joinToString(" · "), color = HamColors.Secondary,
                     fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(if (s.kind == StationKind.Airport) "${s.callsign} · ${s.notes?.split(" · ")?.getOrNull(1).orEmpty()} · ${distanceLabel(n.miles, n.compass)}"
@@ -870,7 +874,7 @@ private fun SameSpot(others: List<Station>, onOpen: (Station) -> Unit) {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { onOpen(o) }, verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(freqLabel(o.outputMhz), color = kindTextColor(o.kind), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(listOfNotNull(o.callsign, offsetLabel(o), o.mode).joinToString(" · "), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(listOfNotNull(o.callsign, offsetLabel(o), modeLabel(o)).joinToString(" · "), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
     }
     if (!all && others.size > SAME_SPOT_SHOWN) androidx.compose.material3.TextButton(onClick = { all = true }) { Text("Show all ${others.size}") }
@@ -893,13 +897,14 @@ private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) ->
             if (!aprs) s.callsign?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline()) }
         }
         if (!aprs) Text(listOfNotNull(offsetLabel(s).ifEmpty { "simplex" }, toneLabel(s.txTone),
-            receiveToneLabel(s), s.mode).joinToString(" · "), fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+            receiveToneLabel(s), modeLabel(s)).joinToString(" · "), fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+        s.digitalText?.let { Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         listOfNotNull(distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, s.city).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp) }
         if (!s.hasLocation) Text("Not on the map: the directory has no real position for it", color = HamColors.Secondary, fontSize = 12.sp)
         actions()
         sameSpot()
         Text("Data: ${if (s.source == com.eastmanlabs.hamcompanion.station.MY_SOURCE) "added by you" else s.source} · ${s.asOf}", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
-        s.notes?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = HamColors.Text) }
+        s.plainNotes?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = HamColors.Text) }
     }
 }
 
@@ -930,15 +935,34 @@ private fun AirportDetail(n: Nearby, freqs: List<Station>, onAdd: (Station) -> U
 @Composable
 private fun DmrDetail(n: Nearby, onAdd: (Station) -> Unit, actions: @Composable () -> Unit) {
     val s = n.station
-    val channels = remember(s.id) { com.eastmanlabs.hamcompanion.station.dmrChannels(s) }
+    var live by remember(s.id) { mutableStateOf<com.eastmanlabs.hamcompanion.station.BmLive?>(null) }
+    var asking by remember(s.id) { mutableStateOf(false) }
+    var problem by remember(s.id) { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val channels = remember(s.id, live) { live?.repeater?.takeIf { it.talkgroups.isNotEmpty() }?.let { com.eastmanlabs.hamcompanion.station.dmrChannels(s, it) } ?: com.eastmanlabs.hamcompanion.station.dmrChannels(s) }
     val first = channels.firstNotNullOfOrNull { com.eastmanlabs.hamcompanion.station.dmrTarget(it) }
     Text(freqLabel(s.outputMhz), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = kindTextColor(s.kind))
     s.callsign?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
     val network = channels.firstOrNull()?.notes?.lineSequence()?.firstOrNull { it.startsWith("Network: ") }?.removePrefix("Network: ")
-    Text(listOfNotNull("DMR", first?.let { "CC${it.colorCode}" }, offsetLabel(s).ifEmpty { null }, network,
+    Text(listOfNotNull(modeLabel(s), first?.let { "CC${it.colorCode}" }, offsetLabel(s).ifEmpty { null }, network,
         distanceLabel(n.miles, n.compass).takeIf { n.miles != null }, s.city, "not on the map: no real position in the directory".takeIf { !s.hasLocation }).joinToString(" · "),
         color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
     actions()
+    s.digitalText?.let { Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    s.radioId?.let { id ->
+        live?.let { l ->
+            Text("BrandMeister: ${l.status}" + (l.seen?.let { " · last heard from ${com.eastmanlabs.hamcompanion.station.ago(it, java.time.Instant.now())}" } ?: ""), fontSize = 14.sp)
+            l.note?.let { Text(it, color = HamColors.Secondary, fontSize = 13.sp) }
+        } ?: OutlinedButton(enabled = !asking, modifier = Modifier.padding(vertical = 4.dp), onClick = {
+            asking = true; problem = null
+            scope.launch {
+                try { live = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.eastmanlabs.hamcompanion.station.BrandMeister.live(id) } }
+                catch (e: java.io.IOException) { problem = if (e is java.net.UnknownHostException) "No internet connection." else e.message ?: "Couldn't reach BrandMeister." }
+                asking = false
+            }
+        }) { Text(if (asking) "Asking BrandMeister…" else "Check status and talkgroups") }
+        problem?.let { Text(it, color = HamColors.Amber, fontSize = 13.sp) }
+    }
     if (first?.guess == true) Text("No talkgroup list published for this repeater. TG 9 on slot 2 (local) is a guess: check with the repeater's owner.",
         color = HamColors.Amber, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
     channels.forEach { c ->
@@ -954,5 +978,5 @@ private fun DmrDetail(n: Nearby, onAdd: (Station) -> Unit, actions: @Composable 
         }
     }
     if (channels.size > 1) Button(onClick = { channels.forEach(onAdd) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("+ Add all ${channels.size} talkgroups") }
-    Text("Talkgroups: RadioID.net · ${com.eastmanlabs.hamcompanion.station.DmrIndex.asOf ?: "bundled"}", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+    Text((if (live?.repeater?.talkgroups?.isNotEmpty() == true) "Talkgroups: BrandMeister, now" else "Talkgroups: RadioID.net · ${com.eastmanlabs.hamcompanion.station.DmrIndex.asOf ?: "bundled"}") + " · Repeater: ${s.source}", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
 }
