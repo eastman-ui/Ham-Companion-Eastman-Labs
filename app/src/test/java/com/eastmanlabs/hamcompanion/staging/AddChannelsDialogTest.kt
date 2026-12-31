@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.eastmanlabs.hamcompanion.station.StationQueries
 import com.eastmanlabs.hamcompanion.station.gmrsTransmit
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +18,19 @@ import java.lang.reflect.Proxy
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class AddChannelsDialogTest {
+    @Test fun aPresetOfTwoGroupsGoesInWholeOrOneGroupAtATime() {
+        val list = listOf("A", "B", "C").map { com.eastmanlabs.hamcompanion.export.Channel(it, com.eastmanlabs.hamcompanion.station.rpt(null, 146.52, input = 146.52)) }
+        val mine = PresetSet("Truck", "2 groups", list, listOf(PresetGroup("1–100", 2), PresetGroup("101–200", 1)))
+        var whole = ""; var part = listOf<String>()
+        compose.setContent { AddChannelsDialog(queries, { null }, myPresets = listOf(mine), onAddGroups = { whole = it.name }, onAdd = { c -> part = c.map { it.name } }, onDismiss = {}) }
+        compose.onNodeWithText("My presets").performClick()
+        compose.onNodeWithText("Add 3").performClick(); compose.waitForIdle()
+        assertEquals("Truck", whole); assertEquals(emptyList<String>(), part)
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("More for Truck")).performClick()
+        compose.onNodeWithText("Add only 101–200 (1)").performClick(); compose.waitForIdle()
+        assertEquals(listOf("C"), part)
+    }
+
     @get:Rule val compose = createComposeRule()
 
     // Every query answers "nothing found"; the dialog only needs to open.

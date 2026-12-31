@@ -92,7 +92,7 @@ class MoveFile(private val ctx: Context, private val log: CallLog, private val p
     /** Adds what is in the file. Contacts already here stay; presets, repeaters and trips replace their namesakes. */
     suspend fun restore(d: MoveData) {
         log.addAll(d.log)
-        d.presets.forEach { presets.save(it.name, it.channels) }
+        d.presets.forEach { presets.save(it.name, it.channels, it.groups) }
         stations.saveMine(d.repeaters)
         d.trips.forEach(trips::save)
         d.settings.forEach { (file, values) ->

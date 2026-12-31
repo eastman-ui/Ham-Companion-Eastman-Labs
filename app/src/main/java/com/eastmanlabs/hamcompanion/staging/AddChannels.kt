@@ -72,6 +72,8 @@ internal fun AddChannelsDialog(
     mapCenter: () -> Pair<Double, Double>? = { null }, myPresets: List<PresetSet> = emptyList(), onDeletePreset: (String) -> Unit = {},
     room: ZoneRoom = ZoneRoom("This radio", zoneMax(RadioModel.Rt950), null), onImport: () -> Unit = {},
     pinMap: PinMap? = null, onAdd: (List<Channel>) -> Unit, onDismiss: () -> Unit,
+    /** Adds a preset saved from several groups, keeping them apart. */
+    onAddGroups: (PresetSet) -> Unit = { onAdd(it.channels) },
 ) {
     var page by remember { mutableIntStateOf(0) }
     var gmrsTx by remember { mutableStateOf(false) }
@@ -85,7 +87,7 @@ internal fun AddChannelsDialog(
                 Segmented(listOf("Nearby", "My presets", "Channel sets"), page, { page = it }, Modifier.padding(bottom = 4.dp))
                 when (page) {
                     0 -> Nearby(search, queries, room, pinMap, gmrsTx, { gmrsTx = it }, add)
-                    1 -> Page { MyPresets(myPresets, onDeletePreset, onImport, onAdd) }
+                    1 -> Page { MyPresets(myPresets, onDeletePreset, onImport, onAddGroups, onAdd) }
                     else -> Page { ChannelSets(gmrsTx, { gmrsTx = it }, add, onAdd) }
                 }
             }
@@ -179,7 +181,7 @@ private fun <T> Chips(all: List<Pair<T, String>>, on: Set<T>, onFlip: (T) -> Uni
 }
 
 @Composable
-private fun MyPresets(presets: List<PresetSet>, onDelete: (String) -> Unit, onImport: () -> Unit, onAdd: (List<Channel>) -> Unit) {
+private fun MyPresets(presets: List<PresetSet>, onDelete: (String) -> Unit, onImport: () -> Unit, onAddGroups: (PresetSet) -> Unit, onAdd: (List<Channel>) -> Unit) {
     var deleting by remember { mutableStateOf<String?>(null) }
     deleting?.let { name ->
         AlertDialog(
@@ -191,14 +193,15 @@ private fun MyPresets(presets: List<PresetSet>, onDelete: (String) -> Unit, onIm
         )
     }
     GroupLabel("Your presets") { TextButton(onClick = onImport) { Text("Import a CSV") } }
-    if (presets.isEmpty()) Text("None yet. Save a group from your radio as a preset, or import a channel list from CHIRP or another program.",
+    if (presets.isEmpty()) Text("None yet. Save groups from your radio as a preset, or import a channel list from CHIRP or another program.",
         color = HamColors.Secondary, fontSize = 14.sp, modifier = Modifier.padding(6.dp))
     else Group {
         presets.forEachIndexed { i, p ->
             key(p.name) {
                 GroupRow(p.name, sub = p.about, first = i == 0, trailing = { Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { onAdd(p.channels) }) { Text("Add ${p.channels.size}") }
-                    MoreMenu(listOf("Delete" to { deleting = p.name }), "More for ${p.name}")
+                    TextButton(onClick = { if (p.groups.isEmpty()) onAdd(p.channels) else onAddGroups(p) }) { Text("Add ${p.channels.size}") }
+                    MoreMenu(p.split.map { (group, channels) -> "Add only $group (${channels.size})" to { onAdd(channels) } } +
+                        ("Delete" to { deleting = p.name }), "More for ${p.name}")
                 } })
             }
         }

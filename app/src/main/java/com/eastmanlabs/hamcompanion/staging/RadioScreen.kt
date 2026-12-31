@@ -215,7 +215,7 @@ fun RadioScreen(
     if (adding) AddChannelsDialog(queries, location, mapCenter, myPresets, prog::deletePreset, room = prog.room(group), onImport = { pickPreset.launch(arrayOf("*/*")) }, onAdd = { list ->
         vm.addAll(list); adding = false
         Toast.makeText(ctx, if (list.isEmpty()) "Nothing found — try a bigger range" else "Added ${list.size} to the list", Toast.LENGTH_SHORT).show()
-    }, onDismiss = { adding = false })
+    }, onAddGroups = { prog.addPreset(it, group); adding = false }, onDismiss = { adding = false })
     imported?.let { (file, from) ->
         NameDialog("Import preset", file, PRESET_NAME_MAX, from.summary, confirm = "Save", upper = false,
             warn = { n -> "Replaces your preset with this name.".takeIf { myPresets.any { it.name.equals(n.trim(), ignoreCase = true) } } },

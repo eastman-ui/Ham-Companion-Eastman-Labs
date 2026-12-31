@@ -680,6 +680,38 @@ class RadioProgramViewModelTest {
         again.deletePreset("Home"); advanceUntilIdle(); assertEquals(listOf("One"), again.presets.value.map { it.name })
     }
 
+    private fun twoGroups() = FakeRadio(listOf(listOf(ch(0, "ALPHA"), ch(1, "BRAVO"), emptyCh(2)), listOf(ch(0, "CHARLIE"), emptyCh(1), emptyCh(2)), listOf(emptyCh(0), emptyCh(1))))
+
+    @Test fun onePresetKeepsSeveralGroupsApart() = runTest(dispatcher) {
+        val staging = StagingViewModel(db.staging())
+        val from = RadioProgramViewModel(twoGroups(), RadioFiles(tmp.root), staging, MutableStateFlow(null), keepLinkOpen = { true }, io = dispatcher)
+        from.read("AA:BB"); advanceUntilIdle()
+        assertEquals(listOf(0 to 2, 1 to 1), from.filledGroups().map { it.first to it.third })
+        from.savePreset("Both", listOf(0, 1)); advanceUntilIdle()
+        val preset = from.presets.value.single()
+        assertEquals(listOf(listOf("ALPHA", "BRAVO"), listOf("CHARLIE")), preset.split.map { (_, c) -> c.map { it.name } })
+        assertTrue(preset.about, preset.about.startsWith("2 groups: "))
+
+        val empty = FakeRadio(List(3) { listOf(emptyCh(0), emptyCh(1)) })
+        val to = RadioProgramViewModel(empty, RadioFiles(tmp.newFolder()), staging, MutableStateFlow(null), keepLinkOpen = { true }, io = dispatcher)
+        to.read("CC:DD"); advanceUntilIdle()
+        to.addPreset(preset, 1); advanceUntilIdle() // from the group on screen
+        assertEquals(listOf(Triple(1, 0, "ALPHA"), Triple(1, 1, "BRAVO"), Triple(2, 0, "CHARLIE")), to.changes.value.map { Triple(it.group, it.slot, it.after.nameText) })
+        assertTrue(to.message.value!!, to.message.value!!.startsWith("Ready to write: 2 in ") && "To add" !in to.message.value!!)
+        assertTrue(empty.writes.isEmpty())
+    }
+
+    @Test fun groupsThatDontFitStayInTheList() = runTest(dispatcher) {
+        val staging = StagingViewModel(db.staging())
+        val vm = RadioProgramViewModel(twoGroups(), RadioFiles(tmp.root), staging, MutableStateFlow(null), keepLinkOpen = { true }, io = dispatcher)
+        vm.read("AA:BB"); advanceUntilIdle()
+        vm.savePreset("Both", listOf(0, 1)); advanceUntilIdle()
+        vm.addPreset(vm.presets.value.single(), 2); advanceUntilIdle() // the last group: nowhere for the second part
+        assertEquals(listOf(2 to 0, 2 to 1), vm.changes.value.map { it.group to it.slot })
+        assertEquals(3, staging.items.value.size)
+        assertTrue(vm.message.value!!, vm.message.value!!.endsWith("1 didn't fit or can't go on this radio, and is still in To add."))
+    }
+
     @Test fun roomCountsWhatIsAlreadyWaiting() = runTest(dispatcher) {
         val (staging, vm) = setup() // 3 channels, 1 used, 2 stations waiting
         assertEquals(ZoneRoom("Group 1", 3, 0), vm.room(0))

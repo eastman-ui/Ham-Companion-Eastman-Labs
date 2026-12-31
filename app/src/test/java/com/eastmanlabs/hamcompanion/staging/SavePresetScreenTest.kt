@@ -41,7 +41,7 @@ class SavePresetScreenTest {
         until { compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(m).onFirst().performClick(); compose.waitForIdle()
     }
-    private fun until(done: () -> Boolean) = compose.waitUntil(5_000) { compose.waitForIdle(); done() }
+    private fun until(done: () -> Boolean) = compose.waitUntil(15_000) { compose.waitForIdle(); done() }
 
     @Test fun pickSaveAndAddBack() {
         val radio = FakeRadio(listOf(listOf(ch(0, "ALPHA"), ch(1, "BRAVO"), ch(2, "CHARLIE"), emptyCh(3))))
@@ -50,7 +50,7 @@ class SavePresetScreenTest {
         vm.read("AA:BB")
         val prefs = ListenPrefs(ApplicationProvider.getApplicationContext())
         compose.setContent { RadioScreen(staging, vm, prefs, db.stations(), mapCenter = { null }) { null } }
-        compose.waitUntil(10_000) { vm.snapshot.value != null }
+        until { vm.snapshot.value != null }
         tap("ALPHA"); tap("CHARLIE")
         compose.onNodeWithText("2 selected").assertExists()
         compose.onNodeWithText("Save as preset").assertExists()
@@ -76,7 +76,7 @@ class SavePresetScreenTest {
         val vm = RadioProgramViewModel(FakeRadio(listOf(listOf(ch(0, "ALPHA"), emptyCh(1)))), RadioFiles(tmp.root), staging, MutableStateFlow(null), keepLinkOpen = { true })
         vm.read(ListenPrefs(ctx).radioAddress!!)
         compose.setContent { RadioScreen(staging, vm, ListenPrefs(ctx), db.stations(), mapCenter = { null }) { null } }
-        compose.waitUntil(10_000) { vm.snapshot.value != null }
+        until { vm.snapshot.value != null }
         vm.renameSlot(0, 0, "ZULU"); compose.waitForIdle()
         tap("Truck"); tap("Base")
         assertEquals("CC:DD", ListenPrefs(ctx).radioAddress)

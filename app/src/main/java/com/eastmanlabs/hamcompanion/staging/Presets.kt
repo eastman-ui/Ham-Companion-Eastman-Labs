@@ -7,7 +7,16 @@ import com.eastmanlabs.hamcompanion.station.Tone
 import java.time.LocalDate
 
 /** A named set of channels to add in one tap. Non-ham ones are written receive-only (see ChannelPlan). */
-data class PresetSet(val name: String, val about: String, val channels: List<Channel>)
+/** [groups]: how [channels] were split on the radio they came from, in order. Empty when they came from one group. */
+data class PresetSet(val name: String, val about: String, val channels: List<Channel>, val groups: List<PresetGroup> = emptyList()) {
+    /** Each group's name with its channels. */
+    val split: List<Pair<String, List<Channel>>> get() {
+        var at = 0
+        return groups.map { g -> g.name to channels.subList(at, at + g.count).also { at += g.count } }
+    }
+}
+
+data class PresetGroup(val name: String, val count: Int)
 
 private fun ch(name: String, mhz: Double, note: String? = null, mode: String = "FM", input: Double = mhz) = Channel(name, Station(
     id = "preset:$name", kind = StationKind.Repeater, callsign = null, outputMhz = mhz, inputMhz = input,
