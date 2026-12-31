@@ -288,7 +288,7 @@ enum class SdrLink { Off, Connecting, On }
 @Stable
 class SdrRadio(private val prefs: SharedPreferences, private val sound: () -> SdrSound = ::PhoneSound, private val connect: (SdrAddress) -> SdrSource = { RtlTcp.connect(it) },
     /** Gets each packet heard, and the frequency. */ private val onPacket: (ByteArray, Long) -> Unit = { _, _ -> }) {
-    var link by mutableStateOf(SdrLink.Off); private set
+    var link by mutableStateOf(SdrLink.Off); internal set
     var error by mutableStateOf<String?>(null)
     var tuner by mutableStateOf<SdrTuner?>(null); private set
     var hz by mutableLongStateOf(prefs.getLong("hz", 162_550_000)); private set
