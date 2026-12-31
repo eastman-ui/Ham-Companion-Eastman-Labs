@@ -50,6 +50,16 @@ class FilterMenuTest {
         compose.onNodeWithText("Weather radar").assertIsOn()
     }
 
+    @Test fun favoritesOnlyHidesTheFiltersThatDontApply() {
+        var on by mutableStateOf(false)
+        compose.setContent { FilterMenuButton(AVAILABLE_KINDS, AVAILABLE_KINDS, Band.entries.toSet(), {}, {}, favorites = on, onFavorites = { on = !on }) }
+        compose.onNodeWithContentDescription("Map filters").performClick()
+        compose.onNodeWithText("Airports").assertExists()
+        compose.onNodeWithText("Favorites only").assertIsOff().performClick()
+        compose.onNodeWithText("Favorites only").assertIsOn()
+        compose.onNodeWithText("Airports").assertDoesNotExist()
+    }
+
     @Test fun allStationsAtOnce() {
         var kinds by mutableStateOf(AVAILABLE_KINDS - StationKind.Airport)
         compose.setContent { FilterMenuButton(AVAILABLE_KINDS, kinds, Band.entries.toSet(), { kinds = it }, {}) }

@@ -98,7 +98,8 @@ class MainActivity : ComponentActivity() {
                     MapViewModel(db.stations(), AVAILABLE_KINDS,
                         { s, w, n, e -> aprsDao.inBox(s, w, n, e).filter { it.shownBy(aprsPrefs.heardFilter) } },
                         kotlinx.coroutines.flow.merge(aprsDao.stationsFlow().map { }, aprsPrefs.changes),
-                        groundPath = terrain::path, groundArea = { lat, lon -> terrain.around(lat, lon) })
+                        groundPath = terrain::path, groundArea = { lat, lon -> terrain.around(lat, lon) },
+                        favorites = com.eastmanlabs.hamcompanion.station.Favorites(ctx.applicationContext))
                 }
                 val programVm = viewModel {
                     com.eastmanlabs.hamcompanion.staging.RadioProgramViewModel(

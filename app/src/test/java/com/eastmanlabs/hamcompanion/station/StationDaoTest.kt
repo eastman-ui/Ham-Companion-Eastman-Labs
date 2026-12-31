@@ -34,6 +34,13 @@ class StationDaoTest {
         dao.replaceSource("test", listOf(ni6bb, gmrs))
         assertEquals(listOf("WRAB123"), dao.inBox(33.0, -119.0, 34.5, -117.5, setOf(StationKind.Gmrs), 33.74, -118.29).map { it.callsign })
     }
+    @Test fun favoritesAreFoundAnywhere() = runTest {
+        val atis = rpt("KAAA", 121.8).copy(id = "apt:1", kind = StationKind.Airport); val tower = atis.copy(id = "apt:2", outputMhz = 118.1)
+        val digi = rpt("W1XYZ-1", 144.39).copy(id = "aprsis:W1XYZ-1", kind = StationKind.AprsDigi)
+        dao.replaceSource("test", listOf(ni6bb, toledo, atis, tower, digi))
+        assertEquals(setOf(toledo, atis, tower, digi), dao.favorites(setOf(toledo.favoriteKey, atis.favoriteKey, digi.favoriteKey)).toSet())
+        assertEquals(emptyList<Station>(), dao.favorites(emptySet()))
+    }
     @Test fun searchByCallsignPrefix() = runTest { dao.replaceSource("test", listOf(ni6bb, toledo)); assertEquals(listOf("NI6BB"), dao.search("ni6").map { it.callsign }) }
     @Test fun searchByFrequency() = runTest { dao.replaceSource("test", listOf(ni6bb, toledo)); assertEquals(listOf("NI6BB"), dao.search("146.88").map { it.callsign }) }
     @Test fun searchByCity() = runTest { dao.replaceSource("test", listOf(ni6bb, toledo)); assertEquals(listOf("NI6BB"), dao.search("san pedro").map { it.callsign }) }

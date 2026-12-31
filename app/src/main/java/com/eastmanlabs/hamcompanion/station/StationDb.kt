@@ -38,6 +38,8 @@ interface StationQueries {
     /** Stations of [kinds] matching [q], nearest to (centerLat, centerLon) first and those without a location last, at most [limit]. */
     suspend fun search(q: String, kinds: Set<StationKind>, centerLat: Double, centerLon: Double, limit: Int = 2000): SearchHits
     suspend fun asOfBySource(): Map<String, LocalDate>
+    /** The stations with these [favoriteKey]s, anywhere. */
+    suspend fun favorites(keys: Set<String>): List<Station>
 }
 
 /** [more]: the search matched more stations than it returned. */
@@ -76,6 +78,11 @@ abstract class StationDao : StationQueries {
         val rows = searchRaw(q, kinds.map { it.name }, centerLat, centerLon, limit + 1)
         return SearchHits(preferMine(rows.take(limit)), rows.size > limit)
     }
+
+    @Query("SELECT * FROM station WHERE id IN (:ids) OR (kind = 'Airport' AND callsign IN (:airports)) OR (kind IN ('AprsDigi', 'AprsIgate') AND callsign IN (:aprs))")
+    protected abstract suspend fun favoritesRaw(ids: Set<String>, airports: List<String>, aprs: List<String>): List<Station>
+    override suspend fun favorites(keys: Set<String>): List<Station> = favoritesRaw(keys,
+        keys.filter { it.startsWith("airport:") }.map { it.removePrefix("airport:") }, keys.filter { it.startsWith("aprs:") }.map { it.removePrefix("aprs:") })
 
     @Query("SELECT * FROM station WHERE source = 'mine' ORDER BY callsign, outputMhz") abstract suspend fun mine(): List<Station>
     @Query("DELETE FROM station WHERE id = :id AND source = 'mine'") abstract suspend fun deleteMine(id: String)
