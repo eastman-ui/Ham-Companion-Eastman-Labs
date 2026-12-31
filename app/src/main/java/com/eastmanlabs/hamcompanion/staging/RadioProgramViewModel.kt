@@ -302,10 +302,10 @@ class RadioProgramViewModel(
     }
 
     /** Plans a hand-entered channel for this slot (edit or add); written with the other changes. */
-    fun editSlot(group: Int, slot: Int, name: String, rxMhz: Double, offsetMhz: Double, tone: String, gmrsTx: Boolean = false) {
+    fun editSlot(group: Int, slot: Int, name: String, rxMhz: Double, offsetMhz: Double, tone: String, gmrsTx: Boolean = false, dmr: com.eastmanlabs.hamcompanion.station.DmrTarget? = null) {
         val p = plan ?: return
         if (_restoring.value) { message.value = "Write or cancel the restore first."; return }
-        p.edit(group, slot, name, rxMhz, offsetMhz, tone, gmrsTx).onFailure { message.value = it.message }.onSuccess { message.value = null }
+        p.edit(group, slot, name, rxMhz, offsetMhz, tone, gmrsTx, dmr).onFailure { message.value = it.message }.onSuccess { message.value = null }
         refresh()
     }
 

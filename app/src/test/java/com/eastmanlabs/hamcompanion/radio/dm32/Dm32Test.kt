@@ -9,7 +9,10 @@ import com.eastmanlabs.hamcompanion.export.Channel
 import com.eastmanlabs.hamcompanion.radio.WriteResult
 import com.eastmanlabs.hamcompanion.radio.restoreChanges
 import com.eastmanlabs.hamcompanion.staging.ChannelPlan
+import com.eastmanlabs.hamcompanion.staging.NOTE_TG_GUESS
 import com.eastmanlabs.hamcompanion.staging.OldChannel
+import com.eastmanlabs.hamcompanion.station.DmrTarget
+import com.eastmanlabs.hamcompanion.station.dmrNote
 import com.eastmanlabs.hamcompanion.staging.channelsToSave
 import com.eastmanlabs.hamcompanion.station.Station
 import com.eastmanlabs.hamcompanion.station.StationKind
@@ -180,7 +183,7 @@ class Dm32Test {
 
     @Test fun everyWriteIsInsideTheChannelLists() {
         assertTrue(inOpenLists(0x3780, 1)); assertTrue(inOpenLists(0x9B1B0 + 7 * 0x1C10 - 1, 1)); assertTrue(inOpenLists(0x8010, OPEN_ZONES_SIZE))
-        for ((a, n) in listOf(0x377F to 1, 0x5390 to 1, 0x538F to 2, 0x800F to 1, 0xAEF0 to 1, 0x9B1AF to 1, 0xA7620 to 1, 0 to 1, -0x700000 to 1, 0x3780 to 0)) assertFalse("%x".format(a), inOpenLists(a, n))
+        for ((a, n) in listOf(0x377F to 1, 0x5390 to 1, 0x538F to 2, 0x800F to 1, 0xAEF0 to 1, 0x9B1AF to 1, 0xAD620 to 1, 0 to 1, -0x700000 to 1, 0x3780 to 0)) assertFalse("%x".format(a), inOpenLists(a, n))
         val f = Foundry(foundryFlash())
         val s = runCatching { runBlocking { Dm32Session(Dm32Line(FakeRadio(answer = f), { _, _ -> }), {}).change(listOf(listOf(0x7590 to ByteArray(4)))) {} } }
         assertTrue(s.isFailure); assertTrue(f.stored.isEmpty())
@@ -199,7 +202,81 @@ class Dm32Test {
         r = write(f, r.snapshot) { place(0, fm("One more"), 1, 5, null).getOrThrow() }
         assertTrue(r.error.orEmpty(), r.allOk); assertEquals(listOf("Calling", "One more"), r.snapshot!!.used(0))
         assertArrayEquals(before, f.before)
-        assertTrue("digital" in ChannelPlan(read(FakeRadio(answer = Foundry(foundryFlash())))).edit(1, 0, "X", 146.52, 0.0, "").exceptionOrNull()!!.message!!)
+    }
+
+    private fun dmr(name: String, tg: Int, slot: Int, tgName: String = "", guess: Boolean = false, cc: Int = 3) = Channel(name, Station("d", StationKind.Dmr, null, 446.05, 441.05, Tone.None, Tone.None, "DMR",
+        0.0, 0.0, null, dmrNote(DmrTarget(cc, slot, tg, tgName, guess)) + "\nCC$cc", "t", LocalDate.of(2026, 1, 1)))
+    private fun contact(name: String, bcd: IntArray, kind: Int = 0, slot: Int = 1) = ff(24).put(0, name).put(16, *bcd).put(20, kind, 0, 0, slot)
+    private fun Foundry.contactAt(n: Int) = flash.copyOfRange(0xA7620 + (n - 1) * 24, 0xA7620 + n * 24)
+
+    @Test fun addsDmrChannelsAndTheirTalkgroups() {
+        val f = Foundry(foundryFlash()); val old = f.flash.copyOf()
+        val r = write(f) {
+            place(0, dmr("W1AW 310564/2", 310564, 2, "Local 9 é"), 1, 2, null).getOrThrow()
+            place(1, dmr("W1AW 310564/1", 310564, 1), 1, 3, null).getOrThrow() // the same talkgroup, so the same entry
+            place(2, dmr("W1AW 9/2", 9, 2, "Local", guess = true), 1, 4, null).getOrThrow()
+            assertEquals(NOTE_TG_GUESS, changes[2].note); assertFalse(changes[2].after.txDisabled)
+        }
+        assertTrue(r.error.orEmpty(), r.allOk)
+        assertEquals(listOf("DMR · CC 3 · TS 2 · Local 9", "DMR · CC 3 · TS 1 · Local 9", "DMR · CC 3 · TS 2 · Local"), (2..4).map { r.snapshot!!.ch(0, it).digitalText })
+        with(r.snapshot!!.ch(0, 2)) { assertEquals(446_050_000L, rxHz); assertEquals(441_050_000L, txHz); assertEquals(DmrTarget(3, 2, 310564, "Local 9", false), dmr) }
+        val last = (1..1024).last { n -> old[0xA7620 + (n - 1) * 24] != 0xFF.toByte() }
+        assertArrayEquals(contact("Local 9", intArrayOf(0, 0x31, 0x05, 0x64)), f.contactAt(last + 1)); assertArrayEquals(contact("Local", intArrayOf(0, 0, 0, 9)), f.contactAt(last + 2))
+        val rec = ByteArray(56).also { it.fill(-1, 0, 16) }.put(0, "W1AW 310564/2").put(0x10, 0, 0x50, 0x60, 0x44, 0, 0x50, 0x10, 0x44).put(0x18, 1).also { it.fill(-1, 0x20, 0x24) }.put(0x28, 0x16).put(0x2C, 3).put(0x2E, last + 1, 0).put(0x31, 0x40)
+        val n = r.snapshot.ch(0, 2).number
+        assertArrayEquals(rec, f.flash.copyOfRange(0x3790 + (n - 1) * 56, 0x3790 + n * 56))
+        // Talkgroups come first, and nothing else in their list changed.
+        assertEquals(0x7A7000, f.stored.first() / 0x1000 * 0x1000)
+        for (a in 0xA7620 until 0xAD620) if ((a - 0xA7620) / 24 !in last until last + 2) assertEquals(old[a], f.flash[a])
+    }
+
+    @Test fun usesATalkgroupTheRadioHas() {
+        val b = foundryFlash()
+        contact("Person", intArrayOf(0, 0, 0, 9), kind = 1).copyInto(b, 0xA7620 + 600 * 24); contact("On slot 1", intArrayOf(0, 0, 0, 9), slot = 0).copyInto(b, 0xA7620 + 601 * 24)
+        contact("Nine", intArrayOf(0, 0, 0, 9), slot = 0xFF).copyInto(b, 0xA7620 + 602 * 24)
+        val f = Foundry(b); val old = b.copyOf()
+        val r = write(f) { place(0, dmr("Two", 9, 2, "Local"), 1, 2, null).getOrThrow(); place(1, dmr("One", 9, 1, "Local"), 1, 3, null).getOrThrow() }
+        assertTrue(r.error.orEmpty(), r.allOk); assertEquals(listOf("Nine", "On slot 1"), (2..3).map { r.snapshot!!.ch(0, it).dmr!!.name })
+        assertArrayEquals(old.copyOfRange(0xA7620, 0xAD620), f.flash.copyOfRange(0xA7620, 0xAD620))
+    }
+
+    @Test fun editsADmrChannel() {
+        val f = Foundry(foundryFlash()); val start = read(FakeRadio(answer = f)); val hot = start.ch(0, 0)
+        fun ChannelPlan.set(to: DmrTarget?, name: String = "HOTSPOT") = edit(1, 0, name, hot.rxHz / 1e6, (hot.txHz - hot.rxHz) / 1e6, "", dmr = to)
+        // Setting it to what it is changes nothing, and neither does keeping what it calls.
+        for (tg in listOf(hot.dmr!!.tg, 0).distinct()) assertEquals(hot, ChannelPlan(start).apply { set(hot.dmr!!.copy(tg = tg)).getOrThrow() }.current(1, 0))
+        var r = write(f, start) { set(DmrTarget(1, 1, 91, "", false)).getOrThrow() }
+        assertTrue(r.error.orEmpty(), r.allOk)
+        with(r.snapshot!!.ch(0, 0)) { assertEquals("DMR · CC 1 · TS 1 · TG 91", digitalText); assertEquals(258, number); assertEquals(91, dmr!!.tg); assertArrayEquals(hot.bytes.copyOfRange(0x32, 56), bytes.copyOfRange(0x32, 56)) }
+        r = write(f, r.snapshot) { set(null, "Now FM").getOrThrow(); edit(1, 1, "Now DMR", 446.0, 0.0, "100.0", dmr = DmrTarget(15, 2, 91, "", false)).getOrThrow() }
+        assertTrue(r.error.orEmpty(), r.allOk)
+        assertEquals(listOf("", "DMR · CC 15 · TS 2 · TG 91"), (0..1).map { r.snapshot!!.ch(0, it).digitalText }); assertEquals("", r.snapshot!!.ch(0, 1).toneText); assertEquals(1, r.snapshot.ch(0, 1).number)
+        with(ChannelPlan(start)) {
+            assertTrue("color" in edit(1, 0, "X", 446.0, 0.0, "", dmr = DmrTarget(16, 1, 9, "", false)).exceptionOrNull()!!.message!!)
+            for (tg in listOf(0, 16_777_215)) assertTrue("number" in edit(1, 5, "X", 446.0, 0.0, "", dmr = DmrTarget(1, 1, tg, "", false)).exceptionOrNull()!!.message!!)
+            assertEquals("DMR — no talkgroup", blocker(dmr("X", 9, 1).let { it.copy(station = it.station.copy(notes = null)) }))
+        }
+        val two = write(Foundry(shared())) { edit(0, 0, "S", 446.0, 0.0, "", dmr = DmrTarget(1, 1, 91, "", false)).getOrThrow(); edit(1, 1, "S", 446.0, 0.0, "", dmr = DmrTarget(1, 1, 92, "", false)).getOrThrow() }
+        assertTrue(two.error!!, "two places" in two.error)
+    }
+
+    @Test fun aRestoredChannelKeepsItsTalkgroupWhenTheListWasReordered() {
+        val f = Foundry(foundryFlash()); val start = read(FakeRadio(answer = f)); val hot = start.ch(0, 0); val was = u(hot.bytes[0x2E]) or (u(hot.bytes[0x2F]) shl 8)
+        val gone = write(f) { clear(1, 0) }.snapshot!!
+        // Another program puts something else in its place.
+        val moved = f.contactAt(was); contact("Wrong", intArrayOf(0, 0, 0x12, 0x34)).copyInto(f.flash, 0xA7620 + (was - 1) * 24)
+        val now = read(FakeRadio(answer = f)); assertEquals(gone.groups, now.groups)
+        val cable = FakeRadio(answer = f)
+        val r = runBlocking { Dm32Programmer({ cable }, MutableStateFlow(null), { cable.clock }, { cable.clock += it }).write(now, restoreChanges(dm32SameSize(now, start), dm32SameSize(start, now)), files) }
+        assertTrue(r.error.orEmpty(), r.allOk); assertEquals(hot.digitalText, r.snapshot!!.ch(0, 0).digitalText); assertEquals(hot, r.snapshot.ch(0, 0))
+        val at = r.snapshot.ch(0, 0).bytes.let { u(it[0x2E]) or (u(it[0x2F]) shl 8) }; assertTrue(at != was); assertArrayEquals(moved, f.contactAt(at))
+    }
+
+    @Test fun aFullTalkgroupListStopsBeforeWriting() {
+        val b = foundryFlash(); for (n in 0 until 1024) contact("P$n", intArrayOf(0x99, 0, n / 100 % 10 * 16 + n / 10 % 10, n / 1000 * 16 + n % 10)).copyInto(b, 0xA7620 + n * 24)
+        val f = Foundry(b)
+        write(f) { place(0, dmr("New", 3100, 1), 1, 2, null).getOrThrow() }.let { assertTrue(it.error!!, "full" in it.error); assertNull(it.backup) }
+        assertTrue(f.stored.isEmpty())
     }
 
     /** Channel 1 also in a second zone. */
@@ -343,7 +420,7 @@ class Dm32Test {
         for (b in 0..6) fill(0, 0x9B1B0 + b * 0x1C10, 0x9B1C0 + b * 0x1C10)
         put(0x9B1B0 + 0x1C10, 2) // bank 2: channel 258
         rec(0x9B1C0 + 0x1C10 + 56, "HOTSPOT", 0, 0, 0x30, 0x43) { put(0x18, 1).put(0x2C, 7).put(0x2E, 3, 0).put(0x31, 0x40) }
-        ff(24).put(0, "Parrot").put(16, 0, 0, 0x99, 0x90).copyInto(this, 0xA7620 + 48)
+        ff(24).put(0, "Parrot").put(16, 0, 0, 0x99, 0x90, 0, 0, 0, 1).copyInto(this, 0xA7620 + 48)
         fill(0, 0x8010, 0x8030); put(0x8010, 0b10)
         ff(0xB0).put(0, "Mine").put(16, 2, 1, 1, 0, 0, 0, 0, 0).copyInto(this, 0x8030 + 0xB0)
         put(0x806F, 0)

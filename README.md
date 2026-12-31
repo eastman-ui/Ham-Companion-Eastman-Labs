@@ -39,7 +39,7 @@ See every feature, with pictures, in the **[feature guide](docs/features.md)**.
 | **BTECH UV-Pro** | Channels, tuning, APRS, Winlink, packet | None needed |
 | **Radtel RT-950 Pro** | Channels only (tested on v0.29) | [Ferrite](https://ferritefw.dev/): zones, tuning, APRS, Winlink, airband. [Hiram](https://github.com/RAD950-Mode/hiram): the same plus JS8 (APRS and Winlink need a build with APRS) |
 | **Baofeng UV-5R Mini** | Channels only | [HRL (WABI) firmware](https://bubsgarage.github.io/hrl-firmware/): APRS, packet, Winlink |
-| **Baofeng DM-32UV** | Read channels and zones over the programming cable, write FM channels on RadioFoundry firmware, and export a file. It has no Bluetooth | |
+| **Baofeng DM-32UV** | Read channels and zones over the programming cable, write FM and DMR channels on RadioFoundry firmware, and export a file. It has no Bluetooth | |
 | **No radio** | Map, trips, lookup, APRS and Winlink by internet | |
 
 Some of these haven't been confirmed on the air yet. The **[radio and firmware guide](docs/radios.md)** says which, and

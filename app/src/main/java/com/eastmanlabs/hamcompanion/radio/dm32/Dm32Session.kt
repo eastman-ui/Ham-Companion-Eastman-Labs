@@ -173,6 +173,9 @@ internal class Dm32Session(private val line: Dm32Line, private val note: (String
         return "RadioFoundry $version".trim() to Dm32Image(Dm32Firmware.RadioFoundry, parts)
     }
 
+    /** RadioFoundry's whole talkgroup list. */
+    suspend fun contacts(): ByteArray = open(1, OPEN_START + OPEN_CONTACTS, OPEN_CONTACTS_MAX * OPEN_CONTACT)
+
     /** True once something may have been stored on the radio. */
     var touched = false
         private set
@@ -323,8 +326,9 @@ internal class Dm32Session(private val line: Dm32Line, private val note: (String
 /** What RadioFoundry's own tools send at once. */
 private const val BLOCK = 32
 
-/** The only places the app writes: RadioFoundry's channels and its zones. Everything else on the radio, Baofeng's channels and the factory calibration included, is outside. */
-internal fun inOpenLists(at: Int, n: Int): Boolean = n > 0 && listOf(OPEN_BANK_1 until OPEN_BANK_1 + OPEN_BANK, OPEN_BANKS until OPEN_BANKS + 7 * OPEN_BANK, OPEN_ZONES until OPEN_ZONES + OPEN_ZONES_SIZE)
+/** The only places the app writes: RadioFoundry's channels, zones and talkgroups. Everything else on the radio, Baofeng's channels and the factory calibration included, is outside. */
+internal fun inOpenLists(at: Int, n: Int): Boolean = n > 0 && listOf(OPEN_BANK_1 until OPEN_BANK_1 + OPEN_BANK, OPEN_BANKS until OPEN_BANKS + 7 * OPEN_BANK, OPEN_ZONES until OPEN_ZONES + OPEN_ZONES_SIZE,
+    OPEN_CONTACTS until OPEN_CONTACTS + OPEN_CONTACTS_MAX * OPEN_CONTACT)
     .any { at in it && at + n - 1 in it }
 
 /** Which block of a list record [i] (from 0) is in, when the first block holds [first] and the rest [rest]. */

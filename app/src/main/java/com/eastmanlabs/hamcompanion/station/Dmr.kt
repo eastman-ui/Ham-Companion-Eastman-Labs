@@ -41,6 +41,9 @@ fun dmrTarget(s: Station): DmrTarget? = s.notes?.let { TARGET.find(it) }?.destru
     DmrTarget(cc.toInt(), ts.toInt(), tg.toInt(), name, guess.isNotEmpty())
 }
 
+/** What a station's notes say about [t]; [dmrTarget] reads it back. */
+fun dmrNote(t: DmrTarget) = "DMR · CC${t.colorCode} · TS${t.slot} · TG ${t.tg} · ${t.name}" + if (t.guess) " (guess)" else ""
+
 /** One channel per talkgroup and slot of [s] (a DMR repeater). Without a published list: TG 9 local on slot 2, marked a guess. */
 fun dmrChannels(s: Station, rpt: DmrRepeater? = s.radioId?.let { DmrIndex.repeaters[it] }): List<Station> {
     val cc = rpt?.colorCode ?: s.notes?.let { HEARHAM_CC.find(it) }?.groupValues?.get(1)?.toInt() ?: 1
@@ -48,7 +51,7 @@ fun dmrChannels(s: Station, rpt: DmrRepeater? = s.radioId?.let { DmrIndex.repeat
         ?: listOf(DmrTarget(cc, 2, 9, "Local", true))
     return targets.map { t ->
         s.copy(id = "${s.id}:tg${t.tg}:s${t.slot}",
-            notes = listOfNotNull("DMR · CC${t.colorCode} · TS${t.slot} · TG ${t.tg} · ${t.name}" + if (t.guess) " (guess)" else "",
+            notes = listOfNotNull(dmrNote(t),
                 rpt?.network?.let { "Network: $it" }, s.notes).joinToString("\n"))
     }
 }

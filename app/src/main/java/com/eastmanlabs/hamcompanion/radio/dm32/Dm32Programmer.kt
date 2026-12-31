@@ -52,9 +52,10 @@ class Dm32Programmer(
         if (changes.isEmpty()) return WriteResult(emptyList(), null, null)
         return onCable("writing radio") { session ->
             val now = session.snapshot(progress)
-            val image = Dm32Image.unpack(now.image!!)
+            var image = Dm32Image.unpack(now.image!!)
             if (now.firmware != snapshot.firmware || !image.sameAs(Dm32Image.unpack(snapshot.image!!)))
                 return@onCable WriteResult(emptyList(), null, "The radio's channels changed since they were read. Read the radio again. Nothing was written.")
+            if (changes.any { it.after.digitalText.isNotEmpty() }) { progress("Reading talkgroups…"); image = image.withContacts(session.contacts()) }
             val plan = try { image.planned(changes) } catch (e: RadioError) { return@onCable WriteResult(emptyList(), null, e.message) }
             progress("Saving backup…")
             val backup = try { files.saveBackup(now) } catch (e: IOException) { return@onCable WriteResult(emptyList(), null, e.message ?: "Backup didn't save") }

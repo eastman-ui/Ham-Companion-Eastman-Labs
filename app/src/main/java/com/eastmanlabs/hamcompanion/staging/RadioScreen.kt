@@ -258,7 +258,7 @@ private fun hiddenRange(c: com.eastmanlabs.hamcompanion.export.Channel, note: St
 
 /** What to warn about on a listed channel; once a radio is read, its range replaces the UV-Pro's. Range is only mentioned for HF; for the rest, placing the channel says so. */
 internal fun channelNotes(r: StagedRow, blocker: String?, radioRead: Boolean): List<String> =
-    (listOfNotNull(blocker) + r.problems.filterNot { it == "Digital mode (AM)" || radioRead && it.startsWith("Out of ") || blocker != null && it.startsWith("Digital") })
+    (listOfNotNull(blocker) + r.problems.filterNot { it == "Digital mode (AM)" || radioRead && (it.startsWith("Out of ") || it.startsWith("Digital")) || blocker != null && it.startsWith("Digital") })
         .distinct().filterNot { hiddenRange(r.channel, it) }
 
 /** One line per station: drag handle, name (tap to rename), frequency, tags, remove. */
