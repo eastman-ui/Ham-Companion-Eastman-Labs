@@ -74,7 +74,8 @@ the others under **Also at this spot**: tap one to switch to it.
 </p>
 
 Pick a station to see the ground between you and it, and whether hills block the path. Set the antenna heights at both
-ends. **Coverage** colors the area a station should reach, and **3D** shows the terrain with the sight line drawn in.
+ends. **Coverage** colors the area a station should reach, and **3D** shows the terrain with the sight line drawn in,
+and a compass that says which way you're looking. Tap it to look north.
 These are estimates from ground heights. They don't know about trees or buildings.
 
 ## Trip
