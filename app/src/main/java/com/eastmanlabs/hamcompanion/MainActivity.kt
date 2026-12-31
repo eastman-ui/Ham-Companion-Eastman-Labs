@@ -187,7 +187,10 @@ class MainActivity : ComponentActivity() {
                         // No frame around the map, so nothing should show behind its bar.
                         if (section == Section.Map) androidx.compose.ui.Modifier.background(com.eastmanlabs.hamcompanion.ui.theme.HamColors.Background) else androidx.compose.ui.Modifier)
                     when (section) {
-                        Section.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onTrip = { nav.open(Section.Trip) }, onAddToStaging = {
+                        Section.Map -> MapScreen(mapVm, importedMaps = importedNow, trackFor = { c -> aprsDao.track(c).map { it.lat to it.lon } }, onMessage = quickMessage, onTrip = { nav.open(Section.Trip) }, onLog = {
+                            com.eastmanlabs.hamcompanion.callsign.LogRequest.contact.value = it
+                            nav.open(if (com.eastmanlabs.hamcompanion.callsign.ActivationPrefs(ctx).current != null) Section.Activate else Section.Contacts)
+                        }, onAddToStaging = {
                             stagingVm.add(it)
                             // One toast at a time: "Add all talkgroups" adds several in a row.
                             addedToast?.cancel()

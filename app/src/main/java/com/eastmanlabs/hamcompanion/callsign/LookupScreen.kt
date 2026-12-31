@@ -109,6 +109,18 @@ fun LookupScreen(section: Section, onContacts: () -> Unit, repo: CallsignReposit
         exporting = d.key(); saveActivation.launch(activationFileName(call, d))
     }
 
+    // From a park spot on the map. During an activation it counts for that park too.
+    val asked by LogRequest.contact.collectAsStateWithLifecycle()
+    LaunchedEffect(asked) {
+        val c = asked ?: return@LaunchedEffect
+        val here = lastLocation.value; val my = ActivationPrefs(ctx).current
+        val filled = withContext(Dispatchers.IO) {
+            c.copy(name = runCatching { baseCall(c.call)?.let(repo::lookup)?.name }.getOrNull(), grid = here?.let { (la, lo) -> maidenhead(la, lo) } ?: my?.grid,
+                place = here?.let { (la, lo) -> nearestTown(ctx, la, lo) }, myPark = my?.park, myParkName = my?.name)
+        }
+        editing = filled; LogRequest.contact.value = null
+    }
+
     fun startLog(call: String, name: String?) = scope.launch {
         val here = lastLocation.value
         val place = here?.let { (la, lo) -> withContext(Dispatchers.IO) { nearestTown(ctx, la, lo) } }

@@ -133,6 +133,9 @@ class MapViewModel(
     /** True once anything has asked the map to move (a fix, Locate, See on map, a trip); the map then skips its own start-up jump. */
     var hasCameraTarget = false; private set
     /** Moves the map to [b] and where it should land. */
+    /** The park goes in the upper half, because the card covers the lower one. */
+    fun show(s: ParkSpot) = move(MapArea("Park", (s.lat - 0.9).coerceIn(-85.0, 85.0), s.lon - 0.5, (s.lat + 0.4).coerceIn(-85.0, 85.0), s.lon + 0.5))
+
     fun show(b: Balloon) {
         // Across the date line the landing is counted on past 180, so the two stay next to each other.
         val lats = listOfNotNull(b.fix.lat, b.landing?.lat); val lons = listOfNotNull(b.fix.lon, b.landing?.let { b.fix.lon + Math.IEEEremainder(it.lon - b.fix.lon, 360.0) })
@@ -190,6 +193,7 @@ class MapViewModel(
     val ships = ShipState()
     val shipReceiver = com.eastmanlabs.hamcompanion.sdr.ShipReceiver()
     val drones = DroneState()
+    val parkSpots = ParkSpotsState()
     val balloons = BalloonState()
     val sondeHub = SondeHub()
     val balloonReceiver = com.eastmanlabs.hamcompanion.sdr.BalloonReceiver()

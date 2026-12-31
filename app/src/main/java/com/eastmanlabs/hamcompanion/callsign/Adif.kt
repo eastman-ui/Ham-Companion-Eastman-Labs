@@ -9,7 +9,7 @@ import java.time.format.DateTimeFormatter
 /** Modes the log offers, with how ADIF writes each: mode, submode. */
 internal val LOG_MODES = linkedMapOf<String, Pair<String, String?>>(
     "FM" to ("FM" to null), "SSB" to ("SSB" to null), "CW" to ("CW" to null), "AM" to ("AM" to null),
-    "DMR" to ("DIGITALVOICE" to "DMR"), "FT8" to ("FT8" to null), "JS8" to ("MFSK" to "JS8"),
+    "DMR" to ("DIGITALVOICE" to "DMR"), "FT8" to ("FT8" to null), "FT4" to ("MFSK" to "FT4"), "JS8" to ("MFSK" to "JS8"),
 )
 
 private val BANDS = listOf(
