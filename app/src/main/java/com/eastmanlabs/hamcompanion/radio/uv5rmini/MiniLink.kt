@@ -201,6 +201,9 @@ internal fun miniHeard(heard: Set<String>, address: String, last: String?) = add
 internal fun miniResolve(address: String, seen: Collection<MiniSeen>, last: String? = null): String =
     listOfNotNull(address, last).firstOrNull { a -> seen.any { it.address == a } } ?: seen.filter { it.serial }.singleOrNull()?.address ?: address
 
+/** What the Mini at [address] can be recognised by when its address changes; empty when the address is enough. */
+internal fun miniServices(address: String): Set<UUID> = if (miniChangingAddress(address)) setOf(NUS, SERVICE) else emptySet()
+
 /** One device from a scan. [serial]: it offers one of the Mini's serial links. */
 internal data class MiniSeen(val name: String?, val address: String, val serial: Boolean, val rssi: Int)
 

@@ -62,6 +62,8 @@ class RadioProgramViewModel(
     val radioModel: StateFlow<RadioModel> = model.asStateFlow()
     private val _snapshot = MutableStateFlow<RadioSnapshot?>(null)
     val snapshot: StateFlow<RadioSnapshot?> = _snapshot.asStateFlow()
+    /** False once the radio that was read stops answering. Its channels are hidden, not dropped, so planned changes survive. */
+    val reachable = MutableStateFlow(true)
     private val _changes = MutableStateFlow<List<SlotChange>>(emptyList())
     val changes: StateFlow<List<SlotChange>> = _changes.asStateFlow()
     private val _restoring = MutableStateFlow(false)
@@ -681,6 +683,7 @@ class RadioProgramViewModel(
     private fun setSnapshot(s: RadioSnapshot?) {
         _needsRead.value = false
         _snapshot.value = s
+        reachable.value = true
         plan = s?.let(::ChannelPlan)
         placed.clear(); _restoring.value = false; _pendingOld.value = null
         if (s != null && s.groups.none { it.index == selectedGroup.value }) selectedGroup.value = s.groups.firstOrNull()?.index ?: 0

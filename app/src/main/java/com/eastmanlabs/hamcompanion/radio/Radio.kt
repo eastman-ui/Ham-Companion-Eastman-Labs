@@ -9,6 +9,8 @@ object Radio {
     val busy = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** Battery and Bluetooth signal while connected and the app is on screen; null otherwise. */
     val health = kotlinx.coroutines.flow.MutableStateFlow<RadioHealth?>(null)
+    /** True while the Radio page keeps the UV-Pro connected to see whether it's still on. */
+    @Volatile var watching = false
     @Volatile private var instance: UvProLink? = null
     fun link(context: Context): UvProLink =
         instance ?: synchronized(this) { instance ?: UvProLink(context.applicationContext).also { instance = it } }

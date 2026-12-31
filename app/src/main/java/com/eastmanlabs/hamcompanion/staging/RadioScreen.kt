@@ -114,7 +114,9 @@ fun RadioScreen(
     }
     var askDmrId by remember { mutableStateOf(false) }
 
-    val snap by prog.snapshot.collectAsStateWithLifecycle()
+    val read by prog.snapshot.collectAsStateWithLifecycle()
+    val reachable by prog.reachable.collectAsStateWithLifecycle()
+    val snap = read?.takeIf { reachable }
     val group by prog.selectedGroup.collectAsStateWithLifecycle()
     val placedAt by prog.placedAt.collectAsStateWithLifecycle()
     var renaming by remember { mutableStateOf<Int?>(null) }
@@ -122,6 +124,7 @@ fun RadioScreen(
     var confirmClear by remember { mutableStateOf(false) }
     val seen = mutableMapOf<String, Int>()
     val keys = rows.map { r -> val n = seen.merge(r.channel.station.id, 1, Int::plus)!!; "${r.channel.station.id}#$n" }
+    WatchRadio(prog, prefs) // not in the list, which would stop it when scrolled away
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         item {
             com.eastmanlabs.hamcompanion.ui.LargeTitle("Radio") { TextButton(onClick = { adding = true }) { Text("+ Add channels", color = HamColors.AccentText, fontWeight = FontWeight.SemiBold) }; gear() }
@@ -138,7 +141,7 @@ fun RadioScreen(
                     OutlinedButton(onClick = { pickedIdx.sortedDescending().forEach(vm::remove); prog.selectedStaged.value = null; picked = emptySet() }) { Text("Delete") }
                 } else if (rows.isNotEmpty()) Button(onClick = { prog.fillGroup(group) }, enabled = snap != null) { Text("Fill group ${group + 1}") }
             }
-            if (rows.isNotEmpty() && snap == null) Text("Read the radio below first", color = HamColors.Secondary, fontSize = 12.sp)
+            if (rows.isNotEmpty() && snap == null) Text(if (read == null) "Read the radio below first" else "Turn the radio on first", color = HamColors.Secondary, fontSize = 12.sp)
         }
         // One scrolling box so a long To add list doesn't push the radio section off screen.
         if (rows.isNotEmpty()) item {
