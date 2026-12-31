@@ -65,4 +65,14 @@ class ParkSpotsTest {
         rule.onNodeWithText("W1AW").assertIsDisplayed(); rule.onNodeWithText("CW").performClick(); rule.onNodeWithText("W1AW").assertDoesNotExist()
         rule.onNodeWithText("W1AB").performClick(); assertEquals("W1AB", opened.value!!.call)
     }
+
+    @Test fun listFromActivate() {
+        var fail = true; var now = t; val s = ParkSpotsState({ now }) { if (fail) throw IOException() else list(o()) }; runBlocking { s.tick() }
+        var map = 0; var picked: ParkSpot? = null
+        rule.setContent { SpotList(s, null, {}, hint = "Tap one", onMap = { map++ }) { picked = it } }
+        rule.onNodeWithText("No spots. They need internet.").assertIsDisplayed(); rule.onNodeWithText("Tap one").assertDoesNotExist()
+        fail = false; now += 61_000; runBlocking { s.tick() }; rule.waitForIdle()
+        rule.onNodeWithText("Tap one").assertIsDisplayed(); rule.onNodeWithText("W1AW").performClick(); assertEquals("W1AW", picked!!.call)
+        rule.onNodeWithText("Map").performClick(); assertEquals(1, map)
+    }
 }

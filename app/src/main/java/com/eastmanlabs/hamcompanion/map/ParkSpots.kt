@@ -59,6 +59,7 @@ import com.eastmanlabs.hamcompanion.geo.maidenhead
 import com.eastmanlabs.hamcompanion.station.USER_AGENT
 import com.eastmanlabs.hamcompanion.ui.InfoButton
 import com.eastmanlabs.hamcompanion.ui.LargeTitle
+import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -171,16 +172,20 @@ fun ParkSpotsBar(state: ParkSpotsState, me: Pair<Double, Double>?, modifier: Mod
 
 private const val ANY = "All"
 
+/** Everyone on the air from a park. [onMap], if given, adds a button that shows them on the map. */
 @Composable
-private fun SpotList(state: ParkSpotsState, me: Pair<Double, Double>?, onDismiss: () -> Unit, onOpen: (ParkSpot) -> Unit) {
+internal fun SpotList(state: ParkSpotsState, me: Pair<Double, Double>?, onDismiss: () -> Unit, hint: String? = null, onMap: (() -> Unit)? = null, onOpen: (ParkSpot) -> Unit) {
     var mode by remember { mutableStateOf(ANY) }; var band by remember { mutableStateOf(ANY) }
     val shown = state.spots.filter { (mode == ANY || it.mode == mode) && (band == ANY || it.band == band) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(HamColors.Background).safeDrawingPadding().padding(horizontal = 16.dp)) {
-            LargeTitle("Parks on the air") { IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Close", tint = HamColors.Secondary) } }
+            LargeTitle("Parks on the air") { onMap?.let { TextButton(onClick = it) { Text("Map") } }; IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Close", tint = HamColors.Secondary) } }
             Chips(listOf(ANY) + state.spots.map { it.mode }.filter { it.isNotEmpty() }.distinct().sorted(), mode) { mode = it }
             Chips(listOf(ANY) + state.spots.sortedBy { it.mhz }.mapNotNull { it.band }.distinct(), band) { band = it }
-            if (shown.isEmpty()) Text("Nobody on that band and mode now.", color = HamColors.Secondary, modifier = Modifier.padding(vertical = 12.dp))
+            val (status, warn) = spotStatus(state.spots.size, state.loadedAt, state.failed, state.now)
+            if (state.spots.isEmpty() || warn) Text(status, color = if (warn) HamColors.Amber else HamColors.Secondary, modifier = Modifier.padding(vertical = 8.dp))
+            else hint?.let { Text(it, color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp)) }
+            if (shown.isEmpty() && state.spots.isNotEmpty()) Text("Nobody on that band and mode now.", color = HamColors.Secondary, modifier = Modifier.padding(vertical = 12.dp))
             LazyColumn(Modifier.weight(1f)) {
                 items(shown, key = { it.key }) { s ->
                     Column(Modifier.fillMaxWidth().clickable { onOpen(s) }.padding(vertical = 9.dp)) {

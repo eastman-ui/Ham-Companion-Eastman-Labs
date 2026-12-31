@@ -134,6 +134,8 @@ class MapViewModel(
     var hasCameraTarget = false; private set
     /** Moves the map to [b] and where it should land. */
     /** The park goes in the upper half, because the card covers the lower one. */
+    /** The lower 48, where most park spots are. */
+    fun showCountry() = move(MapArea("Parks on the air", 24.0, -125.0, 50.0, -66.0))
     fun show(s: ParkSpot) = move(MapArea("Park", (s.lat - 0.9).coerceIn(-85.0, 85.0), s.lon - 0.5, (s.lat + 0.4).coerceIn(-85.0, 85.0), s.lon + 0.5))
 
     fun show(s: AresStation) = move(MapArea(s.name, (s.lat - 0.09).coerceIn(-85.0, 85.0), s.lon - 0.05, (s.lat + 0.04).coerceIn(-85.0, 85.0), s.lon + 0.05))

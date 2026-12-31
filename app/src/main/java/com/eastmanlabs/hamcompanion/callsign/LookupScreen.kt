@@ -41,6 +41,10 @@ import com.eastmanlabs.hamcompanion.settings.writeTo
 import com.eastmanlabs.hamcompanion.ui.Group
 import com.eastmanlabs.hamcompanion.ui.GroupLabel
 import com.eastmanlabs.hamcompanion.ui.HamCard
+import com.eastmanlabs.hamcompanion.map.ParkSpotUpdates
+import com.eastmanlabs.hamcompanion.map.ParkSpotsState
+import com.eastmanlabs.hamcompanion.map.SpotList
+import com.eastmanlabs.hamcompanion.map.contact
 import com.eastmanlabs.hamcompanion.ui.LargeTitle
 import com.eastmanlabs.hamcompanion.ui.MoreMenu
 import com.eastmanlabs.hamcompanion.ui.PrimaryButton
@@ -58,7 +62,8 @@ private val CLASS_NAMES = mapOf("T" to "Technician", "G" to "General", "E" to "E
  * The Log tab: callsign lookup, the contacts, or an activation, as [section] says. [onContacts] opens the contacts. [townSpot] finds a town without the internet. [knownMhz] gives the radio's last known frequency without opening a connection.
  */
 @Composable
-fun LookupScreen(section: Section, onContacts: () -> Unit, repo: CallsignRepository, log: CallLog, townSpot: suspend (String) -> Spot?, knownMhz: suspend () -> Double?) {
+fun LookupScreen(section: Section, onContacts: () -> Unit, repo: CallsignRepository, log: CallLog, townSpot: suspend (String) -> Spot?, knownMhz: suspend () -> Double?,
+    spots: ParkSpotsState, here: () -> Pair<Double, Double>?, onSpotMap: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
@@ -129,9 +134,16 @@ fun LookupScreen(section: Section, onContacts: () -> Unit, repo: CallsignReposit
             mode = "FM".takeIf { mhz != null && mhz >= 29.5 }) // what these radios talk on up there; the sheet shows it
     }
 
+    var listing by rememberSaveable(section) { mutableStateOf(false) }
+    if (listing) {
+        ParkSpotUpdates(spots)
+        SpotList(spots, here(), onDismiss = { listing = false }, hint = if (ActivationPrefs(ctx).current == null) "Tap one to log a contact with them." else "Tap one to log a contact with them. It counts for your activation too.",
+            onMap = { listing = false; onSpotMap() }) { listing = false; LogRequest.contact.value = it.contact(System.currentTimeMillis()) }
+    }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
         if (section == Section.Activate) ActivationPage(entries, remember { ActivationPrefs(ctx) }, myGrid = { lastLocation.value?.let { (la, lo) -> maidenhead(la, lo) } },
-            find = { findPark(it) }, who = { repo.lookup(it)?.name }, knownMhz = knownMhz, onLog = log::add, onEdit = { editing = it }, onExport = ::export)
+            find = { findPark(it) }, who = { repo.lookup(it)?.name }, knownMhz = knownMhz, onLog = log::add, onEdit = { editing = it }, onExport = ::export, onSpots = { listing = true })
         else if (section == Section.Contacts) Contacts(entries, onEdit = { editing = it }, onMap = { showMap = true }, onAdif = { saveAdif.launch("contacts-${LocalDate.now()}.adi") }, onCsv = {
             ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/csv")
                 .putExtra(Intent.EXTRA_SUBJECT, "Call log").putExtra(Intent.EXTRA_TEXT, log.csv()), "Export call log"))

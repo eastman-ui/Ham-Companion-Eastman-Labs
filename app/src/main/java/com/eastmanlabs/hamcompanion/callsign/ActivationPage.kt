@@ -59,12 +59,12 @@ private val DAY = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 internal fun ActivationPage(
     entries: List<CallLogEntry>, prefs: ActivationPrefs, myGrid: () -> String?, find: suspend (String) -> Park?, who: suspend (String) -> String?,
     knownMhz: suspend () -> Double?, onLog: (CallLogEntry) -> Unit, onEdit: (CallLogEntry) -> Unit, onExport: (ActivationDay) -> Unit,
-    now: () -> Long = System::currentTimeMillis,
+    now: () -> Long = System::currentTimeMillis, onSpots: () -> Unit = {},
 ) {
     var running by remember { mutableStateOf(prefs.current) }
     fun keep(a: Activation?) { prefs.current = a; running = a }
     val days = activationDays(entries)
-    LargeTitle("Activate") { InfoButton("Parks and summits", RULES) }
+    LargeTitle("Activate") { TextButton(onClick = onSpots) { Text("Parks on the air") }; InfoButton("Parks and summits", RULES) }
     val a = running
     if (a == null) Start(find, knownMhz) { keep(it) }
     else Running(a, days, myGrid, who, now, onLog, onEdit, onExport, onChange = ::keep, onEnd = { keep(null) })

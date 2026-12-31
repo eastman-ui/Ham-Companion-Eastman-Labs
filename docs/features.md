@@ -399,7 +399,8 @@ reports carry over.
 
 - **It counts for you:** 10 contacts for a park, 4 for a summit, per UTC day. It warns when a contact wouldn't count again.
 - **Export** saves the ADIF file pota.app takes, named the way they ask. For a summit, upload the file at sotadata.org.uk.
-- Summit names aren't looked up here.
+- **Parks on the air** lists who's on from a park now. Tap one to log them: their park is filled in, and the contact counts for your activation. **Map** shows them all.
+- Summit names aren't looked up here, and there are no live summit spots.
 
 ## Nets
 

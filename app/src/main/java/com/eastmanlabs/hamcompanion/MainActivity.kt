@@ -235,11 +235,13 @@ class MainActivity : ComponentActivity() {
                             stagingVm.add(it)
                             android.widget.Toast.makeText(ctx, "Added ${it.callsign ?: "gateway"} to Radio list", android.widget.Toast.LENGTH_SHORT).show()
                         }
-                        Section.Lookup, Section.Contacts, Section.Activate -> LookupScreen(section, { nav.open(Section.Contacts) }, callsigns, callLog, db.stations()::townSpot) {
+                        Section.Lookup, Section.Contacts, Section.Activate -> LookupScreen(section, { nav.open(Section.Contacts) }, callsigns, callLog, db.stations()::townSpot, knownMhz = {
                             if (aprsPrefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950) programVm.lastKnownMhz.value
                             else com.eastmanlabs.hamcompanion.radio.Radio.link(ctx).takeIf { it.connectionState.value == com.eastmanlabs.hamcompanion.radio.LinkState.Connected }
                                 ?.currentRxMhz()
-                        }
+                        }, spots = mapVm.parkSpots, here = here, onSpotMap = {
+                            ctx.getSharedPreferences("map", MODE_PRIVATE).edit().putBoolean("showParkSpots", true).apply(); mapVm.showCountry(); nav.open(Section.Map)
+                        })
                         Section.Nets -> com.eastmanlabs.hamcompanion.nets.NetsPage(remember { com.eastmanlabs.hamcompanion.nets.NetPrefs(ctx) }, who = { callsigns.lookup(it)?.name },
                             onContacts = { l -> callLog.addAll(l); nav.open(Section.Contacts) }, onChanged = { com.eastmanlabs.hamcompanion.nets.NetReminders.schedule(ctx) })
                         Section.Hf -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp)) {

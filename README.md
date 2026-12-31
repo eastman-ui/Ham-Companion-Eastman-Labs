@@ -143,7 +143,7 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Weather radar | Iowa State University (IEM) | The area you're viewing |
 | Airport weather | US National Weather Service (aviationweather.gov) | The airport you ask about, and your area to about 7 miles when it lists the nearest |
 | Weather alerts | US National Weather Service | The area you're viewing, to about 35 miles, and the alert you read, while the layer is on |
-| Parks on the air | pota.app | That you downloaded the list, while the layer is on |
+| Parks on the air | pota.app | That you downloaded the list, while the layer is on or the list is open |
 | Aircraft | adsb.lol | The area you're viewing, while the layer is on |
 | Weather balloons | SondeHub | The area you're viewing, to about 7 miles, and the balloon you tap, while the layer is on |
 | Satellite orbits | CelesTrak | That you downloaded them |
