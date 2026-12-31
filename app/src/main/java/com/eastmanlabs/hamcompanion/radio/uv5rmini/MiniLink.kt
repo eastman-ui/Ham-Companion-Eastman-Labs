@@ -53,6 +53,7 @@ class MiniLink(private val context: Context, private val address: String) : Mini
     private var ch = Channel<ByteArray>(Channel.UNLIMITED)
     override val incoming get() = ch
     override val log: (String) -> Unit = { RadioLog.note(it) }
+    override val inPlace get() = notifyId == NUS_NOTIFY
     private var gatt: BluetoothGatt? = null
     /** Where the radio is now; HRL firmware changes its address every 15 minutes. */
     private var at = address
@@ -89,7 +90,11 @@ class MiniLink(private val context: Context, private val address: String) : Mini
             if (g !== gatt) return
             if (status in NEEDS_PAIRING) ready?.completeExceptionally(RadioError(PAIR_HELP, NO_RETRY))
             else if (status != BluetoothGatt.GATT_SUCCESS) ready?.completeExceptionally(RadioError("UV-5R Mini notifications failed (code $status)"))
-            else ready?.complete(Unit)
+            else {
+                // Every block waits for an answer, so the time between Bluetooth exchanges is most of the transfer.
+                g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                ready?.complete(Unit)
+            }
         }
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             if (g === gatt) writeDone.trySend(status)
@@ -106,7 +111,8 @@ class MiniLink(private val context: Context, private val address: String) : Mini
     suspend fun connect() {
         var last: Exception? = null
         if (miniChangingAddress(address)) {
-            at = miniResolve(address, runCatching { scanSeen(context, 6_000) { address in it } }.getOrDefault(emptyList()))
+            val last = answeredAt[address]
+            at = miniResolve(address, runCatching { scanSeen(context, 6_000) { miniHeard(it, address, last) } }.getOrDefault(emptyList()), last)
             if (at != address) log("The radio's address changed to $at")
         }
         repeat(4) { attempt ->
@@ -137,12 +143,18 @@ class MiniLink(private val context: Context, private val address: String) : Mini
             withTimeoutOrNull(75_000) { r.await(); true } ?: throw RadioError(PAIR_HELP, NO_RETRY)
         }
         log("Connected to UV-5R Mini $address")
+        if (miniChangingAddress(address)) answeredAt[address] = at
         val g = gatt ?: return
         val e = CompletableDeferred<Unit>().also { extra = it }
         if (g.readRemoteRssi()) withTimeoutOrNull(1_500) { e.await() }
     }
 
     @Volatile private var extra: CompletableDeferred<Unit>? = null
+
+    private companion object {
+        /** Saved address to the one that radio last answered on, so the next search can stop as soon as it's heard. */
+        val answeredAt = java.util.concurrent.ConcurrentHashMap<String, String>()
+    }
 
     override suspend fun write(bytes: ByteArray) {
         if (gatt == null) connect()
@@ -182,9 +194,12 @@ internal fun miniRandomAddress(address: String) = (address.substringBefore(':').
 /** A resolvable private address (top bits 01) doesn't last. */
 internal fun miniChangingAddress(address: String) = (address.substringBefore(':').toIntOrNull(16) ?: 0) shr 6 == 1
 
-/** [address] if it's still there, else the one radio of this kind in range. Two or more: no guessing. */
-internal fun miniResolve(address: String, seen: Collection<MiniSeen>): String =
-    if (seen.any { it.address == address }) address else seen.filter { it.serial }.singleOrNull()?.address ?: address
+/** Whether the search can stop: the radio is among the addresses [heard]. */
+internal fun miniHeard(heard: Set<String>, address: String, last: String?) = address in heard || (last != null && last in heard)
+
+/** [address] if it's still there, else where it [last] answered, else the one radio of this kind in range. Two or more: no guessing. */
+internal fun miniResolve(address: String, seen: Collection<MiniSeen>, last: String? = null): String =
+    listOfNotNull(address, last).firstOrNull { a -> seen.any { it.address == a } } ?: seen.filter { it.serial }.singleOrNull()?.address ?: address
 
 /** One device from a scan. [serial]: it offers one of the Mini's serial links. */
 internal data class MiniSeen(val name: String?, val address: String, val serial: Boolean, val rssi: Int)

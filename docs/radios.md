@@ -170,6 +170,7 @@ Baofeng's firmware.
 - For APRS and packet there's nothing to pair: the app finds the radio by name. For channels, pair once with the 6-digit
   code the radio shows.
 - Close PocketPacket first.
+- Writing sends only the channels that changed, so a few channels take much less time than on factory firmware.
 - The app can't change or read the Mini's frequency. You set it on the radio.
 
 ## Baofeng DM-32UV and other radios
@@ -255,8 +256,8 @@ tap a GMRS channel in your list or edit one on the radio.
 - Close every other app and web page that talks to the radio.
 - Stay close, and don't switch the radio off until the app says it's done.
 - The app writes only what you changed, reads it back and compares. If a channel changed on the radio since you read it,
-  the app stops and writes nothing. The UV-5R Mini saves only a complete upload, so there the whole set is sent, with
-  settings unchanged.
+  the app stops and writes nothing. A UV-5R Mini on factory firmware saves only a complete upload, so there the whole set
+  is sent, with settings unchanged.
 - To undo, open **Backups** on the Radio tab, restore one and write.
 
 Flashing other firmware is between you and that project. It can void a warranty, and a failed flash can leave a radio
