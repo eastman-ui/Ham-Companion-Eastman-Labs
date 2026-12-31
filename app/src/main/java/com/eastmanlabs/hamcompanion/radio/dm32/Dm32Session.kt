@@ -44,11 +44,12 @@ internal class Dm32Line(private val cable: RadioCable, private val log: (String,
         return got.copyOf(at).also { if (!quiet || at < n) log("<", it.copyOf(minOf(at, 64))) }
     }
 
-    /** Throws away whatever is still arriving. */
+    /** Throws away whatever is still arriving, until the line has been silent for 50 ms: a whole answer takes up to 180. */
     suspend fun clear() {
         early = ByteArray(0)
-        val end = now() + 50
-        while (now() < end) { currentCoroutineContext().ensureActive(); cable.read(chunk) }
+        val last = now() + 1_000
+        var end = now() + 50
+        while (now() < minOf(end, last)) { currentCoroutineContext().ensureActive(); if (cable.read(chunk) > 0) end = now() + 50 }
     }
 }
 

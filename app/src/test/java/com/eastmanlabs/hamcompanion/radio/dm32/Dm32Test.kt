@@ -37,7 +37,7 @@ private class FakeRadio(private val step: Int = 200, val answer: (ByteArray) -> 
     override fun write(bytes: ByteArray, n: Int) { bytes.copyOf(n).let { asked += it; out += answer(it) } }
     override fun read(buf: ByteArray): Int {
         if (out.isEmpty()) { clock += 100; return 0 }
-        val n = minOf(step, out.size); out.copyInto(buf, 0, 0, n); out = out.copyOfRange(n, out.size); return n
+        val n = minOf(step, out.size); clock += n / 11; out.copyInto(buf, 0, 0, n); out = out.copyOfRange(n, out.size); return n
     }
     override fun close() { closed = true }
 }
@@ -47,12 +47,14 @@ private class Factory(val flash: ByteArray, val status: ByteArray = byteArrayOf(
     var inside = false
     /** Reads answered with a byte missing before they come out right. */
     var short = 0
+    /** Reads answered whole, but for another address. */
+    var astray = 0
     override fun invoke(q: ByteArray): ByteArray {
         val word = String(q, Charsets.ISO_8859_1)
         return when {
             inside && q[0] == 'R'.code.toByte() && q.size == 6 -> {
                 val a = u(q[1]) or (u(q[2]) shl 8) or (u(q[3]) shl 16); val n = u(q[4]) or (u(q[5]) shl 8)
-                (byteArrayOf('W'.code.toByte()) + q.copyOfRange(1, 6) + flash.copyOfRange(a, a + n)).let { if (short-- > 0) it.copyOf(it.size - 1) else it }
+                (byteArrayOf('W'.code.toByte()) + q.copyOfRange(1, 6) + flash.copyOfRange(a, a + n)).let { if (short-- > 0) it.copyOf(it.size - 1) else if (n > 1 && astray-- > 0) it.put(1, 1) else it }
             }
             word == "PSEARCH" -> byteArrayOf(6) + "DP570UV".toByteArray()
             word == "PASSSTA" -> status
@@ -156,6 +158,11 @@ class Dm32Test {
         val f = Factory(factoryFlash()); f.short = 2
         assertEquals(3, read(FakeRadio(answer = f)).groups[0].channels.size)
         assertTrue("stopped answering" in problem(FakeRadio(answer = Factory(factoryFlash()).also { it.short = 99 })))
+    }
+
+    @Test fun anAnswerForAnotherAddressIsThrownAwayWhole() {
+        val f = Factory(factoryFlash()); f.astray = 2
+        assertEquals(3, read(FakeRadio(answer = f)).groups[0].channels.size)
     }
 
     @Test fun passwordsAndStrangeMemoryStopIt() {
