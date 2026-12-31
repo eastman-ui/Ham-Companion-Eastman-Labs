@@ -35,7 +35,6 @@ import com.eastmanlabs.hamcompanion.map.DEFAULT_ZOOM
 import com.eastmanlabs.hamcompanion.map.MAP_STYLE_URL
 import com.eastmanlabs.hamcompanion.map.rememberMapView
 import com.eastmanlabs.hamcompanion.ui.Group
-import com.eastmanlabs.hamcompanion.ui.GroupRow
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import com.eastmanlabs.hamcompanion.map.dotNear
@@ -90,7 +89,7 @@ internal fun ContactMap(entries: List<CallLogEntry>, status: String?, onDismiss:
             Box(Modifier.fillMaxWidth().weight(1f)) { map(placed) { tapped = it } }
             val here = placed.filter { it.theirGrid.equals(tapped, ignoreCase = true) }
             if (here.isNotEmpty()) Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Group { here.forEachIndexed { i, e -> GroupRow(listOfNotNull(e.call, e.name).joinToString("  "), sub = contactLine(e), first = i == 0, onClick = { onEdit(e) }) } }
+                Group { here.forEachIndexed { i, e -> ContactRow(e, first = i == 0, withDay = true, onClick = { onEdit(e) }) } }
             } else Text(if (placed.isEmpty()) "Tap a contact in the log to add their grid square." else "Tap a dot to see the contact. A hollow dot is the town on their license.",
                 color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
         }

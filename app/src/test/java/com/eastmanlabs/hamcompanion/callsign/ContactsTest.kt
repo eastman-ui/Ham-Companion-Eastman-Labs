@@ -47,6 +47,25 @@ class ContactsTest {
         assertEquals("599", reportDigits("5-9-9")); assertNull(reportDigits("junk")); assertNull(reportDigits(null))
     }
 
+    @Test fun reportsFromTheButtons() {
+        assertEquals("5-9", reportFrom(5, 9, "FM")); assertEquals("5-9-9", reportFrom(5, 9, "CW")); assertEquals("3-4-7", reportFrom(3, 4, "CW", "5-9-7"))
+        assertEquals(5 to 7, reportParts("57")); assertNull(reportParts("-12")); assertNull(reportParts(""))
+        assertEquals("-05", dbReport(-5)); assertEquals("+12", dbReport(12)); assertEquals("+00", dbReport(0))
+        for (db in -30..20) { assertTrue(reportOk(dbReport(db))); assertEquals(db, reportDb(dbReport(db))) }
+    }
+
+    @Test fun typedReportsAreTidied() {
+        for ((typed, saved) in listOf("59" to "5-9", "5/9" to "5-9", " 599 " to "5-9-9", "59+20" to "5-9+20", "5-7" to "5-7", "-12" to "-12", "" to null, " " to null))
+            assertEquals(saved, tidyReport(typed))
+        assertEquals("junk stays, so it can be fixed", "5999", tidyReport("5999"))
+    }
+
+    @Test fun days() {
+        val today = java.time.LocalDate.of(2027, 1, 1)
+        assertEquals("Today", dayLabel(today, today)); assertEquals("Yesterday", dayLabel(today.minusDays(1), today))
+        assertEquals("December 30, 2026", dayLabel(today.minusDays(2), today)); assertEquals("Sunday, January 3", dayLabel(today.plusDays(2), today))
+    }
+
     @Test fun licensePlacesOnlyContactsWithoutOne() = kotlinx.coroutines.runBlocking {
         val log = CallLog(File(tmp.root, "log.json"))
         log.add(e("N6ABC", theirs = "DM12")); log.add(e("W1AW", theirs = null)); log.add(e("W1XX", theirs = null)); log.add(e("DL1ABC", theirs = null))
