@@ -116,8 +116,8 @@ then pick the next and fill that.
 - **Listen** by radio, internet or both. A station heard both ways shows once.
 - **Messages:** an inbox, replies, and a mark when the other station confirms it got yours.
 - **Beacon:** send your position once, or automatically.
-- **Weather requests:** ask WXBOT, WXYO or WXNOW. Replies are spelled out in plain words.
-- **Airport weather:** in the weather request, choose **Airport**, then pick one of the nearest or type a code, such as KLAX or EGLL. You get the airport's newest report (METAR) in plain
+- **Weather requests:** tap **Weather** on the APRS page and ask WXBOT, WXYO or WXNOW. Replies are spelled out in plain words.
+- **Airport weather:** tap **Weather**, then **Airport report**, then pick one of the nearest or type a code, such as KLAX or EGLL. You get the airport's newest report (METAR) in plain
   words, over the internet. It works worldwide, needs no callsign and transmits nothing. An airport on the map has a **Weather** button too. A METAR
   that arrives as an APRS message, such as from MPAD, is also spelled out. **View original** shows it as sent. Not for flight planning.
 - **Quick fills** for texting a phone and for Winlink by APRS.

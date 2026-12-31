@@ -457,7 +457,7 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         androidx.compose.material3.FilledTonalButton(onClick = { if (current == null) adding = true else withRadio { prog.read(it) } }, enabled = idle,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             modifier = Modifier.heightIn(min = 32.dp)) { Text(if (current == null) "Add radio" else "Read", fontSize = 13.sp) }
-        com.eastmanlabs.hamcompanion.ui.MoreMenu(listOfNotNull(("Talkgroups" to { withRadio { prog.openTalkgroups(it) } }).takeIf { isDm && idle && snap?.writable == true }, "Radio log" to { showLog = true }, ("Radio debug" to { showDebug = true }).takeIf { !isRt && !isDm }), "Radio tools")
+        com.eastmanlabs.hamcompanion.ui.MoreMenu(listOfNotNull("Radio log" to { showLog = true }, ("Radio debug" to { showDebug = true }).takeIf { !isRt && !isDm }), "Radio tools")
     }
     val line = if (current == null) "Add each radio you have and give it a name" else listOfNotNull(
         model.label.takeIf { it != current.name },
@@ -476,6 +476,7 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     }
     // Selectable so a radio error (which may include raw bytes) can be copied.
     message?.let { SelectionContainer { Text(it, color = HamColors.Amber, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) } }
+    if (reachable && isDm && snap?.writable == true) com.eastmanlabs.hamcompanion.ui.OutlinedButton(onClick = { withRadio { prog.openTalkgroups(it) } }, Modifier.fillMaxWidth().padding(top = 4.dp), enabled = idle) { Text("Talkgroups") }
     if (reachable) ReviewAndWrite(prog, withRadio) else NotAnswering(prog, isDm)
     }
     if (reachable && isRt && snap?.model == com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite) TuneCard(prog, prefs, idle)

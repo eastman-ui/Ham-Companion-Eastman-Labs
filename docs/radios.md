@@ -205,7 +205,7 @@ You can add, edit, rename and delete channels in the zones the radio already has
 - A DMR repeater from the map, **Add channels** or a trip adds one channel for each of its talkgroups. You can also type one in: tap ⋮ on an
   empty channel, then **Add channel** and **DMR**.
 - A DMR channel hears and calls its own talkgroup. The app adds a talkgroup to the radio's list only if it isn't there yet.
-- To delete talkgroups, tap ⋯ next to **Read**, then **Talkgroups**. Only those that no channel, VFO or receive list uses can be deleted. A backup
+- To delete talkgroups, tap **Talkgroups** under the radio's name. Only those that no channel, VFO or receive list uses can be deleted. A backup
   can't bring one back, but adding a channel with the same talkgroup does.
 - Some repeaters have no published talkgroups. The app then uses talkgroup 9 on timeslot 2 and marks it as a guess.
 - To transmit on DMR the radio needs your own DMR ID, from [radioid.net](https://radioid.net/). The app doesn't set it.
