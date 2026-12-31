@@ -136,6 +136,8 @@ class MapViewModel(
     /** The park goes in the upper half, because the card covers the lower one. */
     fun show(s: ParkSpot) = move(MapArea("Park", (s.lat - 0.9).coerceIn(-85.0, 85.0), s.lon - 0.5, (s.lat + 0.4).coerceIn(-85.0, 85.0), s.lon + 0.5))
 
+    fun show(s: AresStation) = move(MapArea(s.name, (s.lat - 0.09).coerceIn(-85.0, 85.0), s.lon - 0.05, (s.lat + 0.04).coerceIn(-85.0, 85.0), s.lon + 0.05))
+
     fun show(b: Balloon) {
         // Across the date line the landing is counted on past 180, so the two stay next to each other.
         val lats = listOfNotNull(b.fix.lat, b.landing?.lat); val lons = listOfNotNull(b.fix.lon, b.landing?.let { b.fix.lon + Math.IEEEremainder(it.lon - b.fix.lon, 360.0) })
