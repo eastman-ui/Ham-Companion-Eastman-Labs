@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -59,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -144,10 +146,11 @@ private fun BandButton(m: ListenMode, on: Boolean, modifier: Modifier, onClick: 
     }
 }
 
-/** [items] in rows of [across], every button in a row as tall as the tallest. A shorter last row fills the width. */
+/** [items] in rows of [across], every button in a row as tall as the tallest. A shorter last row fills the width. Fewer fit with larger text. */
 @Composable
 private fun <T> Tiles(items: List<T>, across: Int, tile: @Composable (T, Modifier) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    items.chunked(across).forEach { row ->
+    val text = LocalDensity.current.fontScale
+    items.chunked(if (text > 1.6f) 2 else if (text > 1.05f) (across + 1) / 2 else across).forEach { row ->
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { tile(it, Modifier.weight(1f)) }
         }
@@ -211,7 +214,7 @@ private fun OtherWays(radio: SdrRadio, idle: Boolean) {
         else radio.error = r.data?.getStringExtra("detailed_exception_message")?.let { "The SDR driver says: ${it.take(200)}" } ?: "The SDR driver didn't start. Check that the receiver is plugged in."
     }
     val connecting = radio.link == SdrLink.Connecting
-    Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { open = !open }) { Text(if (open) "Hide other ways" else "Other ways to connect", maxLines = 1) }
         TextButton(onClick = {
             try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPORT_URL))) }
