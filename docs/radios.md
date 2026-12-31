@@ -178,7 +178,7 @@ Baofeng's firmware.
 The **DM-32UV** has no Bluetooth, so the app uses its programming cable. It reads all three firmwares below, and writes to RadioFoundry only.
 
 Reading and writing work on a real radio with RadioFoundry. So far the writes tried there are adding an FM channel and deleting it.
-Writing DMR channels hasn't been tried on a real radio yet.
+Adding, editing and deleting DMR channels has been tried on a real radio, but not yet a DMR call on one the app added.
 **Reading Baofeng's firmware and WaveX is experimental: they haven't been tried on a real
 radio yet.**
 
