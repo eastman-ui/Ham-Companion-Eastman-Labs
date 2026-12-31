@@ -351,11 +351,11 @@ Band ratings, Kp, and the maximum usable frequency from the nearest ionosonde. N
 ## Band guide
 
 <p>
-  <img src="images/band-guide.jpg" width="230" alt="The band guide for a General license, with a frequency checked">
+  <img src="images/band-guide.jpg" width="230" alt="The band guide for a General license, with each kind of transmission in its own color">
 </p>
 
 Where each US license class may transmit and what it may send, from FCC rules 97.301, 97.305 and 97.313 as of January 2026, with the new 60 m
-limits. The class comes from your callsign until you pick one. Type a frequency to check it. The receiver, Activate and a channel's
+limits. The class comes from your callsign until you pick one. Type a frequency to check it and see only its band. The receiver, Activate and a channel's
 details use your class too. Bands above 1.3 GHz aren't listed, and it's for US rules only.
 
 ## Lookup

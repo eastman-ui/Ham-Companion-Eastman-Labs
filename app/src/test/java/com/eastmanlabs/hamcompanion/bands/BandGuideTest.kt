@@ -2,6 +2,7 @@ package com.eastmanlabs.hamcompanion.bands
 
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -76,6 +77,9 @@ class BandGuideTest {
         rule.setContent { BandGuidePage(p) }
         rule.onNodeWithText("From the FCC list, for your callsign.").assertExists(); rule.onNodeWithText("14.225 – 14.35 MHz").assertExists()
         rule.onNodeWithText("Check a frequency, MHz").performTextInput("14.010"); rule.onNodeWithText("20 m · outside General. Needs Extra").assertExists()
-        rule.onNodeWithText("Extra").performClick(); rule.onNodeWithText("20 m · Extra: CW, data").assertExists(); assertEquals(Extra, p.current); assertFalse(allowed(14.01, Extra).isEmpty())
+        rule.onNodeWithText("20 m").assertExists(); rule.onNodeWithText("40 m").assertDoesNotExist()
+        rule.onNodeWithText("Technician").performClick(); rule.onNodeWithText("Not with a Technician license.").assertExists()
+        rule.onNodeWithText("Extra").performClick(); rule.onNodeWithText("20 m · Extra: CW, data").assertExists(); assertEquals(Extra, p.current)
+        rule.onNodeWithContentDescription("Clear and show all bands").performClick(); rule.onNodeWithText("40 m").assertExists(); assertFalse(allowed(14.01, Extra).isEmpty())
     }
 }
