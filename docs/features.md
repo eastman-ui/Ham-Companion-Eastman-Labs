@@ -9,7 +9,7 @@ Most pictures use Denver as the location and made-up callsigns for people. For w
 | **Map** | [Map](#map) · [Trip](#trip) |
 | **Messages** | [APRS](#aprs) · [Winlink](#winlink) · [Packet](#packet-terminal) (not with the RT-950 Pro) · [JS8](#js8) |
 | **Radio** | [Radio](#radio) |
-| **Listen** | [Receiver](#receiver-experimental) · [Satellites](#satellites-experimental) · [HF conditions](#hf-conditions) |
+| **Listen** | [Receiver](#receiver) · [Satellites](#satellites-experimental) · [HF conditions](#hf-conditions) |
 | **Log** | [Lookup](#lookup) · [Contacts](#contacts) |
 | Gear | [Settings](#settings) |
 
@@ -41,10 +41,10 @@ the others under **Also at this spot**: tap one to switch to it.
   speed, heading and distance. Needs internet. adsb.lol allows about 500 updates a day for each internet connection, so tap the
   timer to choose how often it updates, from 5 seconds to 2 minutes, and see how long that will last. It only updates while the
   map is open. Not for flying or keeping clear of aircraft: some planes don't show, and positions can be late or wrong.
-- **Aircraft from your own receiver (experimental):** with an RTL-SDR you can hear planes yourself on 1090 MHz, with no internet or daily limit. Turn on
+- **Aircraft from your own receiver:** with an RTL-SDR you can hear planes yourself on 1090 MHz, with no internet or daily limit. Turn on
   Aircraft, tap the button beside the count and choose **My receiver**. It listens only while the map is open. An antenna made for these frequencies,
   up high or by a window, hears much farther. In the US many small planes use 978 MHz instead: the same button lets you listen there, or on both in turns.
-  **Experimental: 1090 MHz was tried with one real receiver**, a NooElec plugged into a phone. 978 MHz was only tested with simulated signals and recorded messages.
+  1090 MHz was tested with a real receiver, a NooElec plugged into a phone. **978 MHz is experimental**, only tested with simulated signals and recorded messages.
 - **Ships from your own receiver (experimental):** with an RTL-SDR near the water you can hear ships and boats yourself on 162 MHz (AIS), with no internet.
   Turn on **Ships (SDR)** in the filters, or **Listen → Receiver → Ships on the map**. Tap one for its name, type, speed, heading, destination and
   distance. It also shows shore stations, buoys and distress beacons that send their position. It listens only while the map is open. Expect 5 to 40 miles.
@@ -107,10 +107,10 @@ look and which bands to include, then send the picks to your radio.
 - **Quick fills** for texting a phone and for Winlink by APRS.
 - **SSID:** give each phone or radio its own number in **Settings → APRS**.
 
-**With an RTL-SDR receiver (experimental):** tap **SDR** to hear APRS on 144.390 MHz without tying up a radio. The button shows when a receiver is
+**With an RTL-SDR receiver:** tap **SDR** to hear APRS on 144.390 MHz without tying up a radio. The button shows when a receiver is
 plugged in or the Receiver page has a network receiver's address. It keeps listening with the screen off, which uses more battery, and pauses
 while the Receiver page or the map's aircraft use the receiver. It only receives; sending still needs a radio or the internet.
-**Experimental: tried with one real receiver**, a NooElec plugged into a phone.
+Tested with a real receiver, a NooElec plugged into a phone.
 
 Sending by internet needs an APRS-IS passcode for your callsign. You enter it once, on your phone.
 
@@ -218,7 +218,7 @@ import a CSV. DMR, YSF and NXDN channels are left out, and the app tells you whi
 **My repeaters** (in **Settings**): add repeaters the public lists are missing. Type them in, scan a photo or screenshot, or import a CHIRP CSV. Drop
 a pin on the map to set the location.
 
-## Receiver (experimental)
+## Receiver
 
 <p>
   <img src="images/sdr.jpg" width="230" alt="Receiver page tuned to a weather channel, with signals in the picture (simulated receiver)">
@@ -228,8 +228,8 @@ a pin on the map to set the location.
 
 **Listen → Receiver** listens with an RTL-SDR USB receiver, such as a NooElec NESDR. It can't transmit.
 
-> **Experimental.** NOAA weather and APRS have been heard with a NooElec receiver plugged into a phone. Everything else on this page has only run with
-> a simulated receiver, so parts of it may not work.
+> **Listening, APRS and aircraft on 1090 MHz work with a real receiver**, a NooElec plugged into a phone. Tools marked experimental, and receivers on the
+> network, have only run with simulated signals, so they may not work.
 > If you try it, please [tell us how it went](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues), with your receiver's name and your phone.
 
 - **Plugged into the phone:** needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free

@@ -33,7 +33,7 @@ These are in the app but haven't been proven on the air. Reports from real radio
 - **Try Winlink on HF with a real (tr)uSDX.** The modem is built in and passes mail between simulated radios, but it hasn't
   met a real one yet. The right transmit level, and what the radio does when its cable comes loose, need checking first.
 
-## SDR receiver (experimental)
+## SDR receiver
 
 - **Test it with real SDR receivers.** NOAA weather, APRS and aircraft have worked with one NooElec receiver plugged into a phone. FT8, SSTV pictures, aircraft on 978 MHz, ships, weather balloons and network receivers haven't been tried yet, and other receivers would be good to hear about.
 - **Hear weaker aircraft** by sampling faster, now that the 1090 MHz decoder has worked with a real receiver.

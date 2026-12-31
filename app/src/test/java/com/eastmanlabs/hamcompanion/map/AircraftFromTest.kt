@@ -15,6 +15,8 @@ import com.eastmanlabs.hamcompanion.sdr.AirReceiver
 import com.eastmanlabs.hamcompanion.sdr.TRIED
 import org.junit.Assert.assertEquals
 import org.junit.Rule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,15 +25,15 @@ import org.robolectric.RobolectricTestRunner
 class AircraftFromTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun ownReceiverIsMarkedExperimental() {
+    @Test fun only978IsMarkedExperimental() {
         val picked = mutableListOf<AirFrom>(); var band by mutableStateOf(AirBand.Mhz1090)
         rule.setContent { ListeningBar(AircraftState(), AirReceiver(), AirFrom.Usb, band, null, null, onFrom = { picked += it }, onBand = { band = it }, onAgain = {}) }
-        rule.onNodeWithText("1090 MHz · experimental").assertIsDisplayed()
+        rule.onNodeWithText("1090 MHz").assertIsDisplayed()
         rule.onNodeWithContentDescription("About Aircraft from your receiver").performClick()
         rule.onNodeWithText(TRIED, substring = true).assertIsDisplayed()
         rule.onNodeWithText("OK").performClick()
         rule.onNodeWithContentDescription("Where aircraft come from").performClick()
-        rule.onNodeWithText("Experimental").assertIsDisplayed() // only one row: no network receiver is set up here
+        rule.onAllNodesWithText("Experimental").assertCountEquals(2) // 978 MHz and both; no network receiver is set up here
         rule.onNodeWithText("Both, taking turns").performScrollTo().performClick()
         rule.onNodeWithText("1090 + 978 MHz · experimental").assertIsDisplayed()
         rule.onNodeWithContentDescription("Where aircraft come from").performClick()
