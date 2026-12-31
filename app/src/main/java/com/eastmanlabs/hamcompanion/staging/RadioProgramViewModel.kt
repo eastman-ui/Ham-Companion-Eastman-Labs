@@ -368,6 +368,7 @@ class RadioProgramViewModel(
         val s = _snapshot.value ?: return
         val g = s.groups.firstOrNull { it.index == group } ?: return
         if (s.model == RadioModel.Ferrite) return // deleteZone
+        if (s.model == RadioModel.Dm32) { message.value = "The app can't delete this radio's zones yet."; return }
         if (s.address != address) { message.value = "Read this radio first."; return }
         if (_needsRead.value) { message.value = "Read the radio again before deleting a group."; return }
         if (_restoring.value) { message.value = "Write or cancel the restore first."; return }
@@ -558,10 +559,10 @@ class RadioProgramViewModel(
         val s = _snapshot.value
         val g = s?.groups?.firstOrNull { it.index == group }
         val p = plan
-        if (g == null || p == null || s.model == RadioModel.Dm32) return ZoneRoom(model.value.label, zoneMax(model.value, rt950Ferrite()), null)
+        if (g == null || p == null || s.model == RadioModel.Dm32 && !s.writable) return ZoneRoom(model.value.label, zoneMax(model.value, rt950Ferrite()), null)
         val usable = g.channels.indices.filter { !g.channels[it].locked }
         val waiting = staging.items.value.count { it.channel !in _placedAt.value && p.blocker(it.channel) == null }
-        val word = if (s.model == RadioModel.Ferrite) "Zone" else "Group"
+        val word = if (s.model == RadioModel.Ferrite || s.model == RadioModel.Dm32) "Zone" else "Group"
         return ZoneRoom("$word ${group + 1}", usable.size, (usable.count { p.current(group, it).isEmpty } - waiting).coerceAtLeast(0))
     }
 
@@ -612,7 +613,7 @@ class RadioProgramViewModel(
     }
 
     /** True, with the reason on screen, for a radio the app can only read. */
-    private fun readOnly(): Boolean = (_snapshot.value?.model == RadioModel.Dm32).also { if (it) message.value = com.eastmanlabs.hamcompanion.radio.dm32.DM32_READ_ONLY }
+    private fun readOnly(): Boolean = _snapshot.value.let { it?.model == RadioModel.Dm32 && !it.writable }.also { if (it) message.value = com.eastmanlabs.hamcompanion.radio.dm32.DM32_READ_ONLY }
 
     fun restore(file: File) {
         val s = _snapshot.value ?: run { message.value = "Read the radio first."; return }
@@ -626,7 +627,13 @@ class RadioProgramViewModel(
             if (s.model == RadioModel.Ferrite && com.eastmanlabs.hamcompanion.radio.ferrite.ferriteZonesMoved(b, s)) {
                 message.value = "The radio's zones were deleted or renumbered since that backup, so its channels would land in the wrong zones. Put the same zones back in the same order first."; return@launch
             }
-            val list = restoreChanges(s, b)
+            if (s.model == RadioModel.Dm32 && com.eastmanlabs.hamcompanion.radio.dm32.dm32ZonesMoved(b, s)) {
+                message.value = "The radio's zones were added, deleted or renamed since that backup, so its channels could land in the wrong zones. Put the same zones back first."; return@launch
+            }
+            if (s.model == RadioModel.Dm32 && !b.writable) { message.value = "That backup is from other firmware, so it can't be restored onto RadioFoundry."; return@launch }
+            val list = if (s.model != RadioModel.Dm32) restoreChanges(s, b) else com.eastmanlabs.hamcompanion.radio.dm32.dm32SameSize(s, b).let { now ->
+                restoreChanges(now, com.eastmanlabs.hamcompanion.radio.dm32.dm32SameSize(b, now))
+            }
             if (list.isEmpty()) { message.value = "The radio already matches this backup."; return@launch }
             _restoring.value = true
             _changes.value = list

@@ -485,7 +485,7 @@ private fun AddRadioDialog(saved: SavedRadios, onAdd: (RadioModel, String) -> Un
                 OutlinedTextField(typed, { typed = it.filterNot(Char::isISOControl).take(com.eastmanlabs.hamcompanion.radio.RADIO_NAME_MAX) }, label = { Text("Name, such as Truck") }, placeholder = { Text(suggested) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                 Text(if (saved.all().any { it.name.equals(typed.trim(), ignoreCase = true) }) "Another radio has this name."
-                    else if (model == RadioModel.Dm32) "Uses the programming cable with a USB-C adapter. The app only reads this radio for now." else "The first time you tap Read, the app asks which Bluetooth device it is.",
+                    else if (model == RadioModel.Dm32) "Uses the programming cable with a USB-C adapter. The app can write to it only on RadioFoundry firmware." else "The first time you tap Read, the app asks which Bluetooth device it is.",
                     color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
         },
@@ -560,7 +560,8 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     }
     val idle = !prog.working.collectAsStateWithLifecycle().value
     val isFe = s.model == com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite
-    val canWrite = s.model != com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32
+    val isDm = s.model == com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32
+    val canWrite = !isDm || s.writable
     var menuSlot by remember { mutableStateOf<Int?>(null) }
     var editingSlot by remember { mutableStateOf<Int?>(null) }
     val nameMax = s.model.nameMax
@@ -619,7 +620,7 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         NameDialog("Save as preset", start.take(PRESET_NAME_MAX), PRESET_NAME_MAX,
             "Saves names, frequencies, tones and FM width on this phone. Add them to any radio from + Add channels.", confirm = "Save", upper = false,
             warn = { n -> "Replaces your preset with this name.".takeIf { taken.any { it.name.equals(n.trim(), ignoreCase = true) } } },
-            extra = if (filled.size > 1) { { PresetGroups(filled, groups, if (isFe || !canWrite) "zones" else "groups") { groups = it } } } else null, ready = groups.isNotEmpty(),
+            extra = if (filled.size > 1) { { PresetGroups(filled, groups, if (isFe || isDm) "zones" else "groups") { groups = it } } } else null, ready = groups.isNotEmpty(),
             onDone = { n -> if (slots == null) prog.savePreset(n, groups) else prog.savePreset(n, g.index, slots); close(); picked = emptySet() }, onDismiss = ::close)
     }
     if (picked.isNotEmpty()) Column {
@@ -636,7 +637,7 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         }
     } else if (sel == null) Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Tap channels to select them", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
-        val word = if (isFe || !canWrite) "zone" else "group"
+        val word = if (isFe || isDm) "zone" else "group"
         val zone = g.index != com.eastmanlabs.hamcompanion.radio.ferrite.FE_NO_ZONE
         val filled = g.channels.any { !it.isEmpty }
         val actions = buildList {
@@ -646,13 +647,13 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
             if (filled && canWrite) add("Clear $word" to { prog.clearGroup(g.index) })
             // The last zone stays: Ferrite needs somewhere to put new channels.
             if (idle && isFe && zone && s.groups.count { it.index != com.eastmanlabs.hamcompanion.radio.ferrite.FE_NO_ZONE } > 1) add("Delete zone" to { deletingZone = true })
-            if (idle && !isFe && canWrite && s.groups.size > 1) add("Delete group" to { deletingGroup = true })
+            if (idle && !isFe && !isDm && s.groups.size > 1) add("Delete group" to { deletingGroup = true })
         }
         if (actions.isNotEmpty()) GroupMenu(if (canWrite) "Edit $word" else "This zone", actions)
     }
     HamCard {
         var extra by remember(g.index) { mutableStateOf(0) } // "Show 16 more" taps for this zone
-        val shownSlots = if (snap?.model != com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite) g.channels.size
+        val shownSlots = if (!isFe && !isDm) g.channels.size
             else minOf(g.channels.size, extra + com.eastmanlabs.hamcompanion.radio.ferrite.ferriteSlotsShown(g.channels.size, g.channels.indices.lastOrNull { slot ->
                 !((changes.firstOrNull { it.group == g.index && it.slot == slot }?.after ?: g.channels[slot]).isEmpty) } ?: -1))
         g.channels.take(shownSlots).forEachIndexed { slot, c ->
@@ -695,7 +696,7 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
                     }
                     androidx.compose.material3.DropdownMenu(expanded = menuSlot == slot, onDismissRequest = { menuSlot = null }) {
                         val items = if (shown.isEmpty) listOf("Add channel" to { editingSlot = slot })
-                            else listOf("Rename" to { renamingSlot = slot }, "Edit frequency, offset, tone" to { editingSlot = slot },
+                            else listOfNotNull("Rename" to { renamingSlot = slot }, ("Edit frequency, offset, tone" to { editingSlot = slot }).takeUnless { isDm && shown.digitalText.isNotEmpty() },
                                 "Delete" to { prog.clearSlots(g.index, setOf(slot)) })
                         items.forEach { (label, act) ->
                             androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { menuSlot = null; act() })

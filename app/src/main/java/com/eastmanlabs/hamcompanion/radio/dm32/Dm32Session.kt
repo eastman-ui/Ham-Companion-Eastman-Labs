@@ -53,7 +53,7 @@ internal class Dm32Line(private val cable: RadioCable, private val log: (String,
     }
 }
 
-/** Only ever reads. Nothing here can change the radio. */
+/** Everything here only reads, except [change]. */
 internal class Dm32Session(private val line: Dm32Line, private val note: (String) -> Unit, private val pause: suspend (Long) -> Unit = { delay(it) }) {
 
     suspend fun read(progress: (String) -> Unit): Pair<String, Dm32Image> {
@@ -173,6 +173,67 @@ internal class Dm32Session(private val line: Dm32Line, private val note: (String
         return "RadioFoundry $version".trim() to Dm32Image(Dm32Firmware.RadioFoundry, parts)
     }
 
+    /** True once something may have been stored on the radio. */
+    var touched = false
+        private set
+
+    /**
+     * Writes [steps] to RadioFoundry, a 4 KB sector at a time: the radio copies the sector, takes the changed bytes, and stores it. Every sector is
+     * read back whole and written again if it isn't right. Ends by having the radio load its channels anew.
+     */
+    suspend fun change(steps: List<List<Pair<Int, ByteArray>>>, progress: (String) -> Unit) {
+        val sectors = steps.map { step ->
+            step.forEach { (a, b) -> check(inOpenLists(a, b.size)) { "outside the channel list: %x".format(a) } }
+            step.flatMap { (a, b) -> b.mapIndexed { i, x -> a + i to x } }.groupBy({ it.first / PAGE * PAGE }, { it.first % PAGE to it.second }).toSortedMap()
+        }
+        val total = sectors.sumOf { it.size }; var done = 0
+        try {
+            for (step in sectors) for ((at, bytes) in step) {
+                progress("Writing… ${done++ * 100 / total}%")
+                sector(at, bytes)
+            }
+        } finally {
+            line.quiet = false; line.clear()
+            line.send(byteArrayOf('C'.code.toByte(), 5)); line.take(1, 3_000)
+        }
+    }
+
+    private suspend fun sector(at: Int, bytes: List<Pair<Int, Byte>>) {
+        var now = open(1, OPEN_START + at, PAGE)
+        val want = now.copyOf().also { w -> bytes.forEach { (i, b) -> w[i] = b } }
+        repeat(3) {
+            if (now.contentEquals(want)) return
+            if (!store(at, now, want)) { pause(100); line.clear() }
+            now = open(1, OPEN_START + at, PAGE)
+        }
+        if (!now.contentEquals(want)) throw RadioError(if (touched) "What the radio stored didn't match what was sent." else "The radio refused the change.")
+    }
+
+    /** One try at making sector [at] hold [want]. */
+    private suspend fun store(at: Int, now: ByteArray, want: ByteArray): Boolean {
+        line.quiet = false
+        val n = (OPEN_START + at) / PAGE
+        val prepare = byteArrayOf('X'.code.toByte(), 1, (n shr 16).toByte(), (n shr 8).toByte(), n.toByte())
+        // A refusal also drops a sector left over from a try that went wrong, so the second one counts.
+        if (!told(prepare, 2_000) && !told(prepare, 2_000)) return false
+        line.quiet = true
+        for (i in 0 until PAGE step BLOCK) {
+            val b = want.copyOfRange(i, i + BLOCK)
+            if (b.contentEquals(now.copyOfRange(i, i + BLOCK))) continue
+            val a = OPEN_START + at + i
+            if (!told(byteArrayOf('X'.code.toByte(), 2, (a shr 24).toByte(), (a shr 16).toByte(), (a shr 8).toByte(), a.toByte(), 0, BLOCK.toByte()) + b, 2_000)) return false
+        }
+        line.quiet = false
+        touched = true
+        return told(byteArrayOf('X'.code.toByte(), 3), 6_000)
+    }
+
+    /** Sends [what]. True if the radio repeats its first two bytes, which means done. */
+    private suspend fun told(what: ByteArray, ms: Long): Boolean {
+        line.send(what)
+        return line.take(1, ms).firstOrNull() == what[0] && line.take(1, 1_000).firstOrNull() == what[1]
+    }
+
     private fun ask(area: Int, a: Int, n: Int) = byteArrayOf('R'.code.toByte(), area.toByte(), (a shr 24).toByte(), (a shr 16).toByte(), (a shr 8).toByte(), a.toByte(), (n shr 8).toByte(), n.toByte())
 
     private suspend fun open(area: Int, address: Int, n: Int): ByteArray {
@@ -258,6 +319,13 @@ internal class Dm32Session(private val line: Dm32Line, private val note: (String
         const val AGAIN = "Turn it off and on, then tap Read again."
     }
 }
+
+/** What RadioFoundry's own tools send at once. */
+private const val BLOCK = 32
+
+/** The only places the app writes: RadioFoundry's channels and its zones. Everything else on the radio, Baofeng's channels and the factory calibration included, is outside. */
+internal fun inOpenLists(at: Int, n: Int): Boolean = n > 0 && listOf(OPEN_BANK_1 until OPEN_BANK_1 + OPEN_BANK, OPEN_BANKS until OPEN_BANKS + 7 * OPEN_BANK, OPEN_ZONES until OPEN_ZONES + OPEN_ZONES_SIZE)
+    .any { at in it && at + n - 1 in it }
 
 /** Which block of a list record [i] (from 0) is in, when the first block holds [first] and the rest [rest]. */
 internal fun blockOf(i: Int, first: Int, rest: Int) = if (i < first) 0 else 1 + (i - first) / rest
