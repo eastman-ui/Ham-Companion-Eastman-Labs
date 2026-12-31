@@ -335,6 +335,9 @@ private fun RenameDialog(r: StagedRow, blocker: String?, radioRead: Boolean, onD
                 Text("${s.callsign ?: ""} · ${freqLabel(s.outputMhz)} ${offsetLabel(s)} · ${toneLabel(s.txTone)}", fontSize = 13.sp)
                 s.city?.let { Text(it, color = HamColors.Secondary, fontSize = 12.sp) }
                 channelNotes(r, blocker, radioRead).forEach { Text(it, color = HamColors.Amber, fontSize = 12.sp) }
+                val ctx = LocalContext.current
+                // Only the frequency it transmits on: anyone may listen.
+                remember { com.eastmanlabs.hamcompanion.bands.LicensePrefs(ctx).current }?.let { com.eastmanlabs.hamcompanion.bands.channelLimit(s.inputMhz, it) }?.let { Text(it, color = HamColors.Amber, fontSize = 12.sp) }
                 if (s.isGmrs) GmrsTransmitSwitch(gmrsTx) { gmrsTx = it }
             }
         },

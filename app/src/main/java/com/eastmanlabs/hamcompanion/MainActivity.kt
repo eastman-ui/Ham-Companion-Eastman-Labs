@@ -69,6 +69,8 @@ class MainActivity : ComponentActivity() {
                 }.getOrNull()?.let(java.time.LocalDate::parse)
                 callsigns.installBundled(asOf) { assets.open("callsigns/callsigns.sqlite") }
             }
+            // The license class on the user's callsign, for what the band guide says elsewhere in the app.
+            runCatching { com.eastmanlabs.hamcompanion.bands.LicensePrefs(this@MainActivity).found(com.eastmanlabs.hamcompanion.aprs.ListenPrefs(this@MainActivity).callsign.ifEmpty { null }?.let { callsigns.lookup(it)?.licenseClass }) }
         }
         val imported = com.eastmanlabs.hamcompanion.map.ImportedMaps(filesDir)
         val importedList = kotlinx.coroutines.flow.MutableStateFlow(imported.list())
@@ -239,6 +241,7 @@ class MainActivity : ComponentActivity() {
                         Section.Hf -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp)) {
                             com.eastmanlabs.hamcompanion.hf.HfConditionsPage()
                         }
+                        Section.Bands -> com.eastmanlabs.hamcompanion.bands.BandGuidePage(remember { com.eastmanlabs.hamcompanion.bands.LicensePrefs(ctx) }) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { aprsPrefs.callsign.ifEmpty { null }?.let { callsigns.lookup(it)?.licenseClass } }.getOrNull() } }
                         Section.Packet -> {} // opens on top, below
                     }
                     }

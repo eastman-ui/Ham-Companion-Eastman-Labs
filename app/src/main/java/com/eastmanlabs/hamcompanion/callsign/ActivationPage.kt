@@ -152,10 +152,12 @@ private fun Running(
         park = parkNumber(theirPark), myPark = a.park, myParkName = a.name)
     val twice = if (base == null) null else duplicateOf(today, entry)
 
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val license = remember { com.eastmanlabs.hamcompanion.bands.LicensePrefs(ctx).current }
     GroupLabel("Frequency and mode")
     HamCard {
         OutlinedTextField(mhz, { v -> mhz = v.filter { it.isDigit() || it == '.' }; onChange(a.copy(mhz = mhz.toDoubleOrNull())) }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Frequency, MHz") }, isError = mhz.isNotEmpty() && band == null, supportingText = { Text(band ?: if (mhz.isEmpty()) "Stays for the next contact" else "Not in a ham band") },
+            label = { Text("Frequency, MHz") }, isError = mhz.isNotEmpty() && band == null, supportingText = { Text((mhz.toDoubleOrNull()?.let { f -> license?.let { com.eastmanlabs.hamcompanion.bands.bandLine(f, it) } } ?: band) ?: if (mhz.isEmpty()) "Stays for the next contact" else "Not in a ham band") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LOG_MODES.keys.forEach { m ->
