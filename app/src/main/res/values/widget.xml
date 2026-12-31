@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Repeaters and HF</string>
+    <string name="widget_about">The nearest repeaters, and how the HF bands are doing</string>
+    <color name="widget_text">#E6EDF3</color>
+    <color name="widget_dim">#9DA7B3</color>
+</resources>

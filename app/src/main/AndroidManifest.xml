@@ -51,6 +51,13 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Home screen widget: nearest repeaters and HF bands. -->
+        <receiver android:name=".widget.HamWidget" android:exported="false" android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ham_widget" />
+        </receiver>
         <!-- Lets the camera app save the photo of a repeater listing into this app's cache. -->
         <provider
             android:name="androidx.core.content.FileProvider"

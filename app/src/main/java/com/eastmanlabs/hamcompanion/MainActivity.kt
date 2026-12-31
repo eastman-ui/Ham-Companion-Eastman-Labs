@@ -79,6 +79,10 @@ class MainActivity : ComponentActivity() {
             runCatching { stationRepo.seedIfEmpty { assets.open(it) } }
             seeded.value = true
         }
+        // The widget can't ask where the phone is by itself, so it's told each time the app is opened.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { runCatching { com.eastmanlabs.hamcompanion.widget.HamWidget.moved(this@MainActivity) } }
+        }
         // Battery and Bluetooth signal, only while the app is on screen.
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
