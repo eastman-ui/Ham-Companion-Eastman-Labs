@@ -22,6 +22,7 @@ Most pictures use the Eastman Labs theme, Denver as the location and made-up cal
   <img src="images/dmr.jpg" width="230" alt="A DMR repeater with its color code, BrandMeister status and talkgroup">
   <img src="images/airport.jpg" width="230" alt="Centennial Airport on the map with its newest weather">
   <img src="images/weather-radar.jpg" width="230" alt="Weather radar drawn over the map">
+  <img src="images/trails-land.jpg" width="230" alt="USGS topo map west of Denver with trails and public land">
   <img src="images/aircraft.jpg" width="230" alt="Live aircraft over Denver, with one plane's details">
   <img src="images/ships.jpg" width="230" alt="Made-up ships in San Francisco Bay, with one ship's details">
   <img src="images/sondehub.jpg" width="230" alt="A real weather balloon from SondeHub, with its weather and the dashed line to where it should land">
@@ -111,6 +112,7 @@ These are estimates from ground heights. They don't know about trees or building
 <p>
   <img src="images/trip.jpg" width="230" alt="Trip to Grand Junction by way of Moab, with two numbered stops and what to look for">
   <img src="images/trip-stations.jpg" width="230" alt="Choosing how far to look and up to 300 stations, with DMR repeaters in the list">
+  <img src="images/plan-hike.jpg" width="230" alt="A 5 mile hike planned on the map, with its climb">
   <img src="images/trip-on-map.jpg" width="230" alt="The route on the map with its stops and the stations along it">
 </p>
 
