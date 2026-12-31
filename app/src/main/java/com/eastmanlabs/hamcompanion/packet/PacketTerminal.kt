@@ -2,14 +2,12 @@ package com.eastmanlabs.hamcompanion.packet
 
 import android.os.SystemClock
 import com.eastmanlabs.hamcompanion.radio.LinkState
-import com.eastmanlabs.hamcompanion.radio.REPLY_READ_SETTINGS
 import com.eastmanlabs.hamcompanion.radio.RadioLink
 import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
 import com.eastmanlabs.hamcompanion.radio.RadioSpot
 import com.eastmanlabs.hamcompanion.radio.TunePlan
 import com.eastmanlabs.hamcompanion.radio.applyTune
-import com.eastmanlabs.hamcompanion.radio.decodeRadioSettings
-import com.eastmanlabs.hamcompanion.radio.encodeReadSettings
+import com.eastmanlabs.hamcompanion.radio.startPacketReceive
 import com.eastmanlabs.hamcompanion.radio.planTune
 import com.eastmanlabs.hamcompanion.radio.restoreSpot
 import com.eastmanlabs.hamcompanion.radio.tuneLabel
@@ -120,11 +118,8 @@ class PacketTerminal(
             var why: String? = null
             try {
                 if (link.connectionState.value != LinkState.Connected) link.connect(address)
-                val kiss = try { decodeRadioSettings(link.call(encodeReadSettings(), REPLY_READ_SETTINGS))?.kissOn == true }
-                    catch (e: CancellationException) { throw e } catch (e: Exception) { false }
                 val frames = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { link.frames.collect(::onFrame) }
-                link.startAprsReceive()
-                if (kiss) link.startKissReceive()
+                link.startPacketReceive()
                 _status.value = PacketStatus(Phase.Listening)
                 refreshFrequency()
                 link.connectionState.first { it == LinkState.Off }

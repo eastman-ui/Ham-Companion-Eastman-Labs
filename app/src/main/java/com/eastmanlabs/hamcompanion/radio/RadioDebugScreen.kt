@@ -81,7 +81,7 @@ fun RadioDebugScreen(onClose: () -> Unit) {
             if (!listening) OutlinedButton(onClick = {
                 listening = true
                 scope.launch {
-                    runCatching { link.startAprsReceive(); status = "Listening for APRS. Tune the radio to 144.390." }
+                    runCatching { link.startPacketReceive(); status = "Listening for APRS. Tune the radio to 144.390." }
                         .onFailure { status = "Listen failed: ${it.message}" }
                     link.frames.collect { f ->
                         frameCount++

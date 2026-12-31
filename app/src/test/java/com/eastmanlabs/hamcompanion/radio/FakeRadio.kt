@@ -43,6 +43,7 @@ class FakeRadio(
     val kissWrites = mutableListOf<ByteArray>() // bytes written to the KISS service
     override suspend fun writeKiss(bytes: ByteArray) { kissWrites += bytes; justSent = true }
     var kissReceive = false
+    override val hasKissSetting = true
     override suspend fun startKissReceive() { kissReceive = true }
     override suspend fun readRssi(): Int? = rssi
     var onCall: (() -> Unit)? = null  // runs before every call(); lets tests observe or inject failures

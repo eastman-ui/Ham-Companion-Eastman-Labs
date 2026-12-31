@@ -156,15 +156,18 @@ class UvProLink(private val context: Context) : RadioLink {
     @Volatile private var kissIn = Channel<ByteArray>(Channel.UNLIMITED)
     private val ways = TwoWayFilter(now = android.os.SystemClock::elapsedRealtime)
 
+    override val hasKissSetting get() = true
     override suspend fun startKissReceive() = oneAtATime.withLock {
         val g = gatt ?: throw RadioError("Not connected")
-        val c = g.getService(KISS_SERVICE)?.getCharacteristic(KISS_RX) ?: return@withLock
-        val d = c.getDescriptor(CCCD) ?: return@withLock
+        val c = g.getService(KISS_SERVICE)?.getCharacteristic(KISS_RX)
+        val d = c?.getDescriptor(CCCD)
+        if (c == null || d == null) { RadioLog.note("KISS TNC is on, but the radio offers no KISS service"); return@withLock }
+        kissSubscribed.tryReceive() // drop a stale answer
         g.setCharacteristicNotification(c, true)
         g.writeDescriptor(d, if (c.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
             else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE)
-        kotlinx.coroutines.withTimeoutOrNull(2_000) { kissSubscribed.receive() }
-        Unit
+        val answer = kotlinx.coroutines.withTimeoutOrNull(2_000) { kissSubscribed.receive() }
+        RadioLog.note("KISS TNC is on: " + when (answer) { 0 -> "listening there too"; null -> "no answer to listening there"; else -> "listening there failed ($answer)" })
     }
 
     // Winlink, APRS listening and the Radio tab can all ask to connect; one at a time, or a failing attempt closes another's GATT.

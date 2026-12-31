@@ -2,6 +2,7 @@ package com.eastmanlabs.hamcompanion.winlink
 
 import android.os.SystemClock
 import com.eastmanlabs.hamcompanion.radio.RadioLink
+import com.eastmanlabs.hamcompanion.radio.startPacketReceive
 import com.eastmanlabs.hamcompanion.radio.transmit
 import com.eastmanlabs.hamcompanion.winlink.core.Ax25Frame
 import com.eastmanlabs.hamcompanion.winlink.core.Ax25Link
@@ -107,7 +108,7 @@ class RadioTransport(
             }
         }
         // The radio only forwards received packets after this registration (normally done by APRS listening).
-        try { link.startAprsReceive() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        try { link.startPacketReceive() } catch (e: CancellationException) { throw e } catch (e: Exception) {
             stopJobs(); log.add('*', "Radio error: ${e.message}"); throw IOException("Radio error: ${e.message}")
         }
         ax.connect(myCall, gateway, via.toTypedArray())

@@ -25,6 +25,8 @@ import androidx.core.content.ContextCompat
 import com.eastmanlabs.hamcompanion.MainActivity
 import com.eastmanlabs.hamcompanion.radio.LinkState
 import com.eastmanlabs.hamcompanion.radio.Radio
+import com.eastmanlabs.hamcompanion.radio.followKiss
+import com.eastmanlabs.hamcompanion.radio.startPacketReceive
 import com.eastmanlabs.hamcompanion.radio.whenRadioIdle
 import com.eastmanlabs.hamcompanion.sdr.SdrTurn
 import com.eastmanlabs.hamcompanion.sdr.aprsSource
@@ -218,7 +220,7 @@ class AprsService : Service() {
         while (scope.isActive) {
             try {
                 // Never connect (which may close and reopen) or register while the Radio tab is reading/writing.
-                whenRadioIdle { radio.connect(address); radio.startAprsReceive() }
+                val kiss = whenRadioIdle { radio.connect(address); radio.startPacketReceive() }
                 attempt = 0
                 shown = null; radioProblem.value = null
                 coroutineScope {
@@ -230,8 +232,9 @@ class AprsService : Service() {
                             decodeAx25(f)?.let { repo.ingest(it) }
                         }
                     }
+                    val follow = launch { radio.followKiss(kiss, Radio.busy) }
                     radio.connectionState.first { it == LinkState.Off }
-                    frames.cancel()
+                    frames.cancel(); follow.cancel()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                 com.eastmanlabs.hamcompanion.radio.RadioLog.note("APRS radio: ${e.message}")
