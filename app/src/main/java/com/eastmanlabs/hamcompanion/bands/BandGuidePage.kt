@@ -84,7 +84,7 @@ private fun Band(b: HamBand, c: OpClass) {
                 all.forEach { p -> Box(Modifier.weight(((p.to - p.from) / (b.to - b.from)).toFloat().coerceAtLeast(0.004f)).height(12.dp).background(shade(p.uses))) }
             }
             mine.forEach { p ->
-                Row(Modifier.fillMaxWidth()) { Text("${edge(p.from)} – ${edge(p.to)}", Modifier.weight(1f), fontSize = 14.sp, color = HamColors.Text); Text(usesText(p.uses), fontSize = 14.sp, color = HamColors.Secondary) }
+                Row(Modifier.fillMaxWidth()) { Text("${edge(p.from)} – ${edge(p.to)} MHz", Modifier.weight(1f), fontSize = 14.sp, color = HamColors.Text); Text(usesText(p.uses), fontSize = 14.sp, color = HamColors.Secondary) }
             }
             listOfNotNull(powerNote(b, c), b.note).joinToString(" ").takeIf { it.isNotEmpty() }?.let { Text(it, color = HamColors.Secondary, fontSize = 12.sp, lineHeight = 16.sp) }
         }

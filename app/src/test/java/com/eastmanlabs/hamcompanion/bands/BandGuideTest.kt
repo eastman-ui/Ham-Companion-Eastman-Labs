@@ -74,7 +74,7 @@ class BandGuideTest {
     @Test fun page() {
         val p = LicensePrefs(ApplicationProvider.getApplicationContext<Context>()).apply { found("G") }
         rule.setContent { BandGuidePage(p) }
-        rule.onNodeWithText("From the FCC list, for your callsign.").assertExists(); rule.onNodeWithText("14.225 – 14.35").assertExists()
+        rule.onNodeWithText("From the FCC list, for your callsign.").assertExists(); rule.onNodeWithText("14.225 – 14.35 MHz").assertExists()
         rule.onNodeWithText("Check a frequency, MHz").performTextInput("14.010"); rule.onNodeWithText("20 m · outside General. Needs Extra").assertExists()
         rule.onNodeWithText("Extra").performClick(); rule.onNodeWithText("20 m · Extra: CW, data").assertExists(); assertEquals(Extra, p.current); assertFalse(allowed(14.01, Extra).isEmpty())
     }
