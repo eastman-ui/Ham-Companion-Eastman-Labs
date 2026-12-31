@@ -27,7 +27,8 @@ const val NOTE_SAVED_RX = "receive only — it was receive only on the radio it 
 const val NOTE_MOVED_PREFIX = "moved from channel"
 const val NOTE_OUT_OF_BAND = "receive only — outside this radio's transmit bands"
 
-const val NOTE_ODD_OFFSET = "receive only — the public list gives this repeater a 0.6 MHz offset, which is wrong for 70 cm. Edit it here once you know the right one"
+const val NOTE_RX_ONLY = "receive only"
+const val NOTE_ODD_OFFSET = "receive only — the public list gives this repeater a 0.6 MHz offset, which is wrong for 70 cm. Once you know the right one, edit it here and turn off Receive only"
 const val NOTE_TG_GUESS = "talkgroup 9 on timeslot 2 is a guess: check with the repeater's owner"
 
 /** What happens to the channel already in a slot that's being replaced. */
@@ -120,14 +121,14 @@ class ChannelPlan(val snapshot: RadioSnapshot) {
      * transmit rxMhz + [offsetMhz], transmit [tone] ("" none, "100.0" CTCSS, "D023" DCS). No receive tone.
      * With [dmr] it's a DMR channel (DM-32UV only); talkgroup 0 keeps what the channel calls now.
      */
-    fun edit(group: Int, slot: Int, name: String, rxMhz: Double, offsetMhz: Double, tone: String, gmrsTx: Boolean = false, dmr: DmrTarget? = null): Result<Unit> = runCatching {
+    fun edit(group: Int, slot: Int, name: String, rxMhz: Double, offsetMhz: Double, tone: String, gmrsTx: Boolean = false, dmr: DmrTarget? = null, rxOnly: Boolean = false): Result<Unit> = runCatching {
         if (name.isBlank()) error("Enter a name")
         val before = slots(group)[slot]
         if (before.locked) error("Channel ${slot + 1} can't be changed")
         val t = parseTone(tone) ?: error("Tone should be blank, like 100.0, or like D023")
         val s = Station("manual", StationKind.Repeater, null, rxMhz, rxMhz + offsetMhz, t, Tone.None, if (dmr != null) "DMR" else "FM", 0.0, 0.0, null, dmr?.let(::dmrNote), "manual", LocalDate.now()).withGmrsTransmit(gmrsTx)
         blocker(Channel(name, s))?.let { error(it) }
-        val note = noteFor(s)
+        val note = noteFor(s) ?: NOTE_RX_ONLY.takeIf { rxOnly && !s.isGmrs } // GMRS has its own switch
         val base = planned[group to slot]?.after ?: before
         if (dmr != null) {
             if (dmr.colorCode !in 0..15) error("The color code is 0 to 15")

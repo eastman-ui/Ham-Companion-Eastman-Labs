@@ -320,8 +320,8 @@ private fun TalkgroupsDialog(list: List<com.eastmanlabs.hamcompanion.radio.dm32.
         AlertDialog(
             onDismissRequest = { sure = false },
             title = { Text(if (gone.size == 1) "Delete ${gone[0].name}?" else "Delete ${gone.size} talkgroups?") },
-            text = { Text(gone.take(8).joinToString("\n") { "${it.name} · ${it.what}" } + (if (gone.size > 8) "\nand ${gone.size - 8} more" else "") +
-                "\n\nThey come off the radio now. The app can't put them back from a backup; adding a channel with the same talkgroup does.") },
+            text = { Text(gone.take(8).joinToString("\n") { if (it.name == it.what) it.name else "${it.name} · ${it.what}" } + (if (gone.size > 8) "\nand ${gone.size - 8} more" else "") +
+                "\n\nThis changes the radio now. A backup can't bring a talkgroup back, but adding a channel with the same talkgroup does.") },
             confirmButton = { TextButton(onClick = { onDelete(gone) }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { sure = false }) { Text("Cancel") } },
         )
@@ -624,7 +624,7 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         val cur = prog.plan?.current(g.index, slot)
         val n = channelNumber(s.model, g.index, slot)
         ChannelDialog(if (cur?.isEmpty != false) "Add channel $n" else "Edit channel $n", cur?.takeUnless { it.isEmpty }, nameMax, canDmr = isDm,
-            onDone = { n, rx, off, tone, gmrsTx, dmr -> prog.editSlot(g.index, slot, n, rx, off, tone, gmrsTx, dmr); editingSlot = null }, onDismiss = { editingSlot = null })
+            onDone = { n, rx, off, tone, gmrsTx, dmr, rxOnly -> prog.editSlot(g.index, slot, n, rx, off, tone, gmrsTx, dmr, rxOnly); editingSlot = null }, onDismiss = { editingSlot = null })
     }
     renamingSlot?.let { slot ->
         val shown = prog.plan?.current(g.index, slot)
@@ -973,7 +973,7 @@ internal fun PinDialog(onDone: (String) -> Unit, onDismiss: () -> Unit) {
 /** Hand entry for one channel: name, receive MHz, offset MHz (signed), then the transmit tone or, for DMR ([canDmr]), color code, timeslot and talkgroup. */
 @Composable
 private fun ChannelDialog(title: String, start: com.eastmanlabs.hamcompanion.radio.RadioChannel?, nameMax: Int, canDmr: Boolean = false,
-                          onDone: (String, Double, Double, String, Boolean, com.eastmanlabs.hamcompanion.station.DmrTarget?) -> Unit, onDismiss: () -> Unit) {
+                          onDone: (String, Double, Double, String, Boolean, com.eastmanlabs.hamcompanion.station.DmrTarget?, Boolean) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(start?.nameText.orEmpty()) }
     var rx by remember { mutableStateOf(start?.let { "%.4f".format(Locale.US, it.rxHz / 1e6) }.orEmpty()) }
     var off by remember { mutableStateOf(start?.takeIf { it.txHz != 0L }?.let { "%.4f".format(Locale.US, (it.txHz - it.rxHz) / 1e6) } ?: "0") }
@@ -981,6 +981,7 @@ private fun ChannelDialog(title: String, start: com.eastmanlabs.hamcompanion.rad
     val rxMhz = rx.toDoubleOrNull(); val offMhz = off.replace("−", "-").toDoubleOrNull()
     val gmrs = rxMhz != null && com.eastmanlabs.hamcompanion.station.bandOf(rxMhz) == com.eastmanlabs.hamcompanion.station.Band.Gmrs
     var gmrsTx by remember { mutableStateOf(gmrs && start?.txDisabled == false) }
+    var rxOnly by remember { mutableStateOf(start?.txDisabled == true) } // left on, or an edit would let the channel transmit
     val now = (start as? com.eastmanlabs.hamcompanion.radio.dm32.Dm32Channel)?.dmr
     var dmr by remember { mutableStateOf(now != null) }
     var color by remember { mutableStateOf("${now?.colorCode ?: 1}") }
@@ -1014,12 +1015,16 @@ private fun ChannelDialog(title: String, start: com.eastmanlabs.hamcompanion.rad
                     }
                 } else androidx.compose.material3.OutlinedTextField(tone, { tone = it }, label = { Text("Transmit tone (100.0, D023, blank)") }, singleLine = true)
                 if (gmrs) GmrsTransmitSwitch(gmrsTx) { gmrsTx = it }
+                else Row(Modifier.fillMaxWidth().toggleable(rxOnly, role = androidx.compose.ui.semantics.Role.Switch) { rxOnly = it }, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Receive only", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(rxOnly, null)
+                }
                 Text(if (dmr) "A talkgroup the radio doesn't have yet is added to its list. Shows in Review; written with your other changes." else "FM. Shows in Review; written with your other changes.", color = HamColors.Secondary, fontSize = 12.sp)
             }
         },
         confirmButton = { TextButton(onClick = { 
             onDone(name.trim(), rxMhz!!, offMhz!!, if (dmr) "" else tone, gmrsTx, if (dmr) com.eastmanlabs.hamcompanion.station.DmrTarget(cc!!, slot, tg.toIntOrNull() ?: 0,
-                if (now != null && tg == now.tg.toString()) now.name else "", false) else null)
+                if (now != null && tg == now.tg.toString()) now.name else "", false) else null, rxOnly)
         }, enabled = name.isNotBlank() && rxMhz != null && offMhz != null && (!dmr || dmrReady)) { Text("Done") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

@@ -43,6 +43,13 @@ class ChannelPlanTest {
         p.edit(0, 1, "X", 446.8, -5.0, "").getOrThrow(); assertNull(p.changes.single().note); assertFalse(p.changes.single().after.txDisabled)
     }
 
+    @Test fun editingKeepsAChannelReceiveOnlyWhenAsked() {
+        fun edited(rxOnly: Boolean, mhz: Double = 146.52) = ChannelPlan(snap).run { edit(0, 1, "X", mhz, 0.0, "", rxOnly = rxOnly).getOrThrow(); changes.single() }
+        assertTrue(edited(true).after.txDisabled); assertEquals(NOTE_RX_ONLY, edited(true).note)
+        assertFalse(edited(false).after.txDisabled); assertNull(edited(false).note)
+        assertTrue(edited(false, 162.55).after.txDisabled) // outside the ham bands it can't be turned off
+    }
+
     @Test fun replaceDeletes() {
         val p = ChannelPlan(snap)
         assertTrue(p.place(0, ni6bb, 0, 0, OldChannel.Delete).isSuccess)
