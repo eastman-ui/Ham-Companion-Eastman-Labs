@@ -21,25 +21,31 @@ the factory firmware, what needs open or community firmware, and what has really
 | 🟡 | Built and tested with a simulated radio, but not yet confirmed on the air. Try it with care and [report back](https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues) |
 | ❌ | Not possible, or not supported |
 
-| | UV-Pro<br>factory firmware | RT-950 Pro<br>factory firmware | RT-950 Pro<br>Ferrite | RT-950 Pro<br>Hiram | UV-5R Mini<br>factory firmware | UV-5R Mini<br>HRL firmware |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Read channels over Bluetooth | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
-| Write channels over Bluetooth | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
-| Backup and restore | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 |
-| Add and rename zones | ❌ | ❌ | 🟡 | 🟡 | ❌ | ❌ |
-| Tune the radio from the app | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ |
-| APRS by radio: receive | ✅ | ❌ | 🟡 | ✅ ¹ | ❌ | ✅ |
-| APRS by radio: send | ✅ | ❌ | 🟡 | ✅ ¹ | ❌ | 🟡 |
-| Automatic position beacon by radio | 🟡 | ❌ | 🟡 | 🟡 ¹ | ❌ | ❌ ² |
-| Winlink email by radio | 🟡 | ❌ | 🟡 | 🟡 ¹ | ❌ | 🟡 ³ |
-| Packet terminal (nodes and BBSes) | 🟡 | ❌ | ❌ | ❌ | ❌ | 🟡 ³ |
-| JS8 (HF text) | ❌ | ❌ | ❌ | 🟡 | ❌ | ❌ |
-| Airband channels (AM, receive only) | ❌ | ❌ | 🟡 | 🟡 | 🟡 | 🟡 |
-| Shortwave time signals (WWV) | ❌ | ❌ | 🟡 | 🟡 | ❌ | ❌ |
+| | UV-Pro<br>factory firmware | RT-950 Pro<br>factory firmware | RT-950 Pro<br>Ferrite | RT-950 Pro<br>Hiram | UV-5R Mini<br>factory firmware | UV-5R Mini<br>HRL firmware | DM-32UV<br>RadioFoundry | DM-32UV<br>factory or WaveX |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Connects by | Bluetooth | Bluetooth | Bluetooth | Bluetooth | Bluetooth | Bluetooth | Cable | Cable |
+| Read channels | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | 🟡 |
+| Write channels | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ❌ |
+| Restore a backup | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | 🟡 | ❌ |
+| Add and rename zones | ❌ | ❌ | 🟡 | 🟡 | ❌ | ❌ | ❌ | ❌ |
+| DMR channels and talkgroups | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ ⁴ | Read only 🟡 |
+| Tune the radio from the app | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| APRS by radio: receive | ✅ | ❌ | 🟡 | ✅ ¹ | ❌ | ✅ | ❌ | ❌ |
+| APRS by radio: send | ✅ | ❌ | 🟡 | ✅ ¹ | ❌ | 🟡 | ❌ | ❌ |
+| Automatic position beacon by radio | 🟡 | ❌ | 🟡 | 🟡 ¹ | ❌ | ❌ ² | ❌ | ❌ |
+| Winlink email by radio | 🟡 | ❌ | 🟡 | 🟡 ¹ | ❌ | 🟡 ³ | ❌ | ❌ |
+| Packet terminal (nodes and BBSes) | 🟡 | ❌ | ❌ | ❌ | ❌ | 🟡 ³ | ❌ | ❌ |
+| JS8 (HF text) | ❌ | ❌ | ❌ | 🟡 | ❌ | ❌ | ❌ | ❌ |
+| Airband channels (AM, receive only) | ❌ | ❌ | 🟡 | 🟡 | 🟡 | 🟡 | ❌ | ❌ |
+| Shortwave time signals (WWV) | ❌ | ❌ | 🟡 | 🟡 | ❌ | ❌ | ❌ | ❌ |
 
 ¹ Only on a Hiram build that includes APRS. Older Hiram builds left it out. See [Hiram](#hiram).<br>
 ² The app can't read the Mini's frequency, so it won't send on its own.<br>
-³ You set the frequency on the radio yourself.
+³ You set the frequency on the radio yourself.<br>
+⁴ Adding, editing and deleting were tried on a real radio, a DMR call on an added channel was not.
+
+A **(tr)uSDX** can also send JS8 and Winlink on HF over one USB cable. That's experimental: see [JS8](features.md#js8) and
+[Winlink on HF](features.md#winlink-on-hf-with-a-trusdx-experimental).
 
 Maps, repeater search, line of sight, the trip planner, callsign lookup, APRS by internet and Winlink by internet need no
 radio at all.
@@ -57,7 +63,7 @@ This is the simplest radio to use: channels, APRS, Winlink and packet all run on
 1. Pair the radio in Android's Bluetooth settings.
 2. Close the BTECH app, HTCommander and PocketPacket. The radio talks to one app at a time.
 3. On the radio, turn **KISS TNC off** and leave **Digital Mode off**. Reading and writing channels needs KISS TNC off.
-4. In the app: **Radio** tab → **UV-Pro** → **Read radio**.
+4. In the app: **Radio** tab → **UV-Pro** → **Read**.
 
 **Good to know**
 
@@ -72,7 +78,7 @@ This is the simplest radio to use: channels, APRS, Winlink and packet all run on
 
 ## Radtel RT-950 Pro
 
-The app works out which firmware the radio runs the first time you tap **Read radio**.
+The app works out which firmware the radio runs the first time you tap **Read**.
 
 ### Factory firmware
 
@@ -104,7 +110,7 @@ APRS and Winlink by radio, and receive-only airband and shortwave channels.
 2. For APRS, set **APRS mode (MENU 0 5 3) to On, not KISS**. In KISS mode the radio doesn't answer the app.
 3. Close Ferrite Console and Blue950. The radio talks to one app at a time.
 4. If you set a Bluetooth PIN, the app asks for it when reading. APRS can't use a radio with a PIN, so remove it for that.
-5. In the app: **Radio** tab → **RT-950 Pro** → **Read radio**.
+5. In the app: **Radio** tab → **RT-950 Pro** → **Read**.
 
 **Good to know**
 
@@ -143,7 +149,7 @@ This is the **Mini**, with Bluetooth. The classic UV-5R isn't supported.
 **What you get:** reading, writing, backup and restore over Bluetooth. No APRS, Winlink or packet.
 
 1. On the radio: **MENU → Wireless CPS → ON**. It turns off each time the radio restarts.
-2. In the app: **Radio** tab → **UV-5R Mini** → **Read radio**. The radio often shows up as "walkie-talkie".
+2. In the app: **Radio** tab → **UV-5R Mini** → **Read**. The radio often shows up as "walkie-talkie".
 3. After a write the radio may restart. Turn Wireless CPS on again before the next read or write.
 
 ### HRL firmware
@@ -177,10 +183,11 @@ Baofeng's firmware.
 
 The **DM-32UV** has no Bluetooth, so the app uses its programming cable. It reads all three firmwares below, and writes to RadioFoundry only.
 
-Reading and writing work on a real radio with RadioFoundry. So far the writes tried there are adding an FM channel and deleting it.
-Adding, editing and deleting DMR channels has been tried on a real radio, but not yet a DMR call on one the app added.
-**Reading Baofeng's firmware and WaveX is experimental: they haven't been tried on a real
-radio yet.**
+**Tried on a real radio with RadioFoundry:** reading, adding and deleting an FM channel, adding, editing and deleting DMR channels, and adding and
+deleting a talkgroup.
+
+**Not tried yet:** a DMR call on a channel the app added, moving or renaming channels, filling a zone, and restoring a backup. **Reading Baofeng's
+firmware and WaveX is experimental:** neither has been tried on a real radio.
 
 You need the two-pin programming cable, with a CH340 or FTDI chip, and a USB-C adapter for the phone. The radio's own USB-C socket
 only charges it.
@@ -198,6 +205,10 @@ The app works out which firmware the radio runs:
 | [WaveX](https://github.com/uv32-wavex/wavex-dm32) 1.4.1 or newer | Your zones, and the others the radio shows. First set **Settings > Scan & more > Cable** to **PC link** |
 
 ### Writing to RadioFoundry
+
+<p>
+  <img src="images/talkgroups.jpg" width="230" alt="A pretend DM-32UV with the Talkgroups button and a DMR channel">
+</p>
 
 You can add, edit, rename and delete channels in the zones the radio already has, then tap **Write**. A zone holds 80 channels.
 
@@ -221,7 +232,7 @@ Baofeng's channels or the factory calibration, and reads back every part it chan
 ### Presets and exports
 
 You can save FM and AM channels as a preset and add them to another radio. Digital channels show their settings but can't go in a
-preset. If a read fails, turn the radio off and on and try again. The radio log on the ⋮ menu shows what the radio answered.
+preset. If a read fails, turn the radio off and on and try again. The radio log on the **⋯** menu shows what the radio answered.
 
 You can also build a channel list on the phone and export:
 
@@ -245,7 +256,11 @@ With a USB receiver (RTL-SDR) you can also listen: see [Receiver](features.md#re
 
 ## More than one radio
 
-Give each radio a name, such as "Truck" or "Go bag", even if several are the same model. On the Radio page, tap the radio's name:
+Give each radio a name, such as "Truck" or "Go bag", even if several are the same model. On the Radio page, tap the radio's name to see them all:
+
+<p>
+  <img src="images/named-radios.jpg" width="230" alt="A list of eleven made-up radios, each with a pencil and a trash can">
+</p>
 
 - **Pick a radio** to use it. The app drops what it read from the last one, along with any changes you hadn't written, so channels can't go to the wrong radio.
 - **+ Add a radio** asks for its kind and a name. The first time you tap **Read**, choose its Bluetooth device.

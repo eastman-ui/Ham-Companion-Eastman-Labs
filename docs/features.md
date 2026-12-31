@@ -2,7 +2,7 @@
 
 A tour of the app, tab by tab. There are five tabs along the bottom, and the switch at the top of a tab changes between its pages. **Settings** is the gear at the top right.
 
-Most pictures use Denver as the location and made-up callsigns for people. For what works with your radio, see [Radios and firmware](radios.md).
+Most pictures use the Eastman Labs theme, Denver as the location and made-up callsigns for people. For what works with your radio, see [Radios and firmware](radios.md).
 
 | Tab | Pages |
 |---|---|
@@ -17,16 +17,15 @@ Most pictures use Denver as the location and made-up callsigns for people. For w
 
 <p>
   <img src="images/map.jpg" width="230" alt="Map of Denver with repeaters, Winlink gateways, DMR and packet stations">
-  <img src="images/map-filters.jpg" width="230" alt="Filter menu with station types, bands and map layers">
-  <img src="images/search-1-of-8.jpg" width="230" alt="Search for a callsign, showing 1 of 8 matches and the station details">
-  <img src="images/airport.jpg" width="230" alt="Centennial Airport on the map with its ATIS, tower and ground frequencies">
+  <img src="images/map-filters.jpg" width="230" alt="Filter menu with favorites, station types, bands, repeater modes and map layers">
+  <img src="images/search-1-of-8.jpg" width="230" alt="Search for a callsign, showing the repeater it found, marked as a favorite">
+  <img src="images/dmr.jpg" width="230" alt="A DMR repeater with its color code, BrandMeister status and talkgroup">
+  <img src="images/airport.jpg" width="230" alt="Centennial Airport on the map with its newest weather">
   <img src="images/weather-radar.jpg" width="230" alt="Weather radar drawn over the map">
-  <img src="images/aircraft.jpg" width="230" alt="Live aircraft around Atlanta, with one plane's details">
-  <img src="images/aircraft-rate.jpg" width="230" alt="Choosing how often aircraft update, with how long each choice lasts">
+  <img src="images/aircraft.jpg" width="230" alt="Live aircraft over Denver, with one plane's details">
   <img src="images/ships.jpg" width="230" alt="Made-up ships in San Francisco Bay, with one ship's details">
   <img src="images/sondehub.jpg" width="230" alt="A real weather balloon from SondeHub, with its weather and the dashed line to where it should land">
   <img src="images/drones.jpg" width="230" alt="Two made-up drones over Denver with their paths, and one drone's height, speed, distance and pilot">
-  <img src="images/balloons.jpg" width="230" alt="A made-up weather balloon and its path over the ocean, with its details">
 </p>
 
 Shows repeaters, GMRS, DMR, Winlink gateways, packet BBSes and nodes, APRS stations and airports. Tap one for its
@@ -87,8 +86,9 @@ These are estimates from ground heights. They don't know about trees or building
 ## Trip
 
 <p>
-  <img src="images/trip.jpg" width="230" alt="Trip to Grand Junction with bands and distance from the route">
-  <img src="images/trip-on-map.jpg" width="230" alt="The route on the map with repeaters along it">
+  <img src="images/trip.jpg" width="230" alt="Trip to Grand Junction by way of Moab, with two numbered stops and what to look for">
+  <img src="images/trip-stations.jpg" width="230" alt="Choosing how far to look and up to 300 stations, with DMR repeaters in the list">
+  <img src="images/trip-on-map.jpg" width="230" alt="The route on the map with its stops and the stations along it">
 </p>
 
 Enter where you're going. The app finds the route, then lists stations along it in driving order. Choose what to look for: FM,
@@ -108,15 +108,17 @@ then pick the next and fill that.
 ## APRS
 
 <p>
-  <img src="images/aprs.jpg" width="230" alt="Stations heard on APRS">
+  <img src="images/aprs.jpg" width="230" alt="Stations heard on APRS, with buttons for a message, weather and a beacon">
+  <img src="images/weather.jpg" width="230" alt="Asking for a forecast by APRS">
+  <img src="images/airport-report.jpg" width="230" alt="The newest weather report from Denver International in plain words">
   <img src="images/aprs-send.jpg" width="230" alt="Sending an APRS message, with quick fills">
   <img src="images/aprs-settings.jpg" width="230" alt="APRS settings: callsign, SSID and listening area">
 </p>
 
 - **Listen** by radio, internet or both. A station heard both ways shows once.
-- **Messages:** an inbox, replies, and a mark when the other station confirms it got yours.
-- **Beacon:** send your position once, or automatically.
-- **Weather requests:** tap **Weather** on the APRS page and ask WXBOT, WXYO or WXNOW. Replies are spelled out in plain words.
+- **Messages:** tap **Message** to write one. There's an inbox, replies, and a mark when the other station confirms it got yours.
+- **Beacon:** tap it to send your position once, or automatically.
+- **Weather requests:** tap **Weather** on the APRS page and choose who to ask: WXBOT, WXYO, WXNOW or MPAD. The page says what each one is for. It sends only when you tap **Transmit** or **Send**. Replies are spelled out in plain words.
 - **Airport weather:** tap **Weather**, then **Airport report**, then pick one of the nearest or type a code, such as KLAX or EGLL. You get the airport's newest report (METAR) in plain
   words, over the internet. It works worldwide, needs no callsign and transmits nothing. An airport on the map has a **Weather** button too. A METAR
   that arrives as an APRS message, such as from MPAD, is also spelled out. **View original** shows it as sent. Not for flight planning.
@@ -180,6 +182,10 @@ firmware.
 
 ## JS8
 
+<p>
+  <img src="images/js8.jpg" width="230" alt="JS8 page with the ways to listen">
+</p>
+
 **Messages → JS8.** Short typed messages over very weak signals, mostly on HF.
 
 > **Experimental: not tried on the air yet.** So far it has only run with simulated signals.
@@ -213,16 +219,17 @@ and call CQ.
 <p>
   <img src="images/radio-channels.jpg" width="230" alt="Channels read from a radio, in groups">
   <img src="images/add-channels.jpg" width="230" alt="Adding nearby channels by type, band and distance">
+  <img src="images/talkgroups.jpg" width="230" alt="A pretend DM-32UV with the Talkgroups button and a DMR channel">
 </p>
 
-1. **Read radio.** A backup is saved.
+1. Tap **Read**. A backup is saved.
 2. **Add channels:** from the map, by typing them in, or with **+ Add channels**: stations **Nearby**, **My presets** (saved or imported), or ready-made **Channel sets**.
 3. Tap a channel, then tap the slot it should go in. If the slot is taken, you choose to replace or move what's there.
 4. **Review & write.** The app lists every change, saves a backup, writes, reads back and compares.
 
 <p>
   <img src="images/channel-sets.jpg" width="230" alt="Ready-made channel sets">
-  <img src="images/named-radios.jpg" width="230" alt="Choosing between saved radios by name, two of them the same model">
+  <img src="images/named-radios.jpg" width="230" alt="A list of eleven made-up radios, each with a pencil and a trash can">
 </p>
 
 **Ready-made sets:** ham calling, NOAA weather, MURS, FRS/GMRS, marine, public safety interop, WWV time signals and airband.
@@ -231,7 +238,15 @@ and call CQ.
 saved together go back into separate groups, starting at the one you have open. You can also
 import a CSV. DMR, YSF and NXDN channels are left out, and the app tells you which.
 
-**Also here:** rename and delete groups, tune the radio, backups, a radio log, and exports for the UV-Pro and DM-32UV. The DM-32UV's channels can be read over its programming cable, and written on RadioFoundry firmware.
+**Several radios:** tap the radio's name to pick another one, add one, or rename or forget any of them.
+
+**DM-32UV:** its channels are read over the programming cable, and written on [RadioFoundry firmware](radios.md#writing-to-radiofoundry), FM and DMR. A DMR repeater adds
+one channel for each talkgroup. **Talkgroups** shows what uses each one, and deletes those nothing uses.
+
+**Receive only:** a switch in the channel window keeps a channel from transmitting.
+
+**Also here:** rename and delete groups or zones, tune the radio, backups, a radio log, and exports for the UV-Pro and DM-32UV. What works depends on
+the radio: see [At a glance](radios.md#at-a-glance).
 
 **My repeaters** (in **Settings**): add repeaters the public lists are missing. Type them in, scan a photo or screenshot, or import a CHIRP CSV. Drop
 a pin on the map to set the location.
@@ -242,6 +257,7 @@ a pin on the map to set the location.
   <img src="images/listen.jpg" width="230" alt="Receiver page with a button for each thing to listen to">
   <img src="images/sdr.jpg" width="230" alt="Receiver page tuned to a weather channel, with signals in the picture (simulated receiver)">
   <img src="images/ft8.jpg" width="230" alt="FT8 stations heard, with their distance and signal strength (simulated receiver, example callsigns)">
+  <img src="images/sstv.jpg" width="230" alt="An SSTV picture being drawn (simulated receiver, made-up picture)">
   <img src="images/ft8-map.jpg" width="230" alt="FT8 stations on a map, with lines from your location (simulated receiver, example callsigns)">
 </p>
 
@@ -282,6 +298,10 @@ Opening another page in Ham Companion stops listening, because only one of them 
 have buttons on the page before you connect, and [APRS stations](#aprs) from **Messages → APRS**.
 
 ## Satellites (experimental)
+
+<p>
+  <img src="images/satellites.jpg" width="230" alt="Satellites coming over Denver, with when and how high">
+</p>
 
 Shows when ham satellites that use FM, and the space station, come over in the next 24 hours: when they rise, which way they go, and how high they
 get. Passes that stay below 10° are left out. Tap one for its path over the sky and its frequencies.
@@ -324,6 +344,7 @@ pick the mode, and add the signal reports you sent and received (5-5, 599 or -12
 <p>
   <img src="images/contact-log.jpg" width="230" alt="Contact log">
   <img src="images/contact-map.jpg" width="230" alt="Contacts on a map, with lines and the farthest one">
+  <img src="images/park-summit.jpg" width="230" alt="Logging a contact with signal reports and a park number">
 </p>
 
 Everyone you've logged, newest first. Tap one to change it. Export the log from **⋯** as ADIF, the format most logging programs read, or as a CSV.

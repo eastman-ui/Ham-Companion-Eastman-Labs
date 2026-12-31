@@ -2,30 +2,57 @@
 
 <h1 align="center">Ham Companion</h1>
 
-<p align="center">An Android app for US hams: find repeaters, program your radio over Bluetooth, and use APRS, Winlink and packet from your phone.</p>
+<p align="center">An Android app for US hams: find repeaters, program your radio by Bluetooth or cable, and use APRS, Winlink and packet from your phone.</p>
 
 <p align="center">
-  <b>Works with:</b> BTECH UV-Pro · Baofeng UV-5R Mini, on factory or HRL (WABI) firmware · Radtel RT-950 Pro, on factory, Ferrite or Hiram firmware
+  <b>Works with:</b> BTECH UV-Pro · Baofeng UV-5R Mini, on factory or HRL (WABI) firmware · Radtel RT-950 Pro, on factory, Ferrite or Hiram firmware · Baofeng DM-32UV, on RadioFoundry firmware (other firmware is read only)
 </p>
 
-<p align="center"><img src="docs/images/hero.jpg" width="820" alt="Four screens: map, line of sight, radio channels and APRS"></p>
+<p align="center"><img src="docs/images/hero.jpg" width="820" alt="Four screens: map, a trip with stops, radio channels and APRS"></p>
 
 ## What it does
 
-- **Map:** repeaters, GMRS, DMR, Winlink gateways, packet nodes and airports near you, with filters, line of sight,
-  coverage, a 3D view, weather radar, live aircraft and weather balloons, ships heard with an SDR receiver (experimental), nearby drones heard with the phone itself (experimental) and offline maps, including topo maps from the free T.REX Map Server.
-- **Your own repeaters:** add ones the public lists are missing, in **Settings → My repeaters**. Take a photo of a listing, use a
-  screenshot, type it in, or import a CSV or JSON list. They show on the map with the rest.
-- **Radio programming:** read your radio over Bluetooth, add channels from the map, and write them back. Every write is
-  backed up first and checked afterwards.
-- **APRS:** stations heard, messages, beacons and weather requests, by radio or internet. Airport weather in plain words.
-- **Winlink email:** by radio through a nearby gateway, or by internet. On HF with a (tr)uSDX on one USB cable, with the modem built in (experimental, not tried with a real radio yet).
+### Map and planning
+
+- **Map:** repeaters, GMRS, DMR, Winlink gateways, packet nodes and airports near you. Filter them, search, and star your favorites.
+- **Digital repeaters:** see which ones do Fusion, D-STAR, P25, NXDN or M17, and the color code and talkgroups on DMR.
+- **Will it reach?** Line of sight, coverage and a 3D view of the ground between you and a station.
+- **Trips:** plan a route with several stops, find up to 300 stations along it, and send them to your radio.
+- **Weather:** radar, airport reports in plain words, and weather balloons.
+- **Live aircraft,** plus drones heard with the phone itself (experimental).
+- **Offline maps,** including topo maps from the free T.REX Map Server.
+- **Your own repeaters:** add ones the public lists are missing from a photo, a screenshot, a CSV or JSON list, or by typing them in.
+
+### Your radios
+
+- **Programming:** read your radio, add channels from the map, and write them back. Every write is backed up first and checked afterwards.
+- **DMR on the DM-32UV** (RadioFoundry firmware): one channel for each talkgroup, and a list of the radio's talkgroups.
+- **Several radios:** give each one a name, even if they're the same model.
+- **Ready-made channel sets, presets and CSV import.**
+
+### Messages
+
+- **APRS:** stations heard, messages, beacons and weather requests, by radio or internet.
+- **Winlink email:** by radio through a nearby gateway, or by internet. On HF with a (tr)uSDX on one USB cable, with the modem built in (experimental).
 - **Packet terminal:** connect to nodes and BBSes.
-- **JS8 (experimental):** read and send JS8 messages with the phone's microphone or a radio's USB sound, or a (tr)uSDX on one USB cable, with no interface box, or run Hiram's JS8 screen from the phone.
-- **SDR receiver:** listen with an RTL-SDR USB receiver, plugged in or on your network, and hear APRS and aircraft (1090 MHz) straight from the air. Tested with a NooElec receiver. **Experimental, not tried with a real receiver yet:** FT8, SSTV pictures, aircraft on 978 MHz, ships, weather balloons, and receivers on the network.
-- **Satellites (experimental):** when FM satellites and the space station come over, with a receiver that stays tuned as they move, and channels for your radio. **Not tried with a real satellite yet.**
-- **Trips, callsign lookup, contact log with a map and ADIF export, HF conditions and ATAK sharing.**
-- **Move to a new phone:** your settings, contacts, presets and own repeaters in one file.
+- **JS8 (experimental):** with the phone's microphone, a radio's USB sound, or a (tr)uSDX on one USB cable. No interface box needed. It also runs Hiram's JS8 screen from the phone.
+
+### Listening and logging
+
+- **SDR receiver:** listen with an RTL-SDR USB receiver, and hear APRS and aircraft (1090 MHz) straight from the air. Tested with a NooElec receiver.
+- **More with the receiver (experimental):** FT8, SSTV pictures, aircraft on 978 MHz, ships, weather balloons, and receivers on your network.
+- **Satellites (experimental):** when FM satellites and the space station come over, with a receiver that stays tuned as they move.
+- **Contact log:** with a map, signal reports, park and summit numbers, and ADIF export. Callsign lookup works offline.
+- **HF conditions, ATAK sharing,** and one file to **move to a new phone.**
+
+**Experimental** means it has only run with simulated radios or signals. Nobody has confirmed it with the real thing yet.
+
+<p align="center">
+  <img src="docs/images/dmr.jpg" width="200" alt="A DMR repeater with its color code, BrandMeister status and talkgroup">
+  <img src="docs/images/airport-report.jpg" width="200" alt="The newest weather report from Denver International in plain words">
+  <img src="docs/images/listen.jpg" width="200" alt="Receiver page with a button for each thing to listen to">
+  <img src="docs/images/contact-map.jpg" width="200" alt="Contacts on a map, with lines and the farthest one">
+</p>
 
 See every feature, with pictures, in the **[feature guide](docs/features.md)**.
 
@@ -34,13 +61,16 @@ See every feature, with pictures, in the **[feature guide](docs/features.md)**.
 
 ## Which radios work
 
-| Radio | Factory firmware gives you | Other firmware adds |
-| --- | --- | --- |
-| **BTECH UV-Pro** | Channels, tuning, APRS, Winlink, packet | None needed |
-| **Radtel RT-950 Pro** | Channels only (tested on v0.29) | [Ferrite](https://ferritefw.dev/): zones, tuning, APRS, Winlink, airband. [Hiram](https://github.com/RAD950-Mode/hiram): the same plus JS8 (APRS and Winlink need a build with APRS) |
-| **Baofeng UV-5R Mini** | Channels only | [HRL (WABI) firmware](https://bubsgarage.github.io/hrl-firmware/): APRS, packet, Winlink |
-| **Baofeng DM-32UV** | Read channels and zones over the programming cable, write FM and DMR channels on RadioFoundry firmware, and export a file. It has no Bluetooth | |
-| **No radio** | Map, trips, lookup, APRS and Winlink by internet | |
+| Radio | Connects by | Factory firmware gives you | Other firmware adds |
+| --- | --- | --- | --- |
+| **BTECH UV-Pro** | Bluetooth | Channels, tuning, APRS, Winlink, packet | None needed |
+| **Radtel RT-950 Pro** | Bluetooth | Channels only (tested on v0.29) | [Ferrite](https://ferritefw.dev/): zones, tuning, APRS, Winlink, airband. [Hiram](https://github.com/RAD950-Mode/hiram): the same plus JS8 (APRS and Winlink need a build with APRS) |
+| **Baofeng UV-5R Mini** | Bluetooth | Channels only | [HRL (WABI)](https://bubsgarage.github.io/hrl-firmware/): APRS, packet, Winlink |
+| **Baofeng DM-32UV** | Programming cable | Reading channels and zones only (not tried on a real radio yet) | [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry): writing FM and DMR channels, and talkgroups. [WaveX](https://github.com/uv32-wavex/wavex-dm32): reading only (not tried yet) |
+| **(tr)uSDX** | USB cable | JS8 and Winlink on HF (experimental) | It needs firmware with audio over USB |
+| **No radio** | | Map, trips, lookup, APRS and Winlink by internet | |
+
+The app also exports channel files for the UV-Pro, the DM-32UV and RadioFoundry.
 
 Some of these haven't been confirmed on the air yet. The **[radio and firmware guide](docs/radios.md)** says which, and
 covers the firmware versions, setup steps and limits for each radio.
@@ -78,7 +108,7 @@ the phone. Android asks you to allow installs from that source.
 
 1. **Set your callsign:** **Settings → APRS**. Until you do, the app won't send anything on APRS or Winlink.
 2. **Allow location** if you want stations near you. Without it, the map still works: search for a place or station.
-3. **Connect a radio:** open the **Radio** tab, pick your radio and tap **Read radio**. First check the
+3. **Connect a radio:** open the **Radio** tab, tap **Add radio**, choose your model, then tap **Read**. First check the
    [setup steps for your radio](docs/radios.md).
 
 ## Good to know
@@ -94,6 +124,7 @@ the phone. Android asks you to allow installs from that source.
 ### Known limits
 
 - Winlink by radio, connected packet sessions and JS8 (listening and sending) haven't been confirmed on the air.
+- On the DM-32UV, nobody has tried a DMR call on a channel the app added, or restoring a backup.
 - WXNOW weather replies need a position beacon from you first.
 
 ## What the app connects to
