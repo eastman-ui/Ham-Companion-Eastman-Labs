@@ -18,7 +18,7 @@ import java.io.IOException
 
 /** Channels in one zone on Baofeng's firmware. The others hold more. */
 const val DM32_ZONE_MAX = 64
-const val DM32_READ_ONLY = "Experimental. The app can read this radio but can't write to it yet."
+const val DM32_READ_ONLY = "The app can read this radio but can't write to it yet."
 
 // Baofeng's firmware: numbered blocks of 4 KB.
 internal const val CHANNELS = 0x12
@@ -27,6 +27,8 @@ internal const val CONTACTS = 0x44
 internal const val ZONES = 0x5C
 
 // RadioFoundry: addresses as sent over the cable.
+/** On the DM-32UV its list starts here. The other OPEN_ places count from it. Below is Baofeng's, which RadioFoundry leaves alone. */
+internal const val OPEN_START = 0x700000
 internal const val OPEN_BANK = 0x1C10
 internal const val OPEN_BANK_1 = 0x3780
 internal const val OPEN_BANKS = 0x9B1B0
@@ -37,6 +39,8 @@ internal const val OPEN_CONTACTS = 0xA7620
 // WaveX: the sizes of what it answers with.
 internal const val WAVEX_ZONE = 22
 internal const val WAVEX_RECORD = 40
+
+private val PLAUSIBLE = 18_000_000L..1_300_000_000L
 
 internal fun u(b: Byte) = b.toInt() and 0xFF
 private fun u16(b: ByteArray, at: Int) = u(b[at]) or (u(b[at + 1]) shl 8)
@@ -158,6 +162,13 @@ internal class Dm32Image(private val firmware: Dm32Firmware, private val parts: 
         (0 until 128).filter { u(b[it / 8]) shr (it % 8) and 1 == 1 }.map { bank * 128 + it + 1 to b.copyOfRange(16 + it * 56, 72 + it * 56) }
     }
 
+    /** How many records look like channels, and how many don't. Erased ones are neither. */
+    private fun evidence(): Pair<Int, Int> = records().filterNot { (_, r) -> r.all { it == 0xFF.toByte() } }
+        .partition { (_, r) -> hz(r, 0x10) in PLAUSIBLE && text(r, 0, 16).let { t -> t.isNotEmpty() && t.none(Char::isISOControl) } }.let { (good, bad) -> good.size to bad.size }
+
+    /** Whether RadioFoundry has channels here, by its own rule: at least four good records for each bad one. */
+    fun hasChannels(): Boolean = evidence().let { (good, bad) -> good > 0 && bad * 4 <= good }
+
     /** The number of the talkgroup or person channel [n] calls, 0 for none. */
     private fun contactOf(n: Int, r: ByteArray): Int = if (foundry) u16(r, 0x2E) else {
         val b = block(TX_CONTACTS + (n - 1) / 2047); val at = (n - 1) % 2047 * 2
@@ -200,16 +211,15 @@ internal class Dm32Image(private val firmware: Dm32Firmware, private val parts: 
             val byNumber = records().map { (n, r) ->
                 val contact = if (isDigital(r)) contactName(contactOf(n, r)) else null
                 if (foundry) foundryChannel(n, r, contact) else factoryChannel(n, r, contact)
-            }.filterNot { it.isEmpty }.associateBy { it.number }
+            }.filterNot { it.rxHz == 0L }.associateBy { it.number }
             val zones = zones().map { (i, name, list) -> RadioGroup(i, name, list.mapNotNull(byNumber::get)) }
             val used = zones.flatMap { z -> z.channels.map { (it as Dm32Channel).number } }.toSet()
             val rest = byNumber.values.filter { it.number !in used }
             if (rest.isEmpty()) zones else zones + RadioGroup(FE_NO_ZONE, "No zone", rest)
         }
         // Asking for the wrong place would give bytes that look like nothing at all.
-        val all = groups.flatMap { it.channels }
-        if (all.isNotEmpty() && all.none { it.rxHz in 18_000_000L..1_300_000_000L && it.nameText.isNotEmpty() && it.nameText.all { c -> c.code in 32..126 } })
-            throw RadioError("What the radio sent doesn't look like channels, so the app isn't showing it. The radio log has the details.")
+        val nonsense = if (firmware == Dm32Firmware.WaveX) groups.flatMap { it.channels }.let { all -> all.isNotEmpty() && all.none { it.rxHz in PLAUSIBLE } } else evidence().let { (good, bad) -> good == 0 && bad > 0 }
+        if (nonsense) throw RadioError("What the radio sent doesn't look like channels, so the app isn't showing it. The radio log has the details.")
         return groups.ifEmpty { listOf(RadioGroup(FE_NO_ZONE, "No zone", emptyList())) }
     }
 
@@ -230,5 +240,5 @@ internal class Dm32Image(private val firmware: Dm32Firmware, private val parts: 
 
 internal fun dm32Snapshot(address: String, firmware: String, image: Dm32Image, readAt: Long) = RadioSnapshot(
     address = address, firmware = firmware, groups = image.groups(), startGroup = 0, txBands = emptyList(),
-    readAt = readAt, writable = false, notes = listOf(DM32_READ_ONLY), model = RadioModel.Dm32, image = image.pack(),
+    readAt = readAt, writable = false, notes = listOf(if (firmware.startsWith("RadioFoundry")) DM32_READ_ONLY else "Experimental: not tried on a real radio with this firmware. $DM32_READ_ONLY"), model = RadioModel.Dm32, image = image.pack(),
 )

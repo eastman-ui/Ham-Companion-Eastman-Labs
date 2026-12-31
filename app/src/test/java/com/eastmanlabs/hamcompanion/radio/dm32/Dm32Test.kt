@@ -69,13 +69,14 @@ private class Factory(val flash: ByteArray, val status: ByteArray = byteArrayOf(
     }
 }
 
-private class Foundry(val flash: ByteArray) : (ByteArray) -> ByteArray {
+/** RadioFoundry, which keeps its own [flash] from 0x700000 and leaves what Baofeng's firmware had ([before]) at the bottom. */
+private class Foundry(val flash: ByteArray, val before: ByteArray = ff(0xC9000)) : (ByteArray) -> ByteArray {
     override fun invoke(q: ByteArray): ByteArray {
-        if (q.size != 8 || q[0] != 'R'.code.toByte()) return "-".toByteArray()
+        if (q.size != 8 || q[0] != 'R'.code.toByte()) return ByteArray(0)
         val a = (2..5).fold(0) { v, i -> (v shl 8) or u(q[i]) }; val n = (u(q[6]) shl 8) or u(q[7])
         val b = when (u(q[1])) {
             9 -> ByteArray(46).put(0, 3, 0, 0, 0, 4).put(8, "0.9.2").put(24, "20261220120000")
-            1 -> flash.copyOfRange(a, a + minOf(n, 2_045))
+            1 -> minOf(n, 2_045).let { if (a >= 0x700000) flash.copyOfRange(a - 0x700000, a - 0x700000 + it) else before.copyOfRange(a, a + it) }
             else -> return "-".toByteArray()
         }
         return byteArrayOf('R'.code.toByte(), (b.size shr 8).toByte(), b.size.toByte()) + b
@@ -198,8 +199,19 @@ class Dm32Test {
         with(s.ch(0, 0)) { assertEquals(258, number); assertEquals(433_000_000L, rxHz); assertEquals("DMR · CC 7 · TS 2 · Parrot", digitalText) }
         with(s.ch(0, 1)) { assertEquals("88.5", toneText); assertEquals(ChannelSound.Fm, sound); assertEquals(145_200_000L, rxHz) }
         with(s.ch(1, 0)) { assertTrue(txDisabled); assertEquals("D023I", rxToneText); assertEquals(ChannelSound.NarrowFm, sound) }
-        // Only reads after the question it refused: no control request, which can change the radio, and no write.
-        assertTrue(radio.asked.drop(1).all { it.size == 8 && it[0] == 'R'.code.toByte() && u(it[1]) in setOf(1, 9) })
+        // Only reads after the two questions it ignored: no control request, which can change the radio, and no write.
+        assertTrue(radio.asked.drop(2).all { it.size == 8 && it[0] == 'R'.code.toByte() && u(it[1]) in setOf(1, 9) })
+    }
+
+    @Test fun aNewRadioFoundryShowsWhatBaofengsFirmwareLeft() {
+        // Its own place is erased, or still full of something else.
+        for (own in listOf(ff(0xB0000), ByteArray(0xB0000) { (it * 7 + it / 256).toByte() })) {
+            val s = read(FakeRadio(answer = Foundry(own, factoryFlash())))
+            assertEquals("RadioFoundry 0.9.2, with the channels Baofeng's firmware left", s.firmware)
+            assertEquals(listOf("WEATHER", "REPEATER", "TALK"), s.groups[0].channels.map { it.nameText })
+            assertEquals("DMR · CC 3 · TS 2 · Colorado", s.ch(0, 2).digitalText)
+        }
+        assertTrue("no channel list" in problem(FakeRadio(answer = Foundry(ff(0xB0000)))))
     }
 
     private fun zone(kind: Int, flags: Int, count: Int, name: String) = ByteArray(22).put(0, kind, flags, count, 0).put(4, name)
@@ -228,7 +240,7 @@ class Dm32Test {
 
     @Test fun aSilentRadioSaysWhatToCheck() {
         val r = FakeRadio { ByteArray(0) }
-        assertEquals(DM32_NO_ANSWER, problem(r)); assertTrue("${r.clock}", r.clock < 15_000)
+        assertEquals(DM32_NO_ANSWER, problem(r)); assertTrue("${r.clock}", r.clock < 20_000)
     }
 
     @Test fun backupsHoldEveryFirmware() {

@@ -65,7 +65,7 @@ internal class Dm32Session(private val line: Dm32Line, private val note: (String
         }
     }
 
-    /** Baofeng's firmware answers its own question, RadioFoundry refuses it, and WaveX only hears its own. */
+    /** Baofeng's firmware answers its own question, and WaveX only hears its own. RadioFoundry refuses Baofeng's or, in newer versions, ignores it. */
     private suspend fun whichFirmware(): Dm32Firmware {
         repeat(3) {
             pause(500); line.clear(); line.send("PSEARCH".toByteArray())
@@ -79,11 +79,10 @@ internal class Dm32Session(private val line: Dm32Line, private val note: (String
             line.clear()
             wavexVersion = wavexAsk('I', byteArrayOf(), 1_000)?.let { String(it, Charsets.US_ASCII).takeWhile { c -> c.code in 32..126 }.trim() }
             if (wavexVersion?.startsWith("WAVEX DM-32") == true) return Dm32Firmware.WaveX
+            line.clear(); line.send(ask(9, 0, INFO))
+            if (line.take(3, 1_000).firstOrNull() == 'R'.code.toByte()) { line.clear(); return Dm32Firmware.RadioFoundry }
         }
-        line.clear(); line.send(ask(9, 0, INFO))
-        if (line.take(3, 1_000).firstOrNull() != 'R'.code.toByte()) throw RadioError(DM32_NO_ANSWER)
-        line.clear()
-        return Dm32Firmware.RadioFoundry
+        throw RadioError(DM32_NO_ANSWER)
     }
 
     // ---- Baofeng's firmware
@@ -105,6 +104,11 @@ internal class Dm32Session(private val line: Dm32Line, private val note: (String
         val first = if (range.size >= 8) int32(range, 0) else 0x1000
         val last = if (range.size >= 8) int32(range, 4) else 0xC8FFF
         if (first and 0xFFF != 0 || first < 0 || last !in first..0xFFFFFF || last - first > 0x200000) throw RadioError("The radio's memory isn't laid out the way the app expects (%x to %x). Nothing was read.".format(first, last))
+        return "Baofeng $firmware".trim() to baofengChannels(progress, first, last, ::mem)
+    }
+
+    /** Baofeng's channels, read with [mem] (address and size) from the pages between [first] and [last]. */
+    private suspend fun baofengChannels(progress: (String) -> Unit, first: Int, last: Int, mem: suspend (Int, Int) -> ByteArray): Dm32Image {
         val pages = (first..last step PAGE).toList()
         val at = mutableMapOf<Int, Int>()
         pages.forEachIndexed { i, a ->
@@ -126,7 +130,7 @@ internal class Dm32Session(private val line: Dm32Line, private val note: (String
         block(TX_CONTACTS); if (factoryCount(head) > 2047) block(TX_CONTACTS + 1)
         val talk = Dm32Image(Dm32Firmware.Baofeng, parts).contactsUsed()
         talk.map { CONTACTS + (it - 1) / 170 }.distinct().forEach { block(it) }
-        return "Baofeng $firmware".trim() to Dm32Image(Dm32Firmware.Baofeng, parts)
+        return Dm32Image(Dm32Firmware.Baofeng, parts)
     }
 
     /** One of the radio's facts about itself, or nothing if it didn't say. */
@@ -150,12 +154,17 @@ internal class Dm32Session(private val line: Dm32Line, private val note: (String
         if (int32(info, 0) != 3) throw RadioError("The radio's firmware isn't one the app knows. It answered as version ${int32(info, 0)}.")
         val version = String(info, 8, 16, Charsets.US_ASCII).takeWhile { it.code in 33..126 }
         val parts = sortedMapOf<Int, ByteArray>()
-        suspend fun part(address: Int, n: Int) { parts[address] = open(1, address, n) }
+        suspend fun part(address: Int, n: Int) { parts[address] = open(1, OPEN_START + address, n) }
         progress("Reading channels…")
         part(OPEN_BANK_1, OPEN_BANK)
         for (bank in 1..7) {
             val a = OPEN_BANKS + (bank - 1) * OPEN_BANK
-            if (open(1, a, 16).any { it != 0.toByte() }) { progress("Reading channels ${bank * 128 + 1}–${bank * 128 + 128}…"); part(a, OPEN_BANK) }
+            if (open(1, OPEN_START + a, 16).any { it != 0.toByte() }) { progress("Reading channels ${bank * 128 + 1}–${bank * 128 + 128}…"); part(a, OPEN_BANK) }
+        }
+        // Until RadioFoundry gets channels, whatever Baofeng's firmware kept there is still in their place. Baofeng's channels are further down, untouched.
+        if (!Dm32Image(Dm32Firmware.RadioFoundry, parts).hasChannels()) {
+            note("RadioFoundry has no channels of its own here")
+            return "RadioFoundry $version, with the channels Baofeng's firmware left" to baofengChannels(progress, 0x1000, 0xC8FFF) { a, n -> open(1, a, n) }
         }
         progress("Reading zones…")
         part(OPEN_ZONES, OPEN_ZONES_SIZE)

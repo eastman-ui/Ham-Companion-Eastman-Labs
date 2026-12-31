@@ -365,7 +365,7 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         snap?.let { "read " + SimpleDateFormat("h:mm a", Locale.US).format(Date(it.readAt)) } ?: "not read yet",
         "nothing is transmitted".takeIf { isRt || isMini || isDm },
         "Wireless CPS or Bluetooth on".takeIf { isMini && snap == null },
-        "programming cable · experimental".takeIf { isDm && snap == null },
+        "programming cable".takeIf { isDm && snap == null },
     ).joinToString(" · ")
     Text(line, color = HamColors.Secondary, fontSize = 12.sp)
     snap?.notes?.forEach { Text(it, color = HamColors.Amber, fontSize = 12.sp) }
@@ -430,7 +430,7 @@ private fun AddRadioDialog(saved: SavedRadios, onAdd: (RadioModel, String) -> Un
                 OutlinedTextField(typed, { typed = it.filterNot(Char::isISOControl).take(com.eastmanlabs.hamcompanion.radio.RADIO_NAME_MAX) }, label = { Text("Name, such as Truck") }, placeholder = { Text(suggested) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                 Text(if (saved.all().any { it.name.equals(typed.trim(), ignoreCase = true) }) "Another radio has this name."
-                    else if (model == RadioModel.Dm32) "Experimental. Uses the programming cable with a USB-C adapter, and only reads for now." else "The first time you tap Read, the app asks which Bluetooth device it is.",
+                    else if (model == RadioModel.Dm32) "Uses the programming cable with a USB-C adapter. The app only reads this radio for now." else "The first time you tap Read, the app asks which Bluetooth device it is.",
                     color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
         },
