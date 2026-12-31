@@ -4,7 +4,11 @@ import com.eastmanlabs.hamcompanion.export.Channel
 import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
 import com.eastmanlabs.hamcompanion.radio.RadioChannel
 import com.eastmanlabs.hamcompanion.radio.RadioModel
+import com.eastmanlabs.hamcompanion.station.DmrTarget
 import com.eastmanlabs.hamcompanion.station.StationKind
+import com.eastmanlabs.hamcompanion.station.dmrNote
+import com.eastmanlabs.hamcompanion.station.dmrTarget
+import com.eastmanlabs.hamcompanion.station.hasOddOffset
 import com.eastmanlabs.hamcompanion.station.gmrsCanSend
 import com.eastmanlabs.hamcompanion.station.gmrsHalfWatt
 import com.eastmanlabs.hamcompanion.station.gmrsTxAsked
@@ -22,6 +26,10 @@ const val NOTE_NOT_HAM = "receive only — not a ham frequency"
 const val NOTE_SAVED_RX = "receive only — it was receive only on the radio it was saved from"
 const val NOTE_MOVED_PREFIX = "moved from channel"
 const val NOTE_OUT_OF_BAND = "receive only — outside this radio's transmit bands"
+
+const val NOTE_RX_ONLY = "receive only"
+const val NOTE_ODD_OFFSET = "receive only — the public list gives this repeater a 0.6 MHz offset, which is wrong for 70 cm. Once you know the right one, edit it here and turn off Receive only"
+const val NOTE_TG_GUESS = "talkgroup 9 on timeslot 2 is a guess: check with the repeater's owner"
 
 /** What happens to the channel already in a slot that's being replaced. */
 sealed interface OldChannel {
@@ -46,7 +54,9 @@ class ChannelPlan(val snapshot: RadioSnapshot) {
         val mode = c.station.mode.uppercase()
         // AM (airband) only on Ferrite, whose channel record has a modulation byte; written receive-only.
         val am = mode == "AM" && (snapshot.model == RadioModel.Ferrite || snapshot.model == RadioModel.Uv5rMini)
-        if (mode !in setOf("FM", "PACKET") && !am) return "$mode — not for this radio"
+        val dmr = mode == "DMR" && snapshot.model == RadioModel.Dm32
+        if (dmr && dmrTarget(c.station) == null) return "DMR — no talkgroup"
+        if (mode !in setOf("FM", "PACKET") && !am && !dmr) return "$mode — not for this radio"
         // Only the receive side can block: a transmit frequency outside the bands just makes the channel receive-only.
         val out = c.station.outputMhz
         val ok = when (snapshot.model) {
@@ -78,7 +88,9 @@ class ChannelPlan(val snapshot: RadioSnapshot) {
         undo(group, slot)
         val s = c.station
         val note = noteFor(s)
-        planned[group to slot] = SlotChange(group, slot, before, before.withStation(s, c.name, txDisable = note != null, slot = slot), note, stagedIndex)
+        // On the DM-32UV a channel's own settings include lists of what it hears, which don't suit another station.
+        val base = if (snapshot.model == RadioModel.Dm32) before.cleared(slot) else before
+        planned[group to slot] = SlotChange(group, slot, before, base.withStation(s, c.name, txDisable = note != null, slot = slot), note ?: NOTE_TG_GUESS.takeIf { dmrTarget(s)?.guess == true }, stagedIndex)
         if (old is OldChannel.MoveTo) {
             planned[group to old.slot] = SlotChange(group, old.slot, slots(group)[old.slot], effective.movedTo(old.slot), "$NOTE_MOVED_PREFIX ${slot + 1}", null)
             movedTo[group to slot] = group to old.slot
@@ -97,6 +109,7 @@ class ChannelPlan(val snapshot: RadioSnapshot) {
         }
         !isAmateur(s.inputMhz) -> NOTE_NOT_HAM
         outOfBand(s) -> NOTE_OUT_OF_BAND
+        s.hasOddOffset -> NOTE_ODD_OFFSET
         s.savedReceiveOnly -> NOTE_SAVED_RX
         else -> null
     }
@@ -106,17 +119,21 @@ class ChannelPlan(val snapshot: RadioSnapshot) {
     /**
      * Hand-entered channel for this slot (edits what's there, or adds one to an empty slot): FM, receive [rxMhz],
      * transmit rxMhz + [offsetMhz], transmit [tone] ("" none, "100.0" CTCSS, "D023" DCS). No receive tone.
+     * With [dmr] it's a DMR channel (DM-32UV only); talkgroup 0 keeps what the channel calls now.
      */
-    fun edit(group: Int, slot: Int, name: String, rxMhz: Double, offsetMhz: Double, tone: String, gmrsTx: Boolean = false): Result<Unit> = runCatching {
+    fun edit(group: Int, slot: Int, name: String, rxMhz: Double, offsetMhz: Double, tone: String, gmrsTx: Boolean = false, dmr: DmrTarget? = null, rxOnly: Boolean = false): Result<Unit> = runCatching {
         if (name.isBlank()) error("Enter a name")
         val before = slots(group)[slot]
         if (before.locked) error("Channel ${slot + 1} can't be changed")
         val t = parseTone(tone) ?: error("Tone should be blank, like 100.0, or like D023")
-        val s = Station("manual", StationKind.Repeater, null, rxMhz, rxMhz + offsetMhz, t, Tone.None, "FM", 0.0, 0.0, null, null, "manual", LocalDate.now()).withGmrsTransmit(gmrsTx)
+        val s = Station("manual", StationKind.Repeater, null, rxMhz, rxMhz + offsetMhz, t, Tone.None, if (dmr != null) "DMR" else "FM", 0.0, 0.0, null, dmr?.let(::dmrNote), "manual", LocalDate.now()).withGmrsTransmit(gmrsTx)
         blocker(Channel(name, s))?.let { error(it) }
-        val note = noteFor(s)
+        val note = noteFor(s) ?: NOTE_RX_ONLY.takeIf { rxOnly && !s.isGmrs } // GMRS has its own switch
         val base = planned[group to slot]?.after ?: before
-        if (snapshot.model == RadioModel.Dm32 && base.digitalText.isNotEmpty()) error("The app can rename or delete a digital channel, but not change its settings yet.")
+        if (dmr != null) {
+            if (dmr.colorCode !in 0..15) error("The color code is 0 to 15")
+            if (dmr.tg !in 0..16_777_214 || dmr.tg == 0 && base.digitalText.isEmpty()) error("Enter the talkgroup's number")
+        }
         val after = (if (base.isEmpty) before.cleared(slot) else base).withStation(s, name.trim(), txDisable = note != null, slot = slot)
         val old = planned[group to slot]
         planned[group to slot] = old?.copy(after = after, note = note) ?: SlotChange(group, slot, before, after, note, null)

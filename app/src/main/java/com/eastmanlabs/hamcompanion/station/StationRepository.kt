@@ -70,6 +70,7 @@ class StationRepository(private val dao: StationDao, private val filesDir: java.
         val bundledTg = runCatching { open("seed/dmr-talkgroups.json").use { parseDmrIndex(it) } }.getOrNull()
         val savedTg = dmrFile?.takeIf { it.exists() }?.let { f -> runCatching { f.inputStream().use { parseDmrIndex(it) } }.getOrNull() }
         listOfNotNull(bundledTg, savedTg).maxByOrNull { it.first }?.let { (asOf, reps) -> DmrIndex.repeaters = reps; DmrIndex.asOf = asOf }
+        dao.correctOffsets(DmrIndex.repeaters, bundledTg?.second.orEmpty()) // a list saved by an older version has no offsets
         // APRS infrastructure has no online refresh, so a newer bundled list (app update) replaces the stored one.
         runCatching { open("seed/aprs-infra.json").use { parseAprsInfra(it) } }.getOrNull()?.let { (asOf, stations) ->
             val stored = dao.asOfBySource()["aprs-is"]
@@ -137,7 +138,7 @@ class StationRepository(private val dao: StationDao, private val filesDir: java.
     }
 
     /**
-     * Downloads RadioID's repeater list (~6 MB), keeps only color code, network and talkgroups (same rules as
+     * Downloads RadioID's repeater list (~6 MB), keeps only color code, network, talkgroups, frequency and offset (same rules as
      * tools/dmr/build.py: no trustees, no map text), saves it and loads it. Returns repeaters with talkgroups.
      */
     suspend fun refreshDmrTalkgroups(): Int = withContext(Dispatchers.IO) {
@@ -151,6 +152,7 @@ class StationRepository(private val dao: StationDao, private val filesDir: java.
         if (reps.size < 1000) throw IOException("RadioID list looked incomplete (${reps.size} repeaters)")
         dmrFile?.let { f -> java.io.File(f.path + ".tmp").also { it.writeText(slim) }.renameTo(f) }
         DmrIndex.repeaters = reps; DmrIndex.asOf = asOf
+        dao.correctOffsets(reps)
         reps.values.count { it.talkgroups.isNotEmpty() }
     }
 
@@ -198,6 +200,7 @@ class StationRepository(private val dao: StationDao, private val filesDir: java.
             val stations = conn.inputStream.buffered().use { parseHearHam(it, LocalDate.now()) }
             if (stations.isEmpty()) throw IOException("HearHam returned no stations")
             dao.replaceSource("hearham", stations)
+            dao.correctOffsets(DmrIndex.repeaters)
             stations.size
         } finally {
             conn.disconnect()

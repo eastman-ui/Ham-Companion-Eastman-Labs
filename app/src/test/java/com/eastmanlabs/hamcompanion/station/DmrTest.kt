@@ -34,6 +34,27 @@ class DmrTest {
         assertEquals(rpt.outputMhz, ch[0].outputMhz, 0.0); assertEquals(rpt.inputMhz, ch[0].inputMhz, 0.0)
     }
 
+    private fun odd(output: Double = 446.8, offset: Double = 0.6, source: String = "hearham") =
+        rpt("N0CALL", output, mode = "DMR", input = output + offset, kind = StationKind.Dmr, notes = "RadioID 310012").copy(source = source)
+
+    @Test fun radioIdCorrectsA2mOffset() {
+        fun at(f: Double?, o: Double?) = DmrRepeater(1, null, emptyList(), f, o)
+        val fixed = withRadioIdOffset(odd(), at(446.8, -5.0))!!
+        assertEquals(441.8, fixed.inputMhz, 0.0); assertEquals("310012", fixed.radioId); assertEquals(false, fixed.hasOddOffset)
+        assertEquals(true, fixed.notes!!.endsWith("Offset from RadioID.net"))
+        assertEquals(431.0875, withRadioIdOffset(odd(438.6875), at(438.6875, -7.6))!!.inputMhz, 1e-9)
+        // another frequency, no offset, no better offset, out of the band, or nothing wrong to begin with
+        listOf(at(145.7125, -5.0), at(446.8, null), at(null, -5.0), at(446.8, -0.6), at(446.8, 5.0), null).forEach { assertNull(withRadioIdOffset(odd(), it)) }
+        assertNull(withRadioIdOffset(odd(offset = 1.6), at(446.8, -5.0))); assertNull(withRadioIdOffset(odd(source = "mine"), at(446.8, -5.0)))
+    }
+
+    @Test fun slimListKeepsFrequencyAndOffset() {
+        val (_, m) = parseDmrIndex(slimRadioId("""{"rptrs":[{"identity_type":"DMR","status":"ACTIVE","id":1,"color_code":1,"frequency":"446.80000","offset":"-5.000","talkgroups":[]},
+            {"identity_type":"DMR","status":"ACTIVE","id":2,"color_code":1,"ipsc_network":"someone@example.com","frequency":"","offset":"?","talkgroups":"[]"}]}""").byteInputStream())
+        assertEquals(446.8, m["1"]!!.outputMhz!!, 0.0); assertEquals(-5.0, m["1"]!!.offsetMhz!!, 0.0)
+        assertNull(m["2"]!!.outputMhz); assertNull(m["2"]!!.offsetMhz); assertNull(m["2"]!!.network)
+    }
+
     @Test fun noTalkgroupListFallsBackToLocalGuess() {
         val (_, idx) = parseDmrIndex(index.byteInputStream())
         val rpt = rpt("WX6D", 443.4375, mode = "DMR", input = 448.4375, kind = StationKind.Dmr, notes = "RadioID 110609")

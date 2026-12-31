@@ -178,6 +178,7 @@ Baofeng's firmware.
 The **DM-32UV** has no Bluetooth, so the app uses its programming cable. It reads all three firmwares below, and writes to RadioFoundry only.
 
 Reading and writing work on a real radio with RadioFoundry. So far the writes tried there are adding an FM channel and deleting it.
+Adding, editing and deleting DMR channels has been tried on a real radio, but not yet a DMR call on one the app added.
 **Reading Baofeng's firmware and WaveX is experimental: they haven't been tried on a real
 radio yet.**
 
@@ -200,14 +201,21 @@ The app works out which firmware the radio runs:
 
 You can add, edit, rename and delete channels in the zones the radio already has, then tap **Write**. A zone holds 80 channels.
 
-- New channels are FM, 136 to 174 and 400 to 480 MHz. They use the power set on the radio.
-- You can rename or delete a DMR channel, but not add one or change its settings.
+- New channels are FM or DMR, 136 to 174 and 400 to 480 MHz. They use the power set on the radio.
+- A DMR repeater from the map, **Add channels** or a trip adds one channel for each of its talkgroups. You can also type one in: tap ⋮ on an
+  empty channel, then **Add channel** and **DMR**.
+- A DMR channel hears and calls its own talkgroup. The app adds a talkgroup to the radio's list only if it isn't there yet.
+- To delete talkgroups, tap ⋯ next to **Read**, then **Talkgroups**. Only those that no channel, VFO or receive list uses can be deleted. A backup
+  can't bring one back, but adding a channel with the same talkgroup does.
+- Some repeaters have no published talkgroups. The app then uses talkgroup 9 on timeslot 2 and marks it as a guess.
+- To transmit on DMR the radio needs your own DMR ID, from [radioid.net](https://radioid.net/). The app doesn't set it.
+- Channels you made in another mode, such as P25, look like receive-only DMR channels here. Renaming or editing one makes it plain DMR.
 - The app can't add, rename or delete zones yet.
 - A channel can be in several zones. Renaming or editing it changes it in all of them. Deleting it takes it out of that zone only, and off the
   radio once no zone has it.
 - RadioFoundry needs channels of its own first. If the app shows the ones Baofeng's firmware left, make a codeplug with RadioFoundry's editor.
 
-Before each write the app reads the radio again and saves a backup. It writes only to RadioFoundry's channel and zone lists, never to
+Before each write the app reads the radio again and saves a backup. It writes only to RadioFoundry's channel, zone and talkgroup lists, never to
 Baofeng's channels or the factory calibration, and reads back every part it changes. Leave the cable in until it's done.
 
 ### Presets and exports
@@ -272,6 +280,7 @@ How many channels the app can put on each radio:
 | RT-950 Pro, factory firmware | 99 (69 in zone 10) | 960. Channels 961 to 990 are never written |
 | RT-950 Pro, Ferrite or Hiram | 256 | 4,000 |
 | UV-5R Mini | 100 (99 in the last group) | 999 |
+| DM-32UV on RadioFoundry | 80 | 1,024 |
 
 **+ Add channels** goes up to the limit of one zone or group, and **Trip** goes past it so you can fill several. Once you've read the radio, **+ Add channels** also
 shows how much room is left in the one you picked, and one tap on **Use** sets the number to fill it. For more, pick
@@ -281,7 +290,11 @@ The app decides what goes on the radio like this:
 
 - Channels outside the ham bands, or outside the radio's transmit bands, are written **receive only**. That includes FRS, MURS, marine, NOAA
   weather, public safety and airband, and GMRS unless you turn its transmit on.
-- DMR, YSF, NXDN and other digital voice channels are left out, because these radios can't use them this way.
+- When you type in or edit a channel, turn on **Receive only** to keep it from transmitting. It is already on for a channel that is receive only.
+- Some 70 cm repeaters in the public list have a 0.6 MHz offset, which belongs to 2 m. The app corrects those that RadioID.net has the right offset
+  for, and their card says "Offset from RadioID.net". The rest are written **receive only**, so you don't transmit
+  on the wrong frequency. Once you know the right offset, edit the channel and turn off **Receive only**.
+- DMR, YSF, NXDN and other digital voice channels are left out. The one exception is DMR on a DM-32UV with RadioFoundry.
 - Airband needs a radio that takes AM channels: the RT-950 Pro on Ferrite or Hiram, or the UV-5R Mini.
 
 You're responsible for transmitting only where your license allows.

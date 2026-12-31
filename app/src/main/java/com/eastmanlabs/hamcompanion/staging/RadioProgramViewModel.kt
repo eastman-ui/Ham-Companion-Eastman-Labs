@@ -302,10 +302,10 @@ class RadioProgramViewModel(
     }
 
     /** Plans a hand-entered channel for this slot (edit or add); written with the other changes. */
-    fun editSlot(group: Int, slot: Int, name: String, rxMhz: Double, offsetMhz: Double, tone: String, gmrsTx: Boolean = false) {
+    fun editSlot(group: Int, slot: Int, name: String, rxMhz: Double, offsetMhz: Double, tone: String, gmrsTx: Boolean = false, dmr: com.eastmanlabs.hamcompanion.station.DmrTarget? = null, rxOnly: Boolean = false) {
         val p = plan ?: return
         if (_restoring.value) { message.value = "Write or cancel the restore first."; return }
-        p.edit(group, slot, name, rxMhz, offsetMhz, tone, gmrsTx).onFailure { message.value = it.message }.onSuccess { message.value = null }
+        p.edit(group, slot, name, rxMhz, offsetMhz, tone, gmrsTx, dmr, rxOnly).onFailure { message.value = it.message }.onSuccess { message.value = null }
         refresh()
     }
 
@@ -357,6 +357,34 @@ class RadioProgramViewModel(
             val left = updated.groups.map { it.index }.filter { it != com.eastmanlabs.hamcompanion.radio.ferrite.FE_NO_ZONE }
             selectedGroup.value = left.lastOrNull { it <= zone } ?: left.firstOrNull() ?: 0
             message.value = "Deleted zone $name."
+        }
+    }
+
+    private val _talkgroups = MutableStateFlow<List<com.eastmanlabs.hamcompanion.radio.dm32.Dm32Talkgroup>?>(null)
+    /** The radio's talkgroup list while it's open on the screen. */
+    val talkgroups: StateFlow<List<com.eastmanlabs.hamcompanion.radio.dm32.Dm32Talkgroup>?> = _talkgroups.asStateFlow()
+    fun closeTalkgroups() { _talkgroups.value = null }
+
+    /** Reads the radio and opens its talkgroup list. */
+    fun openTalkgroups(address: String) = changeTalkgroups(address) { w -> w.talkgroups { progress.value = it } }
+
+    /** Deletes [gone] straight away (after the screen's confirm), with a backup first. */
+    fun deleteTalkgroups(address: String, gone: List<com.eastmanlabs.hamcompanion.radio.dm32.Dm32Talkgroup>) = changeTalkgroups(address) { w ->
+        w.deleteTalkgroups(gone, files) { progress.value = it }.also { message.value = if (gone.size == 1) "Deleted ${gone[0].name}." else "Deleted ${gone.size} talkgroups." }
+    }
+
+    private fun changeTalkgroups(address: String, work: suspend (com.eastmanlabs.hamcompanion.radio.dm32.TalkgroupWriter) -> Pair<RadioSnapshot, List<com.eastmanlabs.hamcompanion.radio.dm32.Dm32Talkgroup>>) {
+        _talkgroups.value = null
+        if (_restoring.value) { message.value = "Write or cancel the restore first."; return }
+        if (_changes.value.isNotEmpty()) { message.value = "Write or undo your channel changes first."; return }
+        op(address) {
+            val w = programmer(address) as? com.eastmanlabs.hamcompanion.radio.dm32.TalkgroupWriter ?: run { message.value = "The app can't change this radio's talkgroups."; return@op }
+            val group = selectedGroup.value
+            val (now, list) = try { work(w) } finally { _backups.value = withContext(io) { files.backups() } }
+            withContext(io) { files.saveSnapshot(now) }
+            setSnapshot(now)
+            if (now.groups.any { it.index == group }) selectedGroup.value = group
+            _talkgroups.value = list
         }
     }
 
@@ -585,7 +613,7 @@ class RadioProgramViewModel(
         message.value = when {
             skipped != null && left == 0 -> skipped
             waiting.isEmpty() -> "Nothing left to place."
-            left > 0 -> "$left station${if (left == 1) "" else "s"} didn't fit — group ${group + 1} is full." + if (skipped != null) " $skipped" else ""
+            left > 0 -> "$left station${if (left == 1) "" else "s"} didn't fit — ${groupWord(p.snapshot.model)} ${group + 1} is full." + if (skipped != null) " $skipped" else ""
             else -> null
         }
     }

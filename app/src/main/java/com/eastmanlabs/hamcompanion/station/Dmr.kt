@@ -3,14 +3,16 @@ package com.eastmanlabs.hamcompanion.station
 import org.json.JSONObject
 import java.io.InputStream
 import java.time.LocalDate
+import kotlin.math.abs
 
 data class Talkgroup(val tg: Int, val slot: Int, val name: String)
-data class DmrRepeater(val colorCode: Int?, val network: String?, val talkgroups: List<Talkgroup>)
+/** [outputMhz] and [offsetMhz] are what the repeater's owner registered; null in lists saved by older versions. */
+data class DmrRepeater(val colorCode: Int?, val network: String?, val talkgroups: List<Talkgroup>, val outputMhz: Double? = null, val offsetMhz: Double? = null)
 
 /** One DMR channel's target: color code, timeslot, talkgroup. [guess] = the repeater has no published list (TG 9 local, slot 2). */
 data class DmrTarget(val colorCode: Int, val slot: Int, val tg: Int, val name: String, val guess: Boolean)
 
-/** RadioID repeater list (tools/dmr/build.py): repeater ID → color code, network, talkgroups. */
+/** RadioID repeater list (tools/dmr/build.py): repeater ID → color code, network, talkgroups, frequency and offset. */
 fun parseDmrIndex(input: InputStream): Pair<LocalDate, Map<String, DmrRepeater>> {
     val root = JSONObject(input.reader().readText())
     val reps = root.getJSONObject("repeaters")
@@ -18,7 +20,8 @@ fun parseDmrIndex(input: InputStream): Pair<LocalDate, Map<String, DmrRepeater>>
     for (id in reps.keys()) {
         val r = reps.getJSONObject(id); val t = r.getJSONArray("tgs")
         out[id] = DmrRepeater(r.optInt("cc", -1).takeIf { it in 0..15 }, r.optString("net").takeIf { it.isNotEmpty() && it != "null" },
-            (0 until t.length()).map { t.getJSONArray(it).let { a -> Talkgroup(a.getInt(0), a.getInt(1), a.optString(2)) } })
+            (0 until t.length()).map { t.getJSONArray(it).let { a -> Talkgroup(a.getInt(0), a.getInt(1), a.optString(2)) } },
+            r.optDouble("f").takeIf { it > 0 }, r.optDouble("o").takeIf { !it.isNaN() })
     }
     return LocalDate.parse(root.getString("asOf")) to out
 }
@@ -41,6 +44,24 @@ fun dmrTarget(s: Station): DmrTarget? = s.notes?.let { TARGET.find(it) }?.destru
     DmrTarget(cc.toInt(), ts.toInt(), tg.toInt(), name, guess.isNotEmpty())
 }
 
+/** What a station's notes say about [t]; [dmrTarget] reads it back. */
+fun dmrNote(t: DmrTarget) = "DMR · CC${t.colorCode} · TS${t.slot} · TG ${t.tg} · ${t.name}" + if (t.guess) " (guess)" else ""
+
+/** A 2 m offset on a 70 cm repeater: about 200 in HearHam's list have one, and would transmit where nothing listens. */
+val Station.hasOddOffset: Boolean get() = source == "hearham" && outputMhz in 420.0..450.0 && abs(abs(inputMhz - outputMhz) - 0.6) < 0.001
+
+/**
+ * [s] with the offset RadioID has for it, when its own is a 2 m one ([hasOddOffset]) and RadioID's [rpt] is on the same
+ * frequency with an offset that makes sense for 70 cm. Null = nothing to correct it with.
+ */
+fun withRadioIdOffset(s: Station, rpt: DmrRepeater?): Station? {
+    if (!s.hasOddOffset || rpt == null) return null
+    val offset = rpt.offsetMhz ?: return null
+    if (abs((rpt.outputMhz ?: return null) - s.outputMhz) > 0.0006 || abs(offset) !in 1.0..10.0) return null
+    val input = Math.round((s.outputMhz + offset) * 1e6) / 1e6
+    return if (input in 420.0..450.0) s.copy(inputMhz = input, notes = listOfNotNull(s.notes, "Offset from RadioID.net").joinToString("\n")) else null
+}
+
 /** One channel per talkgroup and slot of [s] (a DMR repeater). Without a published list: TG 9 local on slot 2, marked a guess. */
 fun dmrChannels(s: Station, rpt: DmrRepeater? = s.radioId?.let { DmrIndex.repeaters[it] }): List<Station> {
     val cc = rpt?.colorCode ?: s.notes?.let { HEARHAM_CC.find(it) }?.groupValues?.get(1)?.toInt() ?: 1
@@ -48,12 +69,13 @@ fun dmrChannels(s: Station, rpt: DmrRepeater? = s.radioId?.let { DmrIndex.repeat
         ?: listOf(DmrTarget(cc, 2, 9, "Local", true))
     return targets.map { t ->
         s.copy(id = "${s.id}:tg${t.tg}:s${t.slot}",
-            notes = listOfNotNull("DMR · CC${t.colorCode} · TS${t.slot} · TG ${t.tg} · ${t.name}" + if (t.guess) " (guess)" else "",
+            notes = listOfNotNull(dmrNote(t),
                 rpt?.network?.let { "Network: $it" }, s.notes).joinToString("\n"))
     }
 }
 
-/** RadioID's rptrs.json → the slim talkgroup file (see tools/dmr/build.py; keep the two in step). */
+/** A few owners typed their email as the network; those are dropped.
+ * RadioID's rptrs.json → the slim talkgroup file (see tools/dmr/build.py; keep the two in step). */
 fun slimRadioId(rptrsJson: String, today: LocalDate = LocalDate.now()): String {
     val list = JSONObject(rptrsJson).getJSONArray("rptrs")
     val out = JSONObject()
@@ -67,7 +89,9 @@ fun slimRadioId(rptrsJson: String, today: LocalDate = LocalDate.now()): String {
             .sortedWith(compareBy({ it.second }, { it.first }))
             .forEach { (tg, ts, name) -> if (seen.add(tg to ts)) tgs.put(org.json.JSONArray().put(tg).put(ts).put(name)) }
         out.put(r.get("id").toString(), JSONObject().put("cc", r.opt("color_code") ?: JSONObject.NULL)
-            .put("net", r.optString("ipsc_network").trim().take(24).ifEmpty { null } ?: JSONObject.NULL).put("tgs", tgs))
+            .put("net", r.optString("ipsc_network").trim().take(24).takeIf { it.isNotEmpty() && '@' !in it } ?: JSONObject.NULL).put("tgs", tgs)
+            .putOpt("f", r.optString("frequency").trim().toDoubleOrNull()?.takeIf { it.isFinite() })
+            .putOpt("o", r.optString("offset").trim().toDoubleOrNull()?.takeIf { it.isFinite() }))
     }
     return JSONObject().put("asOf", today.toString()).put("repeaters", out).toString()
 }

@@ -745,7 +745,7 @@ class RadioProgramViewModelTest {
         assertEquals(FE_ZONE_MAX, vm.room(zone).holds)
         vm.fillGroup(zone)
         assertEquals(FE_ZONE_MAX, vm.changes.value.size)
-        assertEquals("4 stations didn't fit — group ${zone + 1} is full.", vm.message.value)
+        assertEquals("4 stations didn't fit — zone ${zone + 1} is full.", vm.message.value)
         vm.writeAll("50:F8"); advanceUntilIdle()
         assertTrue(vm.result.value!!.allOk)
         assertEquals(FE_ZONE_MAX, fe.channels.size); assertEquals(4, staging.items.value.size)

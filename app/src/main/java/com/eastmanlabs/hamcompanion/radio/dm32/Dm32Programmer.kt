@@ -25,7 +25,7 @@ const val DM32_ADDRESS = "cable"
 class Dm32Programmer(
     private val open: () -> RadioCable, private val busy: MutableStateFlow<String?>,
     private val now: () -> Long = System::currentTimeMillis, private val pause: suspend (Long) -> Unit = { delay(it) },
-) : ChannelProgrammer {
+) : ChannelProgrammer, TalkgroupWriter {
     override suspend fun readAll(progress: (String) -> Unit): RadioSnapshot = onCable("reading radio") { it.snapshot(progress) }
 
     private suspend fun Dm32Session.snapshot(progress: (String) -> Unit): RadioSnapshot {
@@ -46,15 +46,40 @@ class Dm32Programmer(
         }
     }
 
+    private suspend fun Dm32Session.withTalkgroups(progress: (String) -> Unit): Pair<RadioSnapshot, List<Dm32Talkgroup>> {
+        val now = snapshot(progress)
+        if (!now.writable) throw RadioError(DM32_READ_ONLY)
+        progress("Reading talkgroups…")
+        val image = Dm32Image.unpack(now.image!!).withContacts(contacts())
+        val (vfos, lists) = talkgroupUsers()
+        return dm32Snapshot(DM32_ADDRESS, now.firmware, image, now.readAt) to image.talkgroups(vfos, lists)
+    }
+
+    override suspend fun talkgroups(progress: (String) -> Unit) = onCable("reading radio") { it.withTalkgroups(progress) }
+
+    override suspend fun deleteTalkgroups(gone: List<Dm32Talkgroup>, files: RadioFiles, progress: (String) -> Unit) = onCable("writing radio") { session ->
+        val (now, list) = session.withTalkgroups(progress)
+        val blanks = talkgroupDeletes(list, gone)
+        progress("Saving backup…")
+        val backup = try { files.saveBackup(now) } catch (e: IOException) { throw RadioError("${e.message ?: "Backup didn't save"}. Nothing was written.") }
+        withContext(NonCancellable) {
+            try { session.change(listOf(blanks), progress) } catch (e: IOException) {
+                throw RadioError(e.message.orEmpty().trimEnd('.') + if (session.touched) ". Some may be gone. Open the list again to see. The backup is ${backup.name}." else ". Nothing was written.")
+            }
+        }
+        session.withTalkgroups(progress)
+    }
+
     /** Reads the radio again first: the backup is what it holds now, and if that isn't what the changes were made for, nothing is written. */
     override suspend fun write(snapshot: RadioSnapshot, changes: List<SlotChange>, files: RadioFiles, progress: (String) -> Unit): WriteResult {
         if (!snapshot.writable) return WriteResult(emptyList(), null, DM32_READ_ONLY)
         if (changes.isEmpty()) return WriteResult(emptyList(), null, null)
         return onCable("writing radio") { session ->
             val now = session.snapshot(progress)
-            val image = Dm32Image.unpack(now.image!!)
+            var image = Dm32Image.unpack(now.image!!)
             if (now.firmware != snapshot.firmware || !image.sameAs(Dm32Image.unpack(snapshot.image!!)))
                 return@onCable WriteResult(emptyList(), null, "The radio's channels changed since they were read. Read the radio again. Nothing was written.")
+            if (changes.any { it.after.digitalText.isNotEmpty() }) { progress("Reading talkgroups…"); image = image.withContacts(session.contacts()) }
             val plan = try { image.planned(changes) } catch (e: RadioError) { return@onCable WriteResult(emptyList(), null, e.message) }
             progress("Saving backup…")
             val backup = try { files.saveBackup(now) } catch (e: IOException) { return@onCable WriteResult(emptyList(), null, e.message ?: "Backup didn't save") }
