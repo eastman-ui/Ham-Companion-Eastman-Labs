@@ -57,6 +57,17 @@ class ListenPrefs(context: Context) {
     var radioModel: com.eastmanlabs.hamcompanion.radio.RadioModel
         get() = runCatching { com.eastmanlabs.hamcompanion.radio.RadioModel.valueOf(p.getString("radioModel", null) ?: "") }.getOrDefault(com.eastmanlabs.hamcompanion.radio.RadioModel.UvPro)
         set(v) = p.edit { putString("radioModel", v.name) }
+    /** False until the user has picked a kind of radio. */
+    val radioModelPicked: Boolean get() = p.contains("radioModel")
+    /** Switches radios in one step, so nothing sees the new kind with the old address. */
+    fun useRadio(model: com.eastmanlabs.hamcompanion.radio.RadioModel, address: String?) = p.edit {
+        putString("radioModel", model.name)
+        putString(when (model) {
+            com.eastmanlabs.hamcompanion.radio.RadioModel.UvPro -> "radioAddress"
+            com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini -> "miniAddress"
+            else -> "rt950Address"
+        }, address)
+    }
     var rt950Address: String? get() = p.getString("rt950Address", null); set(v) = p.edit { putString("rt950Address", v) }
     var rt950Name: String? get() = p.getString("rt950Name", null); set(v) = p.edit { putString("rt950Name", v) }
     var miniAddress: String? get() = p.getString("miniAddress", null); set(v) = p.edit { putString("miniAddress", v) }

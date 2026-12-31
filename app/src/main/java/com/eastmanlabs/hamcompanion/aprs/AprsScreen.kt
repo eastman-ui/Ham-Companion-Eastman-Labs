@@ -118,7 +118,13 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
     fun apply() { radioOn = prefs.radioOn; internetOn = prefs.internetOn; sdrOn = prefs.sdrOn; AprsService.sync(ctx) }
     fun enable(src: Source) {
         if (src == Source.Radio) {
-            if (!mini && prefs.radioAddress == null) { pickRadio = true; return }
+            if (com.eastmanlabs.hamcompanion.radio.Radio.aprsAddress(ctx) == null) {
+                // An RT-950 isn't paired in Android, so it can't be in the list this page offers.
+                if (prefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950)
+                    android.widget.Toast.makeText(ctx, "Tap Read on the Radio page once, so the app can find your RT-950", android.widget.Toast.LENGTH_LONG).show()
+                else pickRadio = true
+                return
+            }
             prefs.radioOn = true
         } else if (src == Source.Sdr) { prefs.sdrNetwork = plugged == null; prefs.sdrOn = true } else prefs.internetOn = true
         if (!prefs.batteryAsked) {
@@ -217,7 +223,7 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
         }
     }
 
-    if (pickRadio) RadioPicker(onPick = { addr -> pickRadio = false; prefs.radioAddress = addr; enable(Source.Radio) }, onDismiss = { pickRadio = false })
+    if (pickRadio) RadioPicker(onPick = { addr -> pickRadio = false; com.eastmanlabs.hamcompanion.radio.SavedRadios(ctx).found(addr); enable(Source.Radio) }, onDismiss = { pickRadio = false })
     if (askBackground) AlertDialog(
         onDismissRequest = { askBackground = false; pending?.let(::enable); pending = null },
         title = { Text("Location while listening") },

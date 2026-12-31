@@ -200,7 +200,7 @@ and call CQ.
 </p>
 
 1. **Read radio.** A backup is saved.
-2. **Add channels:** from the map, by typing them in, or from a ready-made set.
+2. **Add channels:** from the map, by typing them in, or with **+ Add channels**: stations **Nearby**, **My presets** (saved or imported), or ready-made **Channel sets**.
 3. Tap a channel, then tap the slot it should go in. If the slot is taken, you choose to replace or move what's there.
 4. **Review & write.** The app lists every change, saves a backup, writes, reads back and compares.
 

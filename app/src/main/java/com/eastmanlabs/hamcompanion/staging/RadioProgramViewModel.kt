@@ -277,15 +277,15 @@ class RadioProgramViewModel(
         return true
     }
 
-    /** Switches radios; a plan made for the other radio can't carry over. */
-    fun selectModel(m: RadioModel) {
-        if (m == model.value || _working.value) return
+    /** Switches radios; a plan made for the other radio can't carry over. [another]: a different radio, even of the same kind. */
+    fun selectModel(m: RadioModel, another: Boolean = false, wasNamed: String? = null) {
+        if (m == model.value && !another || _working.value) return
         js8Stop()
         val dropped = _changes.value.isNotEmpty()
         val was = model.value
         model.value = m
         setSnapshot(null)
-        message.value = if (dropped) "Changes for ${was.label} were dropped." else null
+        message.value = if (dropped) "Changes for ${wasNamed ?: was.label} were dropped." else null
         _needsRead.value = false
     }
 

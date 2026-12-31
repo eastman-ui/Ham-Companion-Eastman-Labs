@@ -1,6 +1,7 @@
 package com.eastmanlabs.hamcompanion.staging
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -31,18 +32,36 @@ class AddChannelsDialogTest {
     @Test fun everyButtonWorks() {
         var added = 0
         compose.setContent { AddChannelsDialog(queries, { 33.7 to -118.3 }, onAdd = { added += it.size }, onDismiss = {}) }
-        compose.onNodeWithText("Add nearby").performClick()
+        compose.onNodeWithText("Add nearby").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Channel sets").performClick()
+        val adds = androidx.compose.ui.test.hasText("Add ", substring = true).and(androidx.compose.ui.test.hasClickAction())
+        val count = compose.onAllNodes(adds).fetchSemanticsNodes().size
+        repeat(count) { compose.onAllNodes(adds)[it].performScrollTo().performClick() }
         compose.waitForIdle()
-        compose.onAllNodes(androidx.compose.ui.test.hasText("Add ", substring = true).and(androidx.compose.ui.test.hasClickAction())).fetchSemanticsNodes().indices.forEach {
-            compose.onAllNodes(androidx.compose.ui.test.hasText("Add ", substring = true).and(androidx.compose.ui.test.hasClickAction()))[it].performClick()
-        }
-        compose.waitForIdle()
+        org.junit.Assert.assertEquals(PRESETS.size + AM_PRESETS.size + 1, count)
+        org.junit.Assert.assertEquals(2 * PRESETS.sumOf { it.channels.size } + AM_PRESETS.sumOf { it.channels.size }, added)
+    }
+
+    @Test fun bandsAreAskedOnlyWhenTheyMatter() {
+        compose.setContent { AddChannelsDialog(queries, { 33.7 to -118.3 }, onAdd = {}, onDismiss = {}) }
+        compose.onNodeWithText("70 cm").assertExists()
+        compose.onNodeWithText("Repeaters").performClick(); compose.onNodeWithText("Airports").performClick()
+        compose.onNodeWithText("70 cm").assertDoesNotExist()
+        compose.onNodeWithText("Add nearby").performClick(); compose.waitForIdle()
+    }
+
+    @Test fun choicesAreKeptWhileLookingAtOtherPages() {
+        compose.setContent { AddChannelsDialog(queries, { 33.7 to -118.3 }, room = ZoneRoom("Zone 1", 256, 240), onAdd = {}, onDismiss = {}) }
+        compose.onNodeWithText("Use 240").performScrollTo().performClick()
+        compose.onNodeWithText("My presets").performClick(); compose.onNodeWithText("Nearby").performClick()
+        compose.onNodeWithText("Up to 240, nearest first").assertExists()
     }
 
     @Test fun gmrsTransmitIsOffUntilSwitchedOn() {
         var added = emptyList<com.eastmanlabs.hamcompanion.export.Channel>()
         fun sending() = added.count { it.station.gmrsTransmit }
         compose.setContent { AddChannelsDialog(queries, { 33.7 to -118.3 }, onAdd = { added = it }, onDismiss = {}) }
+        compose.onNodeWithText("Channel sets").performClick()
         compose.onNodeWithText("Add 30").performScrollTo().performClick()
         org.junit.Assert.assertEquals(30 to 0, added.size to sending())
         compose.onNodeWithText("Transmit on GMRS").performScrollTo().performClick()
@@ -58,10 +77,10 @@ class AddChannelsDialogTest {
             if (m.name == "equals") false else emptyList<Any>()
         } as StationQueries
         compose.setContent { AddChannelsDialog(q, { 33.7 to -118.3 }, mapCenter = { 39.5 to -119.8 }, onAdd = {}, onDismiss = {}) }
-        compose.onNodeWithText("Add nearby").performScrollTo().performClick(); compose.waitForIdle()
-        compose.onNodeWithText("Center of map").performScrollTo().performClick()
+        compose.onNodeWithText("Add nearby").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Center of map").performClick()
         compose.onNodeWithText("Map center is", substring = true).assertExists()
-        compose.onNodeWithText("Add nearby").performScrollTo().performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Add nearby").performClick(); compose.waitForIdle()
         org.junit.Assert.assertEquals(listOf<Pair<Any, Any>>(33.7 to -118.3, 39.5 to -119.8), centers)
     }
 
@@ -73,18 +92,19 @@ class AddChannelsDialogTest {
         } as StationQueries
         compose.setContent { AddChannelsDialog(q, { 33.7 to -118.3 }, onAdd = {}, onDismiss = {},
             pinMap = { _, _, tap -> androidx.compose.material3.TextButton(onClick = { tap(39.5 to -119.8) }) { androidx.compose.material3.Text("fake map") } }) }
-        compose.onNodeWithText("Pin on map").performScrollTo().performClick()
+        compose.onNodeWithText("Pin on map").performClick()
         compose.onNodeWithText("fake map").performClick(); compose.onNodeWithText("Use this spot").performClick()
         compose.onNodeWithText("The pin is", substring = true).assertExists()
-        compose.onNodeWithText("Add nearby").performScrollTo().performClick(); compose.waitForIdle()
-        compose.onNodeWithText("My location").performScrollTo().performClick()
-        compose.onNodeWithText("Add nearby").performScrollTo().performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Add nearby").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("My location").performClick()
+        compose.onNodeWithText("Add nearby").performClick(); compose.waitForIdle()
         org.junit.Assert.assertEquals(listOf<Pair<Any, Any>>(39.5 to -119.8, 33.7 to -118.3), centers)
     }
 
     @Test fun importIsOfferedBeforeThereAreAnyPresets() {
         var asked = 0
         compose.setContent { AddChannelsDialog(queries, { null }, onImport = { asked++ }, onAdd = {}, onDismiss = {}) }
+        compose.onNodeWithText("My presets").performClick()
         compose.onNodeWithText("Import a CSV").performScrollTo().performClick()
         org.junit.Assert.assertEquals(1, asked)
     }
@@ -93,12 +113,13 @@ class AddChannelsDialogTest {
         val mine = PresetSet("Trip", "A, B", PRESETS[0].channels.take(2))
         var added = 0; var deleted: String? = null
         compose.setContent { AddChannelsDialog(queries, { null }, myPresets = listOf(mine), onDeletePreset = { deleted = it }, onAdd = { added = it.size }, onDismiss = {}) }
+        compose.onNodeWithText("My presets").performClick()
         compose.onNodeWithText("Add 2").performScrollTo().performClick()
         org.junit.Assert.assertEquals(2, added)
-        compose.onNodeWithText("Delete").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("More for Trip").performClick(); compose.onNodeWithText("Delete").performClick()
         org.junit.Assert.assertNull(deleted) // asks first
         compose.onNodeWithText("Delete preset Trip?").assertExists()
-        compose.onAllNodes(androidx.compose.ui.test.hasText("Delete").and(androidx.compose.ui.test.hasClickAction()))[1].performClick()
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Delete").and(androidx.compose.ui.test.hasClickAction()))[0].performClick()
         org.junit.Assert.assertEquals("Trip", deleted)
     }
 
@@ -109,7 +130,7 @@ class AddChannelsDialogTest {
         compose.onNodeWithText("Zone 1 holds 256 · room for 240 more").assertExists()
         compose.onNodeWithText("Use 240").performScrollTo().performClick()
         compose.onNodeWithText("Up to 240, nearest first").assertExists()
-        compose.onNodeWithText("Add nearby").performScrollTo().performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Add nearby").performClick(); compose.waitForIdle()
         org.junit.Assert.assertEquals(240, added)
     }
 
