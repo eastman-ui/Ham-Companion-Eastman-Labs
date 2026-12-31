@@ -277,15 +277,15 @@ class RadioProgramViewModel(
         return true
     }
 
-    /** Switches radios; a plan made for the other radio can't carry over. */
-    fun selectModel(m: RadioModel) {
-        if (m == model.value || _working.value) return
+    /** Switches radios; a plan made for the other radio can't carry over. [another]: a different radio, even of the same kind. */
+    fun selectModel(m: RadioModel, another: Boolean = false, wasNamed: String? = null) {
+        if (m == model.value && !another || _working.value) return
         js8Stop()
         val dropped = _changes.value.isNotEmpty()
         val was = model.value
         model.value = m
         setSnapshot(null)
-        message.value = if (dropped) "Changes for ${was.label} were dropped." else null
+        message.value = if (dropped) "Changes for ${wasNamed ?: was.label} were dropped." else null
         _needsRead.value = false
     }
 
@@ -446,13 +446,57 @@ class RadioProgramViewModel(
     init { presetOp { savedPresets.load() } }
 
     /** Saves [group]'s channels as they show now (only [slots], if given) under [name], for any radio. */
-    fun savePreset(name: String, group: Int, slots: Set<Int>? = null) {
+    fun savePreset(name: String, group: Int, slots: Set<Int>? = null) = savePreset(name, listOf(group), slots)
+
+    /** Saves every one of [groups] in one preset, which remembers which channels were together. */
+    fun savePreset(name: String, groups: Collection<Int>, slots: Set<Int>? = null) {
         val p = plan ?: return
-        val g = p.snapshot.groups.firstOrNull { it.index == group } ?: return
-        val (channels, leftOut) = channelsToSave(g.channels.indices.filter { slots == null || it in slots }.map { p.current(group, it) })
+        val parts = p.snapshot.groups.filter { it.index in groups }.map { g ->
+            g to channelsToSave(g.channels.indices.filter { slots == null || it in slots }.map { p.current(g.index, it) })
+        }
+        val channels = parts.flatMap { it.second.channels }; val leftOut = parts.flatMap { it.second.leftOut }
+        val split = parts.filter { it.second.channels.isNotEmpty() }.map { (g, saved) -> PresetGroup(groupLabel(p.snapshot, g), saved.channels.size) }
         val skipped = if (leftOut.isEmpty()) "" else " Left out: ${leftOut.joinToString("; ")}."
         if (channels.isEmpty()) { message.value = "No channels to save.$skipped"; return }
-        presetOp("Saved ${channels.size} channel${if (channels.size == 1) "" else "s"} as $name. Find it in + Add channels.$skipped") { savedPresets.save(name, channels) }
+        presetOp("Saved ${channels.size} channel${if (channels.size == 1) "" else "s"} as $name. Find it in + Add channels.$skipped") { savedPresets.save(name, channels, split) }
+    }
+
+    /** Groups with something in them, as (index, name, channels), planned changes included. */
+    fun filledGroups(): List<Triple<Int, String, Int>> {
+        val p = plan ?: return emptyList()
+        return p.snapshot.groups.map { g -> Triple(g.index, groupLabel(p.snapshot, g), g.channels.indices.count { !p.current(g.index, it).isEmpty }) }.filter { it.third > 0 }
+    }
+
+    private fun groupLabel(s: RadioSnapshot, g: com.eastmanlabs.hamcompanion.radio.RadioGroup) =
+        g.name.trim().ifEmpty { "${if (s.model == RadioModel.Ferrite) "Zone" else "Group"} ${g.index + 1}" }
+
+    /**
+     * Adds a preset of several groups, each to its own group's empty channels, from [start] on. What doesn't fit, or
+     * everything when no radio has been read, waits in To add. Nothing is written.
+     */
+    fun addPreset(preset: PresetSet, start: Int) {
+        if (_restoring.value) { message.value = "Write or cancel the restore first."; return }
+        val first = staging.items.value.size
+        staging.addAll(preset.channels)
+        val p = plan ?: run {
+            message.value = "Added ${preset.channels.size} to the list. To put them back in ${preset.groups.size} groups, read the radio first, then add the preset."; return
+        }
+        val targets = p.snapshot.groups.filter { it.index != com.eastmanlabs.hamcompanion.radio.ferrite.FE_NO_ZONE }.dropWhile { it.index != start }
+        var at = first; var waiting = 0
+        val done = mutableListOf<String>()
+        preset.split.forEachIndexed { n, (_, channels) ->
+            val g = targets.getOrNull(n); var placedHere = 0
+            channels.forEach { c ->
+                val free = g?.takeIf { p.blocker(c) == null }?.let { p.firstFree(it.index) }
+                if (free == null) waiting++ else { place(at, g.index, free, null); placedHere++ }
+                at++
+            }
+            if (placedHere > 0) done += "$placedHere in ${groupLabel(p.snapshot, g!!)}"
+        }
+        message.value = listOfNotNull(
+            done.takeIf { it.isNotEmpty() }?.let { "Ready to write: ${it.joinToString()}." },
+            waiting.takeIf { it > 0 }?.let { "$it didn't fit or can't go on this radio, and ${if (it == 1) "is" else "are"} still in To add." },
+        ).joinToString(" ")
     }
 
     /** Saves channels read from a file under [name]. */

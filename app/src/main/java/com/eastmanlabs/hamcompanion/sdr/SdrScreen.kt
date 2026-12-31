@@ -122,20 +122,19 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-/** Shown until the receiver tools have worked with real hardware. */
-/** What has been tried on the Receiver page itself. */
-internal const val RECEIVER_TESTED = "Experimental: NOAA weather and APRS have been heard with a NooElec receiver plugged into a phone. The rest isn't tested with a real SDR receiver yet."
-internal const val TRIED = "Experimental: tried with one real receiver, a NooElec plugged into a phone."
+/** What has worked with a real receiver so far; the pages of the other tools say "Experimental" themselves. */
+internal const val RECEIVER_TESTED = "Listening, APRS and aircraft on 1090 MHz work with a real receiver, a NooElec plugged into a phone. The other tools are still experimental."
+internal const val TRIED = "Tested with a real receiver, a NooElec plugged into a phone."
 internal const val UNTESTED = "Experimental: not yet tested with a real SDR receiver."
 private const val REPORT_URL = "https://github.com/eastman-ui/Ham-Companion-Eastman-Labs/issues"
 
-private const val ABOUT = "$RECEIVER_TESTED Parts of it may not work.\n\n" +
+private const val ABOUT = "$RECEIVER_TESTED They have only run with simulated signals, so they may not work. Receivers on the network haven't been tried with a real one either.\n\n" +
     "Listens with a USB receiver (RTL-SDR), such as a NooElec NESDR. It can't transmit.\n\n" +
     "• Plugged into this phone: needs a USB-C adapter. Receivers with an R820T, R860 or R828D tuner work directly. For others, use the free \"SDR driver\" app.\n" +
     "• On the network: a Raspberry Pi or computer running rtl_tcp -a 0.0.0.0. rtl_tcp has no password, so only use it on your own network. " +
     "It sends about 1 GB every 8 minutes, so use Wi-Fi.\n\n" +
     "Tuning: tap the top or bottom of a digit, slide the picture sideways, or tap a signal.\n\n" +
-    "Packets, such as APRS, are decoded on any FM channel. FT8 shows the stations it hears, with their distance.\n\n" +
+    "Packets, such as APRS, are decoded on any FM channel. FT8 shows the stations it hears, with their distance. SSTV pictures draw themselves as they come in, and are kept.\n\n" +
     "SSB is upper sideband, which hams use for voice on 10 m and up.\n\n" +
     "Locking the phone or opening another app doesn't stop it, which uses more battery. Stop it here or from the notification. Opening another page in this app stops it too."
 
@@ -186,7 +185,6 @@ internal fun ReceiverPage(
     DisposableEffect(radio.link) { view.keepScreenOn = radio.link == SdrLink.On; onDispose { view.keepScreenOn = false } }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         LargeTitle("Receiver") {
-            Tag("Experimental", HamColors.Amber)
             InfoButton("Receiver", ABOUT)
             if (radio.link == SdrLink.On) TextButton(onClick = onStop) { Text("Stop") }
         }
@@ -232,6 +230,7 @@ private fun Connect(radio: SdrRadio, onUsb: () -> Unit, onAircraft: (Boolean) ->
     Group {
         GroupRow("FT8 stations", sub = if (ft8) "Ready. It starts on FT8 when you connect above" else "Who's on the air, how far away, on a map", first = true, onClick = { radio.pickBand(SdrBand.Ft8) })
         GroupRow("JS8 messages", sub = if (isJs8(radio.hz, radio.mode)) "Ready. It starts on JS8 when you connect above" else "Short typed messages between stations", onClick = { radio.tune(JS8_SDR.first { it.first == "10 m" }.second, SdrMode.Ssb) })
+        GroupRow("Pictures (SSTV)", sub = if (isSstv(radio.hz)) "Ready. It starts on ${mhzText(radio.hz)} MHz when you connect above" else "Photos that hams and the space station send by radio", onClick = { radio.pickBand(SdrBand.Pictures) })
         GroupRow("Aircraft on the map", sub = "Planes your own receiver hears on 1090 and 978 MHz", onClick = { onAircraft(plugged != null) })
         GroupRow("Ships on the map", sub = "Boats and ships near water, on 162 MHz", onClick = onShips)
         GroupRow("Weather balloons on the map", sub = "They fly twice a day. It finds them on 400 to 406 MHz", onClick = onBalloons)
@@ -301,6 +300,7 @@ private fun Listening(radio: SdrRadio, queries: StationQueries, location: () -> 
     if (radio.mode == SdrMode.Fm && (packets.isNotEmpty() || band == SdrBand.Aprs || radio.following?.use?.packets == true)) Packets(packets, me, if (band == SdrBand.Aprs) " Stations you hear also show in Messages → APRS." else "")
     if (isFt8(radio.hz, radio.mode)) Ft8Panel(radio, me)
     if (isJs8(radio.hz, radio.mode)) radio.js8?.let { Js8Panel(it, me, radio.hz) { hz -> radio.tune(hz, SdrMode.Ssb) } }
+    if (radio.picture != null || isSstv(radio.hz)) SstvPanel(radio)
     SignalView(radio, known)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf(-SPAN_HZ, 0, SPAN_HZ).forEach { Text(mhzText(radio.hz + it), color = HamColors.Secondary, fontSize = 11.sp) }

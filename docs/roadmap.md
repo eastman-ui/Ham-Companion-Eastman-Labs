@@ -33,14 +33,14 @@ These are in the app but haven't been proven on the air. Reports from real radio
 - **Try Winlink on HF with a real (tr)uSDX.** The modem is built in and passes mail between simulated radios, but it hasn't
   met a real one yet. The right transmit level, and what the radio does when its cable comes loose, need checking first.
 
-## SDR receiver (experimental)
+## SDR receiver
 
-- **Test it with real SDR receivers.** NOAA weather, APRS and aircraft have worked with one NooElec receiver plugged into a phone. FT8, aircraft on 978 MHz, ships, weather balloons and network receivers haven't been tried yet, and other receivers would be good to hear about.
+- **Test it with real SDR receivers.** NOAA weather, APRS and aircraft have worked with one NooElec receiver plugged into a phone. FT8, SSTV pictures, aircraft on 978 MHz, ships, weather balloons and network receivers haven't been tried yet, and other receivers would be good to hear about.
 - **Hear weaker aircraft** by sampling faster, now that the 1090 MHz decoder has worked with a real receiver.
 - **Where a weather balloon will land,** worked out from its path and the wind, and the iMet-4 transmitter that some US stations fly.
 - **Temperature and humidity from balloons you hear yourself,** which the app only shows for balloons from SondeHub.
 - **Free weather from 978 MHz.** In the US, ground stations send radar pictures, airport weather and warnings to planes there, which the receiver could show with no internet.
-- **More from satellites:** try it with real ones, then weather pictures, and satellites for sideband and Morse.
+- **More from satellites:** try it with real ones, the space station's pictures too, then weather pictures from the Meteor satellites, and satellites for sideband and Morse.
 - **Lower bands (20 m, 40 m)** through an upconverter, by letting you enter how far it moves the frequency.
 
 ## BTECH UV-Pro

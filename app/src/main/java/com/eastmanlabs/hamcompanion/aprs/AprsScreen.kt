@@ -68,11 +68,10 @@ import com.eastmanlabs.hamcompanion.ui.Tag
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 import kotlinx.coroutines.launch
 
-/** What the SDR receiver is doing, and that hearing APRS with it is still experimental. */
+/** What the SDR receiver is doing. */
 @Composable
 internal fun SdrLine(text: String) = Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(text, color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
-    com.eastmanlabs.hamcompanion.ui.Tag("Experimental", HamColors.Amber)
     com.eastmanlabs.hamcompanion.ui.InfoButton("APRS from your SDR receiver", "${com.eastmanlabs.hamcompanion.sdr.TRIED}\n\n" +
         "Hears APRS on 144.390 MHz without tying up a radio. It keeps listening with the screen off, which uses more battery, and pauses while the Receiver page or the map's aircraft use the receiver.\n\n" +
         "It only receives. Sending still needs a radio or the internet.")
@@ -118,7 +117,13 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
     fun apply() { radioOn = prefs.radioOn; internetOn = prefs.internetOn; sdrOn = prefs.sdrOn; AprsService.sync(ctx) }
     fun enable(src: Source) {
         if (src == Source.Radio) {
-            if (!mini && prefs.radioAddress == null) { pickRadio = true; return }
+            if (com.eastmanlabs.hamcompanion.radio.Radio.aprsAddress(ctx) == null) {
+                // An RT-950 isn't paired in Android, so it can't be in the list this page offers.
+                if (prefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950)
+                    android.widget.Toast.makeText(ctx, "Tap Read on the Radio page once, so the app can find your RT-950", android.widget.Toast.LENGTH_LONG).show()
+                else pickRadio = true
+                return
+            }
             prefs.radioOn = true
         } else if (src == Source.Sdr) { prefs.sdrNetwork = plugged == null; prefs.sdrOn = true } else prefs.internetOn = true
         if (!prefs.batteryAsked) {
@@ -217,7 +222,7 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
         }
     }
 
-    if (pickRadio) RadioPicker(onPick = { addr -> pickRadio = false; prefs.radioAddress = addr; enable(Source.Radio) }, onDismiss = { pickRadio = false })
+    if (pickRadio) RadioPicker(onPick = { addr -> pickRadio = false; com.eastmanlabs.hamcompanion.radio.SavedRadios(ctx).found(addr); enable(Source.Radio) }, onDismiss = { pickRadio = false })
     if (askBackground) AlertDialog(
         onDismissRequest = { askBackground = false; pending?.let(::enable); pending = null },
         title = { Text("Location while listening") },

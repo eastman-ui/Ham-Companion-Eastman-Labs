@@ -51,6 +51,14 @@ object Radio {
     /** Closes every APRS radio link (only when nothing is programming the radio). */
     fun closeAprs(context: Context) { link(context).close(); hybrid?.close(); hrlTnc?.close() }
 
+    /** Call after another radio is picked: an open link may still be to the old one, even when both are the same kind. */
+    fun switched(context: Context) {
+        com.eastmanlabs.hamcompanion.radio.rt950.Rt950Health.last.value = null
+        com.eastmanlabs.hamcompanion.radio.uv5rmini.MiniHealth.last.value = null
+        com.eastmanlabs.hamcompanion.radio.ferrite.FerriteSlots.last.value = emptyList()
+        if (busy.value == null) closeAprs(context)
+    }
+
     /** The RT-950's own waiting messages, while the app holds it for APRS. */
     val waitingMessages = object : com.eastmanlabs.hamcompanion.radio.ferrite.WaitingMessages {
         override suspend fun waitingMessages() = hybrid?.waitingMessages().orEmpty()

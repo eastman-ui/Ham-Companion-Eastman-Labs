@@ -27,7 +27,8 @@ val SATELLITES = listOf(
     Satellite(25544, "ISS", "The space station. What is on changes with the crew's work.", listOf(
         SatUse("Voice repeater", 437_800_000, 145_990_000, 67.0, "ISS"),
         SatUse("Packets (APRS)", 145_825_000, 145_825_000, null, "ISSAPRS", packets = true),
-        SatUse("Astronauts talking, and picture tones", 145_800_000, short = "ISSVOICE"))),
+        SatUse("Pictures (SSTV), on some days", 437_550_000, short = "ISSPIC"),
+        SatUse("Astronauts talking, and sometimes pictures", 145_800_000, short = "ISSVOICE"))),
     Satellite(27607, "SO-50", "Works on a 10 minute timer. If it's silent, 2 seconds of transmit with a 74.4 Hz tone starts it.", listOf(
         SatUse("Voice repeater", 436_795_000, 145_850_000, 67.0, "SO50"))),
     Satellite(61781, "AO-123", "Voice repeater. Not always on.", listOf(SatUse("Voice repeater", 435_400_000, 145_850_000, 67.0, "AO123"))),

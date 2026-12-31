@@ -267,7 +267,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 if (via == "radio") Group {
                     if (chosen == null) GroupRow(if (here == null) "Open the Map tab once to get your location" else "No gateways within about 100 mi", first = true)
                     else GroupRow("${chosen.station.callsign ?: "?"} · ${freqLabel(chosen.station.outputMhz)}",
-                        sub = "%.1f mi · 1200 baud · %s".format(chosen.miles, listen.radioModel.label), first = true)
+                        sub = "%.1f mi · 1200 baud · %s".format(chosen.miles, com.eastmanlabs.hamcompanion.radio.SavedRadios(ctx).currentName), first = true)
                 }
                 Spacer(Modifier.height(8.dp))
                 if (via == "hf") HfSetup(hf?.first, here != null, useBuiltIn, XaraModem.available) { builtIn = it; wlPrefs.hfBuiltIn = it; cableAnswer = null }

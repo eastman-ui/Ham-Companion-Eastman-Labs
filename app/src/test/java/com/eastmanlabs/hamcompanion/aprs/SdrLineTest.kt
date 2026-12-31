@@ -15,10 +15,10 @@ import org.robolectric.RobolectricTestRunner
 class SdrLineTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun marksTheReceiverExperimental() {
+    @Test fun saysHowItWasTested() {
         rule.setContent { SdrLine("SDR on 144.390 MHz · 1,234 packets heard") }
         rule.onNodeWithText("SDR on 144.390 MHz · 1,234 packets heard").assertIsDisplayed()
-        rule.onNodeWithText("Experimental").assertIsDisplayed()
+        rule.onNodeWithText("Experimental").assertDoesNotExist()
         rule.onNodeWithContentDescription("About APRS from your SDR receiver").performClick()
         rule.onNodeWithText(TRIED, substring = true).assertIsDisplayed()
     }

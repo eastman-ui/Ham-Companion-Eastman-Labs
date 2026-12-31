@@ -9,6 +9,7 @@ the factory firmware, what needs open or community firmware, and what has really
 - [Baofeng UV-5R Mini](#baofeng-uv-5r-mini)
 - [Baofeng DM-32UV and other radios](#baofeng-dm-32uv-and-other-radios)
 - [Using the app with no radio](#using-the-app-with-no-radio)
+- [More than one radio](#more-than-one-radio)
 - [Channel limits](#channel-limits)
 - [Before you write to a radio](#before-you-write-to-a-radio)
 
@@ -192,7 +193,20 @@ These need only the phone, and internet for some of them:
 - Winlink by internet. This needs your own Winlink account
 - callsign lookup, contact log and HF conditions
 
-With a USB receiver (RTL-SDR) you can also listen: see [Receiver](features.md#receiver-experimental). It's experimental: NOAA weather, APRS and aircraft have been heard with a NooElec receiver plugged into a phone, and the rest isn't tested with a real one yet.
+With a USB receiver (RTL-SDR) you can also listen: see [Receiver](features.md#receiver). Listening, APRS and aircraft on 1090 MHz were tested with a NooElec receiver plugged into a phone. The other tools are experimental.
+
+## More than one radio
+
+Give each radio a name, such as "Truck" or "Go bag", even if several are the same model. On the Radio page, tap the radio's name:
+
+- **Pick a radio** to use it. The app drops what it read from the last one, along with any changes you hadn't written, so channels can't go to the wrong radio.
+- **Add a radio…** asks for its kind and a name. The first time you tap **Read**, choose its Bluetooth device.
+- **Rename…** and **Forget…** change only the app's list, never the radio. A forgotten radio keeps its backups.
+
+The radio you pick is also the one APRS, Winlink and the packet terminal use. Backups show the radio's name.
+
+**Two UV-5R Minis with HRL firmware:** the app finds these for APRS by a Bluetooth name they all share, not by which one you picked. Turn on only one
+at a time when you use APRS, Winlink or packet. Reading and writing channels isn't affected.
 
 ## Channel limits
 
