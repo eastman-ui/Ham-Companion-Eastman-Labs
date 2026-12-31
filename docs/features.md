@@ -206,6 +206,7 @@ and call CQ.
 
 <p>
   <img src="images/channel-sets.jpg" width="230" alt="Ready-made channel sets">
+  <img src="images/named-radios.jpg" width="230" alt="Choosing between saved radios by name, two of them the same model">
 </p>
 
 **Ready-made sets:** ham calling, NOAA weather, MURS, FRS/GMRS, marine, public safety interop, WWV time signals and airband.
