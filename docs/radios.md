@@ -241,7 +241,7 @@ How many channels the app can put on each radio:
 | RT-950 Pro, Ferrite or Hiram | 256 | 4,000 |
 | UV-5R Mini | 100 (99 in the last group) | 999 |
 
-**+ Add channels** and **Trip** go up to the limit of one zone or group. Once you've read the radio, **+ Add channels** also
+**+ Add channels** goes up to the limit of one zone or group, and **Trip** goes past it so you can fill several. Once you've read the radio, **+ Add channels** also
 shows how much room is left in the one you picked, and one tap on **Use** sets the number to fill it. For more, pick
 another zone or group and add again from a different spot.
 

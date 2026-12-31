@@ -177,6 +177,7 @@ import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
 import org.maplibre.android.style.layers.PropertyFactory.textColor
 import org.maplibre.android.style.layers.PropertyFactory.textField
+import org.maplibre.android.style.layers.PropertyFactory.textAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.textFont
 import org.maplibre.android.style.layers.PropertyFactory.textOffset
 import org.maplibre.android.style.layers.PropertyFactory.textSize
@@ -578,6 +579,12 @@ private fun StationMap(
                     textField(get("label")), textSize(12f), textColor(hex(ink.amber)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
                     textFont(arrayOf("Noto Sans Regular")), textOffset(arrayOf(0f, 1.4f)),
                 ))
+                // Stops along the way: numbered, in the route's colour so they don't look like stations.
+                s.addSource(GeoJsonSource("trip-stops"))
+                s.addLayer(CircleLayer("trip-stops", "trip-stops").withProperties(
+                    circleRadius(11f), circleColor(hex(ink.background)), circleStrokeWidth(2.5f), circleStrokeColor(hex(ink.blue))))
+                s.addLayer(SymbolLayer("trip-stop-numbers", "trip-stops").withProperties(
+                    textField(get("label")), textSize(13f), textColor(hex(ink.text)), textFont(arrayOf("Noto Sans Regular")), textAllowOverlap(true)))
                 s.addSource(GeoJsonSource("focus-line"))
                 s.addLayer(LineLayer("focus-line", "focus-line").withProperties(
                     lineColor(hex(ink.green)), lineWidth(3f), lineDasharray(arrayOf(2f, 1.5f))))
@@ -716,6 +723,9 @@ private fun StationMap(
         val pts = trip?.trip?.route?.points.orEmpty(); val picks = trip?.stations.orEmpty()
         s.getSourceAs<GeoJsonSource>("trip-route")?.setGeoJson(FeatureCollection.fromFeatures(
             if (pts.size < 2) emptyList() else listOf(Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) })))))
+        s.getSourceAs<GeoJsonSource>("trip-stops")?.setGeoJson(FeatureCollection.fromFeatures(trip?.trip?.stops.orEmpty().mapIndexed { i, p ->
+            Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply { addStringProperty("label", "${i + 1}") }
+        }))
         s.getSourceAs<GeoJsonSource>("trip-stations")?.setGeoJson(FeatureCollection.fromFeatures(picks.map {
             Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply {
                 addStringProperty("id", it.id); addStringProperty("label", it.callsign ?: freqLabel(it.outputMhz))

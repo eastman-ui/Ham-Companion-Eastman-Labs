@@ -41,7 +41,7 @@ class TripDataTest {
     fun osrmNoRouteFails() { parseOsrm("""{"code":"NoRoute","routes":[]}""") }
 
     @Test fun straightLineFallback() {
-        val r = straightRoute(LatLon(33.74, -118.29), LatLon(34.74, -118.29))
+        val r = straightRoute(listOf(LatLon(33.74, -118.29), LatLon(34.74, -118.29)))
         assertEquals(2, r.points.size); assertTrue(!r.routed); assertEquals(69.0, r.miles, 1.0)
     }
 
@@ -50,6 +50,17 @@ class TripDataTest {
         val s = simplify(pts, minMiles = 0.5)
         assertEquals(pts.first(), s.first()); assertEquals(pts.last(), s.last())
         assertTrue(s.size in 10..16)
+    }
+
+    @Test fun stopsNameTheTripAndAreSaved() {
+        val home = LatLon(39.74, -104.99); val route = Route(listOf(home), 1.0, true)
+        fun at(n: String) = Place("$n, Colorado", 39.0, -106.0)
+        assertEquals("To Moab", tripThrough(home, listOf(at("Moab")), route).name)
+        assertEquals("To Moab via Vail and Rifle", tripThrough(home, listOf(at("Vail"), at("Rifle"), at("Moab")), route).name)
+        val t = tripThrough(home, listOf(at("Vail"), at("Rifle"), at("Aspen"), at("Moab")), route)
+        assertEquals("To Moab via Vail and 2 more", t.name)
+        assertEquals(t, tripFromJson(tripJson(t)))
+        assertEquals(1, tripFromJson(tripJson(t).apply { remove("via") }).stops.size) // saved by an older version
     }
 
     @Test fun tripsSaveListDelete() {

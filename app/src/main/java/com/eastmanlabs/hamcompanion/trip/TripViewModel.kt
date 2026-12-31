@@ -14,11 +14,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The most stations to look for. More than one zone or group holds: the rest go in the next one. */
+const val TRIP_MAX = 300
+
 class TripViewModel(
     private val queries: StationQueries,
     private val store: TripStore,
     private val search: suspend (String) -> List<Place> = TripNet::search,
-    private val route: suspend (LatLon, LatLon) -> Route = TripNet::route,
+    private val route: suspend (List<LatLon>) -> Route = TripNet::route,
     private val here: () -> LatLon?,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
@@ -56,24 +59,49 @@ class TripViewModel(
 
     fun choose(p: Place) {
         val from = here() ?: run { message.value = "Open the Map tab once so the app knows where you are."; return }
-        val to = LatLon(p.lat, p.lon)
         viewModelScope.launch {
             busy.value = "Finding a route…"; message.value = null
-            val r = runCatching { route(from, to) }.getOrElse {
+            val points = listOf(from, LatLon(p.lat, p.lon))
+            val r = runCatching { route(points) }.getOrElse {
                 message.value = "No route from the internet — using a straight line."
-                straightRoute(from, to)
+                straightRoute(points)
             }
-            val short = p.name.substringBefore(",").trim()
-            val t = Trip("To $short", from, p.name, to, r)
-            withContext(io) { store.save(t) }
-            _places.value = emptyList()
+            keep(tripThrough(from, listOf(p), r), null)
             busy.value = null
-            show(t)
-            reloadSaved()
         }
     }
 
-    fun open(t: Trip) = show(t)
+    /** Searching for a place to add to the open trip. */
+    val adding = MutableStateFlow(false)
+    fun startAdding() { query.value = ""; _places.value = emptyList(); message.value = null; adding.value = true }
+    fun stopAdding() { adding.value = false; _places.value = emptyList() }
+
+    fun addStop(p: Place) { stopAdding(); query.value = ""; _trip.value?.let { setStops(it, it.stops + p) } }
+    fun removeStop(i: Int) { _trip.value?.let { t -> if (t.stops.size > 1) setStops(t, t.stops.filterIndexed { k, _ -> k != i }) } }
+    /** Swaps stop [i] with the one before it. */
+    fun moveStopUp(i: Int) { _trip.value?.let { t -> if (i in 1..t.stops.lastIndex) setStops(t, t.stops.toMutableList().apply { add(i - 1, removeAt(i)) }) } }
+
+    /** Plans [t] again through [stops]. Without internet it stays as it is, because a straight line would throw away a good road route. */
+    private fun setStops(t: Trip, stops: List<Place>) {
+        if (busy.value != null) return
+        viewModelScope.launch {
+            busy.value = "Finding a route…"; message.value = null
+            try { keep(tripThrough(t.from, stops, route(listOf(t.from) + stops.map { LatLon(it.lat, it.lon) })), t) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { message.value = "Couldn't change the stops (${e.message}). This needs internet." }
+            busy.value = null
+        }
+    }
+
+    /** Saves and shows [t], in place of [old] if it's a changed trip. */
+    private suspend fun keep(t: Trip, old: Trip?) {
+        withContext(io) { store.save(t); if (old != null && old.name != t.name) store.delete(old.name) }
+        _places.value = emptyList()
+        show(t)
+        reloadSaved()
+    }
+
+    fun open(t: Trip) { stopAdding(); show(t) }
 
     fun delete(t: Trip) = viewModelScope.launch {
         withContext(io) { store.delete(t.name) }
@@ -81,7 +109,7 @@ class TripViewModel(
         reloadSaved()
     }
 
-    fun close() { _trip.value = null; _picks.value = emptyList() }
+    fun close() { stopAdding(); query.value = ""; _trip.value = null; _picks.value = emptyList() }
 
     /** Finds the stations again after the kinds, bands, distance or count change. */
     fun refreshPicks() { _trip.value?.let(::show) }

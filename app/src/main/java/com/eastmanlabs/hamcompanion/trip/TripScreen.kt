@@ -14,7 +14,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -53,6 +52,7 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
     val saved by vm.saved.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val adding by vm.adding.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val channels = remember(picks) { tripChannels(picks) }
 
@@ -70,25 +70,7 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
         }
         val t = trip
         if (t == null) {
-            item {
-                OutlinedTextField(
-                    query, { vm.query.value = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("Town or address") },
-                )
-                Spacer(Modifier.height(8.dp))
-                PrimaryButton("Search", onClick = vm::search, enabled = busy == null)
-            }
-            if (places.isNotEmpty()) {
-                item {
-                    GroupLabel("Places")
-                    Group {
-                        places.forEachIndexed { i, p ->
-                            val short = p.name.substringBefore(",").trim().ifEmpty { p.name }
-                            GroupRow(short, sub = p.name.takeIf { it != short }, first = i == 0, onClick = { vm.choose(p) })
-                        }
-                    }
-                }
-            }
+            placeSearch(vm, query, places, busy == null, vm::choose)
             if (saved.isNotEmpty()) {
                 item { GroupLabel("Saved trips") }
                 item {
@@ -109,9 +91,23 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
             item {
                 Spacer(Modifier.height(4.dp))
                 Group {
-                    GroupRow(t.name, sub = listOf(t.toName, tripMiles(t)).joinToString(" · "), first = true)
+                    GroupRow(t.name, sub = tripMiles(t), first = true)
+                    t.stops.forEachIndexed { i, stop ->
+                        GroupRow(stop.shortName, sub = stop.name.takeIf { it != stop.shortName },
+                            leading = { Text("${i + 1}", color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.width(24.dp)) },
+                            trailing = if (t.stops.size < 2) null else ({
+                                MoreMenu(listOfNotNull(
+                                    ("Move up" to { vm.moveStopUp(i) }).takeIf { i > 0 }, ("Move down" to { vm.moveStopUp(i + 1) }).takeIf { i < t.stops.lastIndex },
+                                    "Remove" to { vm.removeStop(i) }))
+                            }))
+                    }
+                    if (adding) GroupRow("Cancel", onClick = vm::stopAdding) else GroupRow("+ Add a stop", onClick = vm::startAdding.takeIf { busy == null })
                 }
-                TripSettings(vm, most)
+                if (adding) Spacer(Modifier.height(8.dp))
+            }
+            if (adding) placeSearch(vm, query, places, busy == null, vm::addStop)
+            item {
+                TripSettings(vm)
                 Spacer(Modifier.height(8.dp))
                 PrimaryButton(
                     if (channels.isEmpty()) "Send to Radio" else "Send ${channels.size} to Radio",
@@ -120,6 +116,8 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = { onShowOnMap(t, picks) }, Modifier.fillMaxWidth()) { Text("Show on map") }
+                if (channels.size > most) Text("One zone or group on this radio holds $most. Fill one on the Radio tab, then pick the next and fill that.",
+                    color = HamColors.Amber, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 8.dp))
                 if (channels.size != picks.size && picks.isNotEmpty()) Text(channelNote(picks), color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 8.dp))
                 GroupLabel("Stations · ${picks.size}")
                 if (picks.isEmpty() && busy == null) {
@@ -155,6 +153,24 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
     }
 }
 
+/** Search box and the places found; [onPick] gets the one tapped. */
+private fun androidx.compose.foundation.lazy.LazyListScope.placeSearch(vm: TripViewModel, query: String, places: List<Place>, idle: Boolean, onPick: (Place) -> Unit) {
+    item {
+        OutlinedTextField(
+            query, { vm.query.value = it }, Modifier.fillMaxWidth(), singleLine = true,
+            placeholder = { Text("Town or address") },
+        )
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton("Search", onClick = vm::search, enabled = idle)
+    }
+    if (places.isNotEmpty()) item {
+        GroupLabel("Places")
+        Group {
+            places.forEachIndexed { i, p -> GroupRow(p.shortName, sub = p.name.takeIf { it != p.shortName }, first = i == 0, onClick = { onPick(p) }) }
+        }
+    }
+}
+
 /** Why the number of channels isn't the number of stations. */
 internal fun channelNote(picks: List<AlongRoute>): String {
     val mapOnly = picks.count { tripChannels(listOf(it)).isEmpty() }
@@ -168,11 +184,9 @@ internal fun tripMiles(t: Trip): String =
     "%.0f mi%s".format(t.route.miles, if (t.route.routed) " by road" else " · straight line")
 
 @Composable
-private fun TripSettings(vm: TripViewModel, most: Int) {
+private fun TripSettings(vm: TripViewModel) {
     val corridor by vm.corridorMiles.collectAsStateWithLifecycle()
     val max by vm.max.collectAsStateWithLifecycle()
-    // Another radio may hold fewer than was picked for the last one.
-    LaunchedEffect(most) { if (max > most) { vm.max.value = most.toFloat(); vm.refreshPicks() } }
     val kinds by vm.kinds.collectAsStateWithLifecycle()
     val bands by vm.bands.collectAsStateWithLifecycle()
     GroupLabel("What to look for")
@@ -186,7 +200,7 @@ private fun TripSettings(vm: TripViewModel, most: Int) {
         Text("Within ${corridor.toInt()} mi of the route", fontSize = 14.sp)
         Slider(corridor, { vm.corridorMiles.value = it }, valueRange = 2f..25f, onValueChangeFinished = vm::refreshPicks)
         Text("Up to ${max.toInt()} stations", fontSize = 14.sp)
-        Slider(max, { vm.max.value = it }, valueRange = 5f..most.toFloat(), onValueChangeFinished = vm::refreshPicks)
+        Slider(max, { vm.max.value = it }, valueRange = 5f..TRIP_MAX.toFloat(), onValueChangeFinished = vm::refreshPicks)
     }
 }
 

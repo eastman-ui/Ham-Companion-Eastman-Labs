@@ -97,6 +97,10 @@ Some are for the map only. All APRS stations share one frequency, and the radios
 M17. A repeater that also has FM is sent as an FM channel. DMR adds one channel per talkgroup, for a DMR radio.
 Airports are receive only and need a radio that can hear AM. You get one frequency for each airport, its weather if it has one.
 
+Tap **+ Add a stop** to visit several places. Stops can be moved or removed, and the route is planned again each time, which
+needs internet. A trip can list up to 300 stations. If that's more than one zone or group holds, fill one on the Radio tab,
+then pick the next and fill that.
+
 **Show on map** draws the route. The card at the top of the map opens the trip again, and its ✕ takes it off the map.
 
 ## APRS
