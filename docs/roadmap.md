@@ -15,6 +15,9 @@ These are in the app but haven't been proven on the air. Reports from real radio
 | RT-950 Pro on Ferrite or Hiram | Winlink by radio, automatic beacon, adding and renaming zones, WWV channels, sending JS8 (Hiram) |
 | UV-5R Mini, factory firmware | Reading, writing, backup and restore |
 | UV-5R Mini, HRL firmware | Winlink by radio, sending APRS and packet, restoring a backup |
+| DM-32UV on RadioFoundry | A DMR call on a channel the app added, moving and renaming channels, filling a zone, restoring a backup |
+| DM-32UV on factory or WaveX firmware | Reading |
+| All of them | Noticing that the radio was switched off |
 
 ## For every radio
 
@@ -80,6 +83,12 @@ These are in the app but haven't been proven on the air. Reports from real radio
 what works. It also runs on the NRF kind of Mini, which HRL's installer says not to flash.
 
 **On factory firmware:** channels only.
+
+## Baofeng DM-32UV
+
+- **Add, rename and delete zones** on RadioFoundry.
+- **DMR channels in presets.** Presets hold only FM and AM channels today.
+- **Writing on Baofeng's own firmware and WaveX.** Reading them needs a real-world test first.
 
 ## Not planned
 
