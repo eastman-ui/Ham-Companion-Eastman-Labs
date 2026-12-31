@@ -4,7 +4,7 @@ import com.eastmanlabs.hamcompanion.radio.rt950.Rt950Port
 import kotlinx.coroutines.channels.Channel
 
 /** A pretend Ferrite v0.9.18 radio speaking the link protocol, answering in 20-byte BLE pieces. */
-class FakeFerrite(var pin: String? = null) : Rt950Port {
+class FakeFerrite(var pin: String? = null) : Rt950Port, AutoCloseable {
     private var ch = Channel<ByteArray>(Channel.UNLIMITED)
     override val incoming get() = ch
     override val log: (String) -> Unit = {}
@@ -17,6 +17,19 @@ class FakeFerrite(var pin: String? = null) : Rt950Port {
     var hiramAprs = false
     /** Status to answer the COOP_RX poll with instead, such as busy. */
     var coopStatus: Int? = null
+    /** True: firmware that agrees to the fast Bluetooth rate. */
+    var takesFast = false
+    /** How many times the Bluetooth chip was switched to the fast rate. */
+    var speedUps = 0
+    /** Answers lost after the switch, as when it didn't take and the radio has to fall back. */
+    var lostAfterSpeedUp = 0
+    override val canSpeedUp get() = true
+    override suspend fun speedUp() {
+        speedUps++; dropAnswers = lostAfterSpeedUp
+        ch.trySend("!!!!".toByteArray() + ByteArray(16) { (it * 7).toByte() }) // the chip's own answer, not a frame
+    }
+    var closed = false
+    override fun close() { closed = true }
     val flavours = mutableListOf<String>()
     override fun flavour(name: String) { flavours += name }
     /** Slots A, B, C: A 146.520 VFO active, B channel 990, C 144.390 VFO. */
@@ -208,6 +221,7 @@ class FakeFerrite(var pin: String? = null) : Rt950Port {
                     if (!ignoreStop) m.state = 7
                     ok()
                 }
+                0x20 -> if (takesFast && p.contentEquals(byteArrayOf(0, 0xC2.toByte(), 1, 0))) ok() else status(4)
                 0x13 -> { writing = true; ok() }
                 0x14 -> { writing = false; ok() }
                 0x12 -> {

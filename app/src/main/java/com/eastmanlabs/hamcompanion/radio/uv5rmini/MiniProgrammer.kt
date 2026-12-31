@@ -6,6 +6,7 @@ import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
 import com.eastmanlabs.hamcompanion.radio.SlotResult
 import com.eastmanlabs.hamcompanion.radio.WriteResult
 import com.eastmanlabs.hamcompanion.staging.SlotChange
+import com.eastmanlabs.hamcompanion.radio.holding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
@@ -21,10 +22,8 @@ class MiniProgrammer(
 ) : ChannelProgrammer {
     private val session = MiniSession(port)
 
-    private suspend fun <T> whileBusy(what: String, block: suspend () -> T): T {
-        busy.value = what
-        try { return block() } finally { busy.value = null; (port as? AutoCloseable)?.close() }
-    }
+    private suspend fun <T> whileBusy(what: String, block: suspend () -> T): T =
+        busy.holding(what) { try { block() } finally { (port as? AutoCloseable)?.close() } }
 
     override suspend fun readAll(progress: (String) -> Unit): RadioSnapshot = whileBusy("reading radio") {
         val began = now()

@@ -98,7 +98,10 @@ class FerriteHybridLink(
         try {
             restore.get(address)?.let { restoreWith(s, address, it) } // left changed by a Winlink session that didn't finish
             aprsMhz = aprsHz(s.readAprs())?.div(1e6)
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { p.log("APRS frequency: ${e.message}") }
+        } catch (e: CancellationException) {
+            (p as? AutoCloseable)?.close(); state.value = LinkState.Off // [open] isn't set yet, so close() couldn't
+            throw e
+        } catch (e: Exception) { p.log("APRS frequency: ${e.message}") }
         open = p; session = s; connectedAddress = address
         state.value = LinkState.Connected
         jobs += scope.launch { s.frames.collect { _frames.emit(it) } }

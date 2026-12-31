@@ -22,6 +22,10 @@ interface Rt950Port {
     /** A fresh connection after a drop. */
     suspend fun reopen()
     val log: (String) -> Unit
+    /** Whether [speedUp] can work on this connection. */
+    val canSpeedUp: Boolean get() = false
+    /** Switches the radio's Bluetooth chip to its fast rate, until the radio is turned off. Only once the radio has agreed to it. */
+    suspend fun speedUp() {}
     /** The Ferrite build that answered ("hiram", or "hiram-aprs" with the APRS engine; empty for standard Ferrite), so screens know what it can do. */
     fun flavour(name: String) {}
 }

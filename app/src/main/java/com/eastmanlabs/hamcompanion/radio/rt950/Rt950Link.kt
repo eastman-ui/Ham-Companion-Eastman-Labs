@@ -50,7 +50,7 @@ object Rt950Health {
 
 /** BLE link to an RT-950 Pro (HM-10 style serial). No pairing: connect by address. */
 @SuppressLint("MissingPermission")
-/** [unlock] false for Ferrite, which talks at the Bluetooth chip's normal speed (the FF31 unlock would change it). */
+/** [unlock] false for Ferrite, which starts at the Bluetooth chip's normal speed; [speedUp] changes it once the radio agrees. */
 class Rt950Link(private val context: Context, private val address: String, private val unlock: Boolean = true) : Rt950Port, AutoCloseable {
     private var ch = Channel<ByteArray>(Channel.UNLIMITED)
     override val incoming get() = ch
@@ -92,7 +92,8 @@ class Rt950Link(private val context: Context, private val address: String, priva
         }
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             if (g !== gatt) return
-            if (c.uuid == UNLOCK_CHAR) {
+            if (c.uuid == UNLOCK_CHAR && !unlock) speedDone?.complete(status)
+            else if (c.uuid == UNLOCK_CHAR) {
                 if (status == BluetoothGatt.GATT_SUCCESS) ready?.complete(Unit)
                 else ready?.completeExceptionally(RadioError("RT-950 unlock failed (code $status)"))
             } else writeDone.trySend(status)
@@ -139,6 +140,21 @@ class Rt950Link(private val context: Context, private val address: String, priva
         log("Connected to RT-950 $address")
         readHealth()
     }
+
+    override val canSpeedUp get() = !unlock && gatt?.getService(SERVICE)?.getCharacteristic(UNLOCK_CHAR) != null
+
+    /** The same FF31 write stock firmware's programming starts with: its fifth byte (02) picks 115200. */
+    override suspend fun speedUp() {
+        val g = gatt ?: throw RadioError("Not connected")
+        val u = g.getService(SERVICE)?.getCharacteristic(UNLOCK_CHAR) ?: throw RadioError("RT-950 service is missing FF31")
+        g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) // for the rest of this connection
+        val done = CompletableDeferred<Int>().also { speedDone = it }
+        gattWrite({ g.writeCharacteristic(u, UNLOCK, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) }) {
+            val status = withTimeoutOrNull(2_000) { done.await() } ?: throw RadioError("the Bluetooth chip didn't confirm the fast rate")
+            if (status != BluetoothGatt.GATT_SUCCESS) throw RadioError("the Bluetooth chip refused the fast rate (code $status)")
+        }
+    }
+    @Volatile private var speedDone: CompletableDeferred<Int>? = null
 
     @Volatile private var extra: CompletableDeferred<Unit>? = null
 

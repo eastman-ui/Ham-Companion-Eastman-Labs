@@ -5,6 +5,15 @@ package com.eastmanlabs.hamcompanion.radio
 
 class RadioError(message: String, val status: Int? = null) : Exception(message)
 
+/** [RadioError.status] when another part of the app is using the radio; negative so it can't match a radio's own status. */
+const val RADIO_BUSY = -3
+
+/** Runs [block] holding the radio as [what]. Refuses if something else holds it, and only ever gives up its own claim. */
+internal suspend fun <T> kotlinx.coroutines.flow.MutableStateFlow<String?>.holding(what: String, block: suspend () -> T): T {
+    if (!compareAndSet(null, what)) throw RadioError("The radio is busy — wait for the current read or write to finish.", RADIO_BUSY)
+    try { return block() } finally { compareAndSet(what, null) }
+}
+
 enum class LinkState { Off, Connecting, Connected }
 
 interface RadioLink {

@@ -9,6 +9,7 @@ import com.eastmanlabs.hamcompanion.radio.WriteResult
 import com.eastmanlabs.hamcompanion.radio.rt950.Rt950Health
 import com.eastmanlabs.hamcompanion.radio.rt950.Rt950Port
 import com.eastmanlabs.hamcompanion.staging.SlotChange
+import com.eastmanlabs.hamcompanion.radio.holding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.IOException
@@ -38,10 +39,8 @@ class FerriteProgrammer(
 ) : ChannelProgrammer, ZoneWriter, SlotTuner, Js8Radio {
     private val session = FerriteSession(port, askPin, quietMs)
 
-    private suspend fun <T> whileBusy(what: String, block: suspend () -> T): T {
-        busy.value = what
-        try { return block() } finally { busy.value = null; (port as? AutoCloseable)?.close() }
-    }
+    private suspend fun <T> whileBusy(what: String, block: suspend () -> T): T =
+        busy.holding(what) { try { block() } finally { (port as? AutoCloseable)?.close() } }
 
     /** Puts back an APRS frequency a Winlink session left changed (the app died before restoring it). */
     private suspend fun restorePending() {
@@ -75,15 +74,16 @@ class FerriteProgrammer(
     }
 
     override suspend fun js8Open() {
-        busy.value = "JS8"
+        // The screen claims the radio as JS8 before opening it, so that claim is ours too.
+        if (busy.value != "JS8" && !busy.compareAndSet(null, "JS8")) throw RadioError("The radio is busy — wait for the current read or write to finish.", com.eastmanlabs.hamcompanion.radio.RADIO_BUSY)
         try {
             session.hello()
             restorePending()
             session.beginJs8()
         } catch (e: CancellationException) {
-            session.endJs8(); busy.value = null; (port as? AutoCloseable)?.close(); throw e
+            session.endJs8(); busy.compareAndSet("JS8", null); (port as? AutoCloseable)?.close(); throw e
         } catch (e: Exception) {
-            session.endJs8(); busy.value = null; (port as? AutoCloseable)?.close(); throw e
+            session.endJs8(); busy.compareAndSet("JS8", null); (port as? AutoCloseable)?.close(); throw e
         }
     }
 
@@ -116,7 +116,7 @@ class FerriteProgrammer(
 
     override suspend fun js8Close() {
         session.endJs8()
-        busy.value = null
+        busy.compareAndSet("JS8", null)
         (port as? AutoCloseable)?.close()
     }
 

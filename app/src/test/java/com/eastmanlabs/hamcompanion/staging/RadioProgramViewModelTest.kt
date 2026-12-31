@@ -750,4 +750,18 @@ class RadioProgramViewModelTest {
         assertTrue(vm.result.value!!.allOk)
         assertEquals(FE_ZONE_MAX, fe.channels.size); assertEquals(4, staging.items.value.size)
     }
+
+    @Test fun refusedReadLeavesTheOthersLinkOpen() = runTest(dispatcher) {
+        // Winlink claims the radio while the read is still connecting.
+        val busy = MutableStateFlow<String?>(null)
+        val slow = object : com.eastmanlabs.hamcompanion.radio.RadioLink by radio {
+            override suspend fun connect(address: String) { radio.connect(address); busy.value = "winlink" }
+        }
+        radio.close()
+        val vm = RadioProgramViewModel(slow, RadioFiles(tmp.root), StagingViewModel(db.staging()), busy, keepLinkOpen = { false }, io = dispatcher)
+        vm.read("AA:BB"); advanceUntilIdle()
+        assertTrue(vm.message.value!!.contains("busy")); assertNull(vm.snapshot.value)
+        assertEquals("winlink", busy.value)
+        assertEquals(com.eastmanlabs.hamcompanion.radio.LinkState.Connected, radio.connectionState.value)
+    }
 }
