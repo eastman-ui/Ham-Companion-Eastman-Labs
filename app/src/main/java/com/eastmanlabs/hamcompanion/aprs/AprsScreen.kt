@@ -167,16 +167,17 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
             TextButton(onClick = { showInbox = true; scope.launch { dao.markAllRead() } }) {
                 Text(if (unread > 0) "Inbox $unread" else "Inbox", color = HamColors.AccentText, fontWeight = FontWeight.SemiBold)
             }
-            com.eastmanlabs.hamcompanion.ui.MoreMenu(listOfNotNull(("Beacon" to { beacon = true }).takeIf { !hiram }, "Request weather for current location" to { weather = true }))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!hiram) SourceChip("Radio", radioOn, status.radio) { if (radioOn) { prefs.radioOn = false; apply() } else turnOn(Source.Radio) }
             SourceChip("Internet", internetOn, status.internet) { if (internetOn) { prefs.internetOn = false; apply() } else turnOn(Source.Internet) }
             if (hasSdr) SourceChip("SDR", sdrOn, status.sdr) { if (sdrOn) { prefs.sdrOn = false; apply() } else turnOnSdr() }
-            // Three sources leave too little room beside them.
-            if (!hasSdr || hiram) com.eastmanlabs.hamcompanion.ui.PrimaryButton("Send message", onClick = { sendTo = "" }, Modifier.weight(1f))
         }
-        if (hasSdr && !hiram) com.eastmanlabs.hamcompanion.ui.PrimaryButton("Send message", onClick = { sendTo = "" }, Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.eastmanlabs.hamcompanion.ui.PrimaryButton("Message", onClick = { sendTo = "" }, Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp))
+            com.eastmanlabs.hamcompanion.ui.OutlinedButton(onClick = { weather = true }, Modifier.weight(1f)) { Text("Weather", maxLines = 1) }
+            if (!hiram) com.eastmanlabs.hamcompanion.ui.OutlinedButton(onClick = { beacon = true }, Modifier.weight(1f)) { Text("Beacon", maxLines = 1) }
+        }
         LaunchedEffect(sdrProblem) { sdrOn = prefs.sdrOn }
         if (hasSdr) SdrLine(if (sdrOn && status.sdr == LinkState.Connected) "SDR on 144.390 · ${status.sdrHeard} packet${if (status.sdrHeard == 1) "" else "s"}" else "SDR receiver")
         sdrProblem?.let { Notice(it, HamColors.Amber) { AprsService.sdrProblem.value = null } }
@@ -234,7 +235,7 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
     )
     if (showInbox) ModalBottomSheet(onDismissRequest = { showInbox = false }, containerColor = HamColors.Panel) { Inbox(dao) { showInbox = false; sendTo = it } }
     if (beacon) BeaconDialog(prefs) { beacon = false }
-    if (weather) WeatherRequestDialog(prefs) { weather = false }
+    if (weather) WeatherScreen(prefs) { weather = false }
     // Full-screen dialog, not a bottom sheet: text fields in a fully expanded sheet couldn't be tapped on a Galaxy S23 FE.
     sendTo?.let { to ->
         androidx.compose.ui.window.Dialog(onDismissRequest = { sendTo = null },

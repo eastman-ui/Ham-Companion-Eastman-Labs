@@ -120,8 +120,8 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
 
 /** The one filled button on a screen. */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
-    Button(onClick, modifier.fillMaxWidth(), enabled = enabled, shape = RoundedCornerShape(10.dp),
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentPadding: androidx.compose.foundation.layout.PaddingValues = ButtonDefaults.ContentPadding) =
+    Button(onClick, modifier.fillMaxWidth(), enabled = enabled, contentPadding = contentPadding, shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(containerColor = HamColors.Accent)) { Text(text, fontWeight = FontWeight.SemiBold) }
 
 /** ⋯ button holding the rare actions. */

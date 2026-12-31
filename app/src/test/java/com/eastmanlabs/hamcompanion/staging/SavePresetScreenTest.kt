@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -82,7 +83,9 @@ class SavePresetScreenTest {
         assertEquals("CC:DD", ListenPrefs(ctx).radioAddress)
         org.junit.Assert.assertNull(vm.snapshot.value); assertTrue(vm.changes.value.isEmpty())
         assertEquals("Changes for Truck were dropped.", vm.message.value)
-        tap("Base"); tap("Forget…"); tap("Forget")
+        tap("Base")
+        compose.onNodeWithContentDescription("Rename Truck").assertExists()
+        compose.onNodeWithContentDescription("Forget Base").performClick(); compose.waitForIdle(); tap("Forget")
         org.junit.Assert.assertNull(ListenPrefs(ctx).radioAddress)
         compose.onNodeWithText("Choose a radio").assertExists(); compose.onNodeWithText("Add radio").assertExists()
     }

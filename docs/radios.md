@@ -205,7 +205,7 @@ You can add, edit, rename and delete channels in the zones the radio already has
 - A DMR repeater from the map, **Add channels** or a trip adds one channel for each of its talkgroups. You can also type one in: tap ⋮ on an
   empty channel, then **Add channel** and **DMR**.
 - A DMR channel hears and calls its own talkgroup. The app adds a talkgroup to the radio's list only if it isn't there yet.
-- To delete talkgroups, tap ⋯ next to **Read**, then **Talkgroups**. Only those that no channel, VFO or receive list uses can be deleted. A backup
+- To delete talkgroups, tap **Talkgroups** under the radio's name. Only those that no channel, VFO or receive list uses can be deleted. A backup
   can't bring one back, but adding a channel with the same talkgroup does.
 - Some repeaters have no published talkgroups. The app then uses talkgroup 9 on timeslot 2 and marks it as a guess.
 - To transmit on DMR the radio needs your own DMR ID, from [radioid.net](https://radioid.net/). The app doesn't set it.
@@ -248,8 +248,11 @@ With a USB receiver (RTL-SDR) you can also listen: see [Receiver](features.md#re
 Give each radio a name, such as "Truck" or "Go bag", even if several are the same model. On the Radio page, tap the radio's name:
 
 - **Pick a radio** to use it. The app drops what it read from the last one, along with any changes you hadn't written, so channels can't go to the wrong radio.
-- **Add a radio…** asks for its kind and a name. The first time you tap **Read**, choose its Bluetooth device.
-- **Rename…** and **Forget…** change only the app's list, never the radio. A forgotten radio keeps its backups.
+- **+ Add a radio** asks for its kind and a name. The first time you tap **Read**, choose its Bluetooth device.
+- **Pencil** renames that radio. **Rename radio** in **⋯** does the same for the radio in use.
+- **Trash can** takes that radio off the list. Its backups stay.
+
+Renaming and forgetting change only the app's list, never the radio.
 
 The radio you pick is also the one APRS, Winlink and the packet terminal use. Backups show the radio's name.
 
