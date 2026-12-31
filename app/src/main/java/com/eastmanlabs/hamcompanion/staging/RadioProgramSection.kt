@@ -61,7 +61,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.foundation.selection.selectable
@@ -428,7 +428,7 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     val current = remember(version) { saved.current }
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<SavedRadio?>(null) }
-    var forgetting by remember { mutableStateOf(false) }
+    var forgetting by remember { mutableStateOf<SavedRadio?>(null) }
     /** Runs [change], and if that put another radio in use, drops what was read from the old one. */
     fun use(change: () -> Unit) {
         val was = saved.current
@@ -441,18 +441,18 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     renaming?.let { radio -> NameDialog("Rename radio", radio.name, com.eastmanlabs.hamcompanion.radio.RADIO_NAME_MAX, "Only in this app. Nothing changes on the radio.", confirm = "Save", upper = false,
         warn = { n -> "Another radio has this name.".takeIf { radios.any { it.id != radio.id && it.name.equals(n.trim(), ignoreCase = true) } } },
         onDone = { saved.rename(radio.id, it); renaming = null }, onDismiss = { renaming = null }) }
-    if (forgetting && current != null) AlertDialog(
-        onDismissRequest = { forgetting = false },
-        title = { Text("Forget ${current.name}?") },
-        text = { Text("Takes it off this list. Nothing changes on the radio, and its backups stay. APRS stops using it.") },
-        confirmButton = { TextButton(onClick = { use { saved.forget(current.id) }; forgetting = false }) { Text("Forget") } },
-        dismissButton = { TextButton(onClick = { forgetting = false }) { Text("Cancel") } },
-    )
+    forgetting?.let { radio -> AlertDialog(
+        onDismissRequest = { forgetting = null },
+        title = { Text("Forget ${radio.name}?") },
+        text = { Text("Takes it off this list. Nothing changes on the radio, and its backups stay." + if (radio.id == current?.id) " APRS stops using it." else "") },
+        confirmButton = { TextButton(onClick = { use { saved.forget(radio.id) }; forgetting = null }) { Text("Forget") } },
+        dismissButton = { TextButton(onClick = { forgetting = null }) { Text("Cancel") } },
+    ) }
     com.eastmanlabs.hamcompanion.ui.GroupLabel("On the radio")
     HamCard {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         RadioMenu(radios, current, idle, onPick = { r -> if (r.id != current?.id) use { saved.select(r.id) } }, onAdd = { adding = true }, onRename = { renaming = it },
-            onForget = { forgetting = true }, modifier = Modifier.weight(1f))
+            onForget = { forgetting = it }, modifier = Modifier.weight(1f))
         if (!isDm) com.eastmanlabs.hamcompanion.ui.BatteryBadge(health?.batteryPercent)
         if (!isDm) com.eastmanlabs.hamcompanion.ui.SignalBars(health?.rssi)
         androidx.compose.material3.FilledTonalButton(onClick = { if (current == null) adding = true else withRadio { prog.read(it) } }, enabled = idle,
@@ -492,9 +492,9 @@ private fun NotAnswering(prog: RadioProgramViewModel, cable: Boolean) {
     if (changes.isNotEmpty()) Text("Your ${counted(changes.size, "unwritten change")} ${if (changes.size == 1) "is" else "are"} kept.", color = HamColors.Secondary, fontSize = 12.sp)
 }
 
-/** The radio in use by name; tapping it lists the others. */
+/** The radio in use by name; tapping it opens a panel with all of them. */
 @Composable
-internal fun RadioMenu(radios: List<SavedRadio>, current: SavedRadio?, enabled: Boolean, onPick: (SavedRadio) -> Unit, onAdd: () -> Unit, onRename: (SavedRadio) -> Unit, onForget: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RadioMenu(radios: List<SavedRadio>, current: SavedRadio?, enabled: Boolean, onPick: (SavedRadio) -> Unit, onAdd: () -> Unit, onRename: (SavedRadio) -> Unit, onForget: (SavedRadio) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Row(Modifier.clickable(enabled = enabled) { if (radios.isEmpty()) onAdd() else open = true }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -502,24 +502,38 @@ internal fun RadioMenu(radios: List<SavedRadio>, current: SavedRadio?, enabled: 
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (radios.isNotEmpty()) Icon(Icons.Filled.ExpandMore, contentDescription = "Choose radio", tint = HamColors.Secondary)
         }
-        DropdownMenu(open, { open = false }) {
-            radios.forEach { r ->
-                DropdownMenuItem(
-                    text = { Column {
-                        Text(r.name, fontWeight = if (r.id == current?.id) FontWeight.SemiBold else FontWeight.Normal)
-                        if (r.name != r.model.label) Text(r.model.label, color = HamColors.Secondary, fontSize = 12.sp)
-                    } },
-                    trailingIcon = { Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (r.id == current?.id) Icon(Icons.Filled.Check, contentDescription = "In use", tint = HamColors.Green)
-                        androidx.compose.material3.IconButton(onClick = { open = false; onRename(r) }) { Icon(Icons.Filled.Edit, contentDescription = "Rename ${r.name}", tint = HamColors.Secondary, modifier = Modifier.size(18.dp)) }
-                    } },
-                    onClick = { open = false; onPick(r) })
+    }
+    if (open) RadioListSheet(radios, current, onPick, onAdd, onRename, onForget) { open = false }
+}
+
+/** Every saved radio in a scrolling list, with adding one always in reach. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun RadioListSheet(radios: List<SavedRadio>, current: SavedRadio?, onPick: (SavedRadio) -> Unit, onAdd: () -> Unit, onRename: (SavedRadio) -> Unit, onForget: (SavedRadio) -> Unit, onClose: () -> Unit) {
+    val at = radios.indexOfFirst { it.id == current?.id }
+    // Opens with the radio in use on screen, however long the list is.
+    val list = androidx.compose.foundation.lazy.rememberLazyListState((at - 2).coerceAtLeast(0))
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose, containerColor = HamColors.Panel,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            Text("Your radios · ${radios.size}", fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.padding(bottom = 8.dp))
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f, fill = false), state = list) {
+                items(radios.size, key = { radios[it].id }) { i ->
+                    val r = radios[i]; val on = r.id == current?.id
+                    Row(Modifier.fillMaxWidth().background(if (on) HamColors.Raised else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                        .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { onClose(); onPick(r) }.heightIn(min = 56.dp).padding(start = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(r.name, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            val sub = listOfNotNull(r.model.label.takeIf { it != r.name }, "in use".takeIf { on }).joinToString(" · ")
+                            if (sub.isNotEmpty()) Text(sub, color = if (on) HamColors.Green else HamColors.Secondary, fontSize = 12.sp)
+                        }
+                        androidx.compose.material3.IconButton(onClick = { onClose(); onRename(r) }) { Icon(Icons.Filled.Edit, contentDescription = "Rename ${r.name}", tint = HamColors.Secondary, modifier = Modifier.size(20.dp)) }
+                        androidx.compose.material3.IconButton(onClick = { onClose(); onForget(r) }) { Icon(Icons.Filled.Delete, contentDescription = "Forget ${r.name}", tint = HamColors.Secondary, modifier = Modifier.size(20.dp)) }
+                    }
+                }
             }
-            androidx.compose.material3.HorizontalDivider()
-            DropdownMenuItem(text = { Text("Add a radio…") }, onClick = { open = false; onAdd() })
-            if (current != null) {
-                DropdownMenuItem(text = { Text("Forget…") }, onClick = { open = false; onForget() })
-            }
+            com.eastmanlabs.hamcompanion.ui.OutlinedButton(onClick = { onClose(); onAdd() }, Modifier.fillMaxWidth().padding(top = 12.dp)) { Text("+ Add a radio") }
         }
     }
 }
