@@ -225,7 +225,7 @@ class MainActivity : ComponentActivity() {
                             stagingVm.add(it)
                             android.widget.Toast.makeText(ctx, "Added ${it.callsign ?: "gateway"} to Radio list", android.widget.Toast.LENGTH_SHORT).show()
                         }
-                        Section.Lookup, Section.Contacts -> LookupScreen(section == Section.Contacts, { nav.open(Section.Contacts) }, callsigns, callLog, db.stations()::townSpot) {
+                        Section.Lookup, Section.Contacts, Section.Activate -> LookupScreen(section, { nav.open(Section.Contacts) }, callsigns, callLog, db.stations()::townSpot) {
                             if (aprsPrefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950) programVm.lastKnownMhz.value
                             else com.eastmanlabs.hamcompanion.radio.Radio.link(ctx).takeIf { it.connectionState.value == com.eastmanlabs.hamcompanion.radio.LinkState.Connected }
                                 ?.currentRxMhz()

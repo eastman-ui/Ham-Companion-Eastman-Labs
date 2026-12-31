@@ -18,6 +18,9 @@ private val BANDS = listOf(
     144.0..148.0 to "2m", 222.0..225.0 to "1.25m", 420.0..450.0 to "70cm", 902.0..928.0 to "33cm", 1240.0..1300.0 to "23cm",
 )
 
+/** The ham band [mhz] is in, like "20m"; null outside them. */
+internal fun bandOf(mhz: Double?): String? = mhz?.let { f -> BANDS.firstOrNull { f in it.first }?.second }
+
 private val DAY = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneOffset.UTC)
 private val TIME = DateTimeFormatter.ofPattern("HHmmss").withZone(ZoneOffset.UTC)
 
@@ -36,13 +39,16 @@ fun adif(entries: List<CallLogEntry>, myCall: String): String = buildString {
     entries.forEach { e ->
         val at = Instant.ofEpochMilli(e.at); val mode = LOG_MODES[e.mode]
         append(field("CALL", e.call)).append(field("QSO_DATE", DAY.format(at))).append(field("TIME_ON", TIME.format(at)))
-        append(field("BAND", e.mhz?.let { f -> BANDS.firstOrNull { f in it.first }?.second }))
+        append(field("BAND", bandOf(e.mhz)))
         append(field("FREQ", e.mhz?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }))
         append(field("MODE", mode?.first)).append(field("SUBMODE", mode?.second)).append(field("NAME", e.name))
         append(field("RST_SENT", reportDigits(e.sent))).append(field("RST_RCVD", reportDigits(e.received)))
         append(field("GRIDSQUARE", e.theirGrid?.takeIf { !e.gridGuessed && e.theirSpot != null }))
         e.park?.let { p ->
             if (isSummit(p)) append(field("SOTA_REF", p)) else append(field("SIG", "POTA")).append(field("SIG_INFO", p)).append(field("POTA_REF", p))
+        }
+        e.myPark?.let { p ->
+            if (isSummit(p)) append(field("MY_SOTA_REF", p)) else append(field("MY_SIG", "POTA")).append(field("MY_SIG_INFO", p)).append(field("MY_POTA_REF", p))
         }
         append(field("STATION_CALLSIGN", myCall)).append(field("MY_GRIDSQUARE", e.grid)).append(field("MY_CITY", e.place?.substringBefore(",")))
         append(field("COMMENT", e.note)).append("<EOR>\n")
