@@ -29,7 +29,7 @@ class TripBarTest {
         val a = LatLon(39.74, -104.99); val b = LatLon(39.06, -108.55)
         vm.showTrip(Trip("To Grand Junction", a, "Grand Junction, Colorado", b, Route(listOf(a, b), 243.0, true)), listOf(rpt("N0CALL", 146.94)))
         compose.setContent { val t by vm.trip.collectAsState(); t?.let { TripBar(it, onOpen = { opened++ }, onClear = vm::clearTrip) } }
-        compose.onNodeWithText("243 mi by road · 1 repeater").assertIsDisplayed()
+        compose.onNodeWithText("243 mi by road · 1 station").assertIsDisplayed()
         compose.onNodeWithText("Trip to Grand Junction").performClick(); assertEquals(1, opened)
         compose.onNodeWithContentDescription("Clear trip from the map").performClick(); compose.waitForIdle()
         assertNull(vm.trip.value); compose.onNodeWithText("Trip to Grand Junction").assertDoesNotExist(); assertEquals(1, opened)

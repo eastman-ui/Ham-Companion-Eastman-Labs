@@ -195,9 +195,9 @@ class MainActivity : ComponentActivity() {
                         Section.Trip -> com.eastmanlabs.hamcompanion.trip.TripScreen(tripVm, most = programVm.room(programVm.selectedGroup.value).holds,
                             onShowOnMap = { t, picks -> mapVm.showTrip(t, picks.map { it.station }); nav.open(Section.Map) },
                             onSendToRadio = { picks ->
-                                stagingVm.addAll(picks.map { com.eastmanlabs.hamcompanion.export.Channel(com.eastmanlabs.hamcompanion.station.defaultName(it.station), it.station) })
+                                stagingVm.addAll(picks.map { com.eastmanlabs.hamcompanion.export.Channel(com.eastmanlabs.hamcompanion.station.defaultName(it), it) })
                                 nav.open(Section.Radio)
-                                android.widget.Toast.makeText(ctx, "Added ${picks.size} in driving order. Pick a group and tap Fill group.", android.widget.Toast.LENGTH_LONG).show()
+                                android.widget.Toast.makeText(ctx, "Added ${picks.size} in driving order. Pick a group and tap Fill group. If it fills up, do the same with the next one.", android.widget.Toast.LENGTH_LONG).show()
                             })
                         Section.Radio -> RadioScreen(stagingVm, programVm, aprsPrefs, db.stations(), mapVm::mapCenter, gear, here)
                         Section.Receiver -> com.eastmanlabs.hamcompanion.sdr.ReceiverScreen(db.stations(), here, onAircraft = { plugged ->

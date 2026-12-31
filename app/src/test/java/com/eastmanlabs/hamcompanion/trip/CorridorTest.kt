@@ -3,6 +3,7 @@ package com.eastmanlabs.hamcompanion.trip
 import com.eastmanlabs.hamcompanion.map.FakeStations
 import com.eastmanlabs.hamcompanion.station.Band
 import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.station.rpt
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -45,7 +46,44 @@ class CorridorTest {
         val q = FakeStations(listOf<Station>(
             at("TWO", 5.0), at("SEVENTY", 20.0, out = 445.5), at("DMR", 25.0, mode = "DMR"), at("TWO2", 60.0, 1.0),
         ))
-        val got = repeatersAlong(q, route, corridorMiles = 10.0, bands = setOf(Band.TwoMeter), max = 30)
+        val got = stationsAlong(q, route, corridorMiles = 10.0, kinds = setOf(TripKind.Fm), bands = setOf(Band.TwoMeter), max = 30)
         assertEquals(listOf("TWO", "TWO2"), got.map { it.station.callsign })
+    }
+
+    private val mixed = FakeStations(listOf<Station>(
+        at("FM", 5.0), at("BOTH", 10.0).copy(notes = "Digital modes: Fusion"), at("STAR", 15.0, mode = "D-STAR"),
+        at("DMR", 20.0, out = 445.5, mode = "DMR").copy(kind = StationKind.Dmr), at("GMRS", 25.0, out = 462.6).copy(kind = StationKind.Gmrs),
+        at("DIGI", 30.0, out = 144.39, mode = "APRS").copy(kind = StationKind.AprsDigi),
+        at("KAAA", 35.0, out = 121.8, mode = "AM").copy(id = "a1", kind = StationKind.Airport, notes = "GND"),
+        at("KAAA", 35.0, out = 120.3, mode = "AM").copy(id = "a2", kind = StationKind.Airport, notes = "ATIS"),
+    ))
+    private suspend fun along(vararg kinds: TripKind, bands: Set<Band> = setOf(Band.TwoMeter), max: Int = 30) =
+        stationsAlong(mixed, route, 10.0, kinds.toSet(), bands, max)
+
+    @Test fun eachKindFindsItsOwn() = runTest {
+        assertEquals(listOf("FM", "BOTH"), along(TripKind.Fm).map { it.station.callsign })
+        assertEquals(listOf("BOTH", "STAR"), along(TripKind.Digital).map { it.station.callsign })
+        assertEquals(listOf("FM", "BOTH", "STAR"), along(TripKind.Fm, TripKind.Digital).map { it.station.callsign })
+        assertEquals(emptyList<String>(), along(TripKind.Dmr).map { it.station.callsign }) // 70 cm is off
+        assertEquals(listOf("DMR"), along(TripKind.Dmr, bands = setOf(Band.SeventyCm)).map { it.station.callsign })
+        assertEquals(listOf("GMRS", "DIGI", "KAAA"), along(TripKind.Gmrs, TripKind.Aprs, TripKind.Airport, bands = emptySet()).map { it.station.callsign })
+        assertEquals(emptyList<AlongRoute>(), along())
+    }
+
+    @Test fun anAirportShowsOnceWithItsWeather() = runTest {
+        assertEquals(listOf(120.3), along(TripKind.Airport).map { it.station.outputMhz })
+    }
+
+    @Test fun commonKindsLeaveRoomForRareOnes() {
+        assertEquals(listOf(10, 18, 2), shares(listOf(10, 300, 2), 30))
+        assertEquals(listOf(15, 15), shares(listOf(300, 300), 30))
+        assertEquals(listOf(4, 3), shares(listOf(4, 3), 30))
+    }
+
+    @Test fun onlyWhatARadioCanHoldBecomesChannels() = runTest {
+        val all = along(*TripKind.entries.toTypedArray(), bands = setOf(Band.TwoMeter, Band.SeventyCm))
+        assertEquals(7, all.size)
+        assertEquals(listOf("FM", "BOTH", "DMR", "GMRS", "KAAA"), tripChannels(all).map { it.callsign })
+        assertTrue(channelNote(all), channelNote(all).contains("2 are for the map only"))
     }
 }

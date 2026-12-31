@@ -104,7 +104,7 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | --- | --- | --- |
 | Map tiles | OpenFreeMap | The area you're viewing |
 | Place search | Nominatim (OpenStreetMap) | What you type |
-| Trip routes | OSRM demo server | Start and end points |
+| Trip routes | OSRM demo server | Start, stops and end |
 | Ground heights | Terrain Tiles on AWS | The area you're checking |
 | Weather radar | Iowa State University (IEM) | The area you're viewing |
 | Airport weather | US National Weather Service (aviationweather.gov) | The airport you ask about, and your area to about 7 miles when it lists the nearest |

@@ -17,7 +17,25 @@ import java.net.URLEncoder
 
 data class Place(val name: String, val lat: Double, val lon: Double)
 data class Route(val points: List<LatLon>, val miles: Double, val routed: Boolean)
-data class Trip(val name: String, val from: LatLon, val toName: String, val to: LatLon, val route: Route)
+/** [via]: places visited on the way, in order, before the last one ([toName]). */
+data class Trip(val name: String, val from: LatLon, val toName: String, val to: LatLon, val route: Route, val via: List<Place> = emptyList()) {
+    /** Every place visited, in order. */
+    val stops: List<Place> get() = via + Place(toName, to.lat, to.lon)
+}
+
+val Place.shortName: String get() = name.substringBefore(",").trim().ifEmpty { name }
+
+/** The trip from [from] through [stops], named after them. */
+fun tripThrough(from: LatLon, stops: List<Place>, route: Route): Trip {
+    val last = stops.last()
+    val via = stops.dropLast(1)
+    val name = "To ${last.shortName}" + when (via.size) {
+        0 -> ""
+        1, 2 -> " via " + via.joinToString(" and ") { it.shortName }
+        else -> " via ${via.first().shortName} and ${via.size - 1} more"
+    }
+    return Trip(name, from, last.name, LatLon(last.lat, last.lon), route, via)
+}
 
 private const val METERS_PER_MILE = 1609.344
 
@@ -36,7 +54,7 @@ fun parseOsrm(json: String): Route {
     return Route(pts, r.getDouble("distance") / METERS_PER_MILE, routed = true)
 }
 
-fun straightRoute(a: LatLon, b: LatLon) = Route(listOf(a, b), distanceMiles(a.lat, a.lon, b.lat, b.lon), routed = false)
+fun straightRoute(points: List<LatLon>) = Route(points, points.zipWithNext { a, b -> distanceMiles(a.lat, a.lon, b.lat, b.lon) }.sum(), routed = false)
 
 /** Drops points closer than [minMiles] to the last kept one; always keeps both ends. */
 fun simplify(pts: List<LatLon>, minMiles: Double = 0.5): List<LatLon> {
@@ -71,8 +89,9 @@ object TripNet {
         }
     }
 
-    suspend fun route(a: LatLon, b: LatLon): Route = withContext(Dispatchers.IO) {
-        val r = parseOsrm(get("https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson"))
+    /** The road through [points] in order. */
+    suspend fun route(points: List<LatLon>): Route = withContext(Dispatchers.IO) {
+        val r = parseOsrm(get("https://router.project-osrm.org/route/v1/driving/${points.joinToString(";") { "${it.lon},${it.lat}" }}?overview=full&geometries=geojson"))
         r.copy(points = simplify(r.points))
     }
 }
@@ -97,6 +116,7 @@ private fun LatLon.json() = JSONArray().put(lat).put(lon)
 private fun JSONArray.latLon() = LatLon(getDouble(0), getDouble(1))
 
 internal fun tripJson(t: Trip): JSONObject = JSONObject().put("name", t.name).put("from", t.from.json()).put("toName", t.toName).put("to", t.to.json())
+    .put("via", JSONArray().also { a -> t.via.forEach { a.put(JSONObject().put("name", it.name).put("at", LatLon(it.lat, it.lon).json())) } })
     .put("miles", t.route.miles).put("routed", t.route.routed)
     .put("points", JSONArray().also { a -> t.route.points.forEach { a.put(it.json()) } })
 
@@ -104,5 +124,7 @@ internal fun tripJson(t: Trip): JSONObject = JSONObject().put("name", t.name).pu
 internal fun tripFromJson(o: JSONObject): Trip {
     val p = o.getJSONArray("points")
     return Trip(o.getString("name"), o.getJSONArray("from").latLon(), o.getString("toName"), o.getJSONArray("to").latLon(),
-        Route((0 until p.length()).map { p.getJSONArray(it).latLon() }, o.getDouble("miles"), o.getBoolean("routed")))
+        Route((0 until p.length()).map { p.getJSONArray(it).latLon() }, o.getDouble("miles"), o.getBoolean("routed")),
+        // Not in trips saved before a trip could have several stops.
+        o.optJSONArray("via")?.let { v -> (0 until v.length()).map { v.getJSONObject(it) }.map { s -> s.getJSONArray("at").latLon().let { Place(s.getString("name"), it.lat, it.lon) } } }.orEmpty())
 }

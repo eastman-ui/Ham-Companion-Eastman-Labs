@@ -11,12 +11,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import com.eastmanlabs.hamcompanion.ui.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,6 +25,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eastmanlabs.hamcompanion.map.freqLabel
 import com.eastmanlabs.hamcompanion.map.offsetLabel
 import com.eastmanlabs.hamcompanion.map.toneLabel
+import com.eastmanlabs.hamcompanion.staging.BANDS
+import com.eastmanlabs.hamcompanion.staging.Chips
+import com.eastmanlabs.hamcompanion.staging.flip
+import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.StationKind
+import com.eastmanlabs.hamcompanion.station.airportType
+import com.eastmanlabs.hamcompanion.station.digitalCodes
+import com.eastmanlabs.hamcompanion.station.modeLabel
 import com.eastmanlabs.hamcompanion.ui.AlertCard
 import com.eastmanlabs.hamcompanion.ui.Group
 import com.eastmanlabs.hamcompanion.ui.GroupLabel
@@ -38,14 +45,16 @@ import com.eastmanlabs.hamcompanion.ui.PrimaryButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
 
 @Composable
-fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.export.UV_PRO_GROUP_MAX, onShowOnMap: (Trip, List<AlongRoute>) -> Unit, onSendToRadio: (List<AlongRoute>) -> Unit) {
+fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.export.UV_PRO_GROUP_MAX, onShowOnMap: (Trip, List<AlongRoute>) -> Unit, onSendToRadio: (List<Station>) -> Unit) {
     val trip by vm.trip.collectAsStateWithLifecycle()
     val picks by vm.picks.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
     val saved by vm.saved.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val adding by vm.adding.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
+    val channels = remember(picks) { tripChannels(picks) }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item {
@@ -61,25 +70,7 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
         }
         val t = trip
         if (t == null) {
-            item {
-                OutlinedTextField(
-                    query, { vm.query.value = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("Town or address") },
-                )
-                Spacer(Modifier.height(8.dp))
-                PrimaryButton("Search", onClick = vm::search, enabled = busy == null)
-            }
-            if (places.isNotEmpty()) {
-                item {
-                    GroupLabel("Places")
-                    Group {
-                        places.forEachIndexed { i, p ->
-                            val short = p.name.substringBefore(",").trim().ifEmpty { p.name }
-                            GroupRow(short, sub = p.name.takeIf { it != short }, first = i == 0, onClick = { vm.choose(p) })
-                        }
-                    }
-                }
-            }
+            placeSearch(vm, query, places, busy == null, vm::choose)
             if (saved.isNotEmpty()) {
                 item { GroupLabel("Saved trips") }
                 item {
@@ -100,20 +91,37 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
             item {
                 Spacer(Modifier.height(4.dp))
                 Group {
-                    GroupRow(t.name, sub = listOf(t.toName, tripMiles(t)).joinToString(" · "), first = true)
+                    GroupRow(t.name, sub = tripMiles(t), first = true)
+                    t.stops.forEachIndexed { i, stop ->
+                        GroupRow(stop.shortName, sub = stop.name.takeIf { it != stop.shortName },
+                            leading = { Text("${i + 1}", color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.width(24.dp)) },
+                            trailing = if (t.stops.size < 2) null else ({
+                                MoreMenu(listOfNotNull(
+                                    ("Move up" to { vm.moveStopUp(i) }).takeIf { i > 0 }, ("Move down" to { vm.moveStopUp(i + 1) }).takeIf { i < t.stops.lastIndex },
+                                    "Remove" to { vm.removeStop(i) }))
+                            }))
+                    }
+                    if (adding) GroupRow("Cancel", onClick = vm::stopAdding) else GroupRow("+ Add a stop", onClick = vm::startAdding.takeIf { busy == null })
                 }
-                TripSettings(vm, most)
+                if (adding) Spacer(Modifier.height(8.dp))
+            }
+            if (adding) placeSearch(vm, query, places, busy == null, vm::addStop)
+            item {
+                TripSettings(vm)
                 Spacer(Modifier.height(8.dp))
                 PrimaryButton(
-                    if (picks.isEmpty()) "Send to Radio" else "Send ${picks.size} to Radio",
-                    onClick = { onSendToRadio(picks) },
-                    enabled = picks.isNotEmpty(),
+                    if (channels.isEmpty()) "Send to Radio" else "Send ${channels.size} to Radio",
+                    onClick = { onSendToRadio(channels) },
+                    enabled = channels.isNotEmpty(),
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = { onShowOnMap(t, picks) }, Modifier.fillMaxWidth()) { Text("Show on map") }
-                GroupLabel("Repeaters · ${picks.size}")
+                if (channels.size > most) Text("One zone or group on this radio holds $most. Fill one on the Radio tab, then pick the next and fill that.",
+                    color = HamColors.Amber, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 8.dp))
+                if (channels.size != picks.size && picks.isNotEmpty()) Text(channelNote(picks), color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 8.dp))
+                GroupLabel("Stations · ${picks.size}")
                 if (picks.isEmpty() && busy == null) {
-                    Text("None found. Widen the distance or turn a band on.", color = HamColors.Secondary, fontSize = 13.sp,
+                    Text("None found. Widen the distance or pick more to look for.", color = HamColors.Secondary, fontSize = 13.sp,
                         modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
                 }
             }
@@ -125,7 +133,8 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
                             GroupRow(
                                 s.callsign ?: "?",
                                 sub = listOfNotNull(
-                                    "${freqLabel(s.outputMhz)} ${offsetLabel(s)} ${toneLabel(s.txTone)}".trim(),
+                                    kindName(s),
+                                    tripLine(s),
                                     s.city,
                                     "%.1f mi off route".format(a.offMiles),
                                 ).joinToString(" · "),
@@ -144,31 +153,74 @@ fun TripScreen(vm: TripViewModel, most: Int = com.eastmanlabs.hamcompanion.expor
     }
 }
 
+/** Search box and the places found; [onPick] gets the one tapped. */
+private fun androidx.compose.foundation.lazy.LazyListScope.placeSearch(vm: TripViewModel, query: String, places: List<Place>, idle: Boolean, onPick: (Place) -> Unit) {
+    item {
+        OutlinedTextField(
+            query, { vm.query.value = it }, Modifier.fillMaxWidth(), singleLine = true,
+            placeholder = { Text("Town or address") },
+        )
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton("Search", onClick = vm::search, enabled = idle)
+    }
+    if (places.isNotEmpty()) item {
+        GroupLabel("Places")
+        Group {
+            places.forEachIndexed { i, p -> GroupRow(p.shortName, sub = p.name.takeIf { it != p.shortName }, first = i == 0, onClick = { onPick(p) }) }
+        }
+    }
+}
+
+/** Why the number of channels isn't the number of stations. */
+internal fun channelNote(picks: List<AlongRoute>): String {
+    val mapOnly = picks.count { tripChannels(listOf(it)).isEmpty() }
+    return listOfNotNull(
+        "DMR adds a channel for each talkgroup.".takeIf { picks.any { it.station.kind == StationKind.Dmr } },
+        "$mapOnly ${if (mapOnly == 1) "is" else "are"} for the map only: APRS shares one frequency, and these radios can't hold other digital modes.".takeIf { mapOnly > 0 },
+    ).joinToString(" ")
+}
+
 internal fun tripMiles(t: Trip): String =
     "%.0f mi%s".format(t.route.miles, if (t.route.routed) " by road" else " · straight line")
 
 @Composable
-private fun TripSettings(vm: TripViewModel, most: Int) {
+private fun TripSettings(vm: TripViewModel) {
     val corridor by vm.corridorMiles.collectAsStateWithLifecycle()
     val max by vm.max.collectAsStateWithLifecycle()
-    val two by vm.twoMeter.collectAsStateWithLifecycle()
-    val seventy by vm.seventy.collectAsStateWithLifecycle()
-    // Another radio may hold fewer than was picked for the last one.
-    LaunchedEffect(most) { if (max > most) { vm.max.value = most.toFloat(); vm.refreshPicks() } }
-    GroupLabel("Along the route")
-    Group {
-        BandRow("2 m", two, first = true) { vm.twoMeter.value = it; vm.refreshPicks() }
-        BandRow("70 cm", seventy, first = false) { vm.seventy.value = it; vm.refreshPicks() }
+    val kinds by vm.kinds.collectAsStateWithLifecycle()
+    val bands by vm.bands.collectAsStateWithLifecycle()
+    GroupLabel("What to look for")
+    Chips(TripKind.entries.map { it to it.label }, kinds) { vm.kinds.value = kinds.flip(it); vm.refreshPicks() }
+    if (kinds.any { it.hasBands }) {
+        GroupLabel("Bands")
+        Chips(BANDS, bands) { vm.bands.value = bands.flip(it); vm.refreshPicks() }
     }
+    GroupLabel("How far and how many")
     HamCard {
         Text("Within ${corridor.toInt()} mi of the route", fontSize = 14.sp)
         Slider(corridor, { vm.corridorMiles.value = it }, valueRange = 2f..25f, onValueChangeFinished = vm::refreshPicks)
-        Text("Up to ${max.toInt()} repeaters", fontSize = 14.sp)
-        Slider(max, { vm.max.value = it }, valueRange = 5f..most.toFloat(), onValueChangeFinished = vm::refreshPicks)
+        Text("Up to ${max.toInt()} stations", fontSize = 14.sp)
+        Slider(max, { vm.max.value = it }, valueRange = 5f..TRIP_MAX.toFloat(), onValueChangeFinished = vm::refreshPicks)
     }
 }
 
-@Composable
-private fun BandRow(label: String, checked: Boolean, first: Boolean, onChange: (Boolean) -> Unit) {
-    GroupRow(label, first = first, trailing = { Switch(checked = checked, onCheckedChange = onChange) })
+/** What to say about [s] after its name: how to tune it, or how to reach its digital side. */
+internal fun tripLine(s: Station): String = listOfNotNull(
+    when {
+        s.kind == StationKind.Airport -> freqLabel(s.outputMhz) + " " + s.airportType
+        s.kind == StationKind.Repeater || s.kind == StationKind.Gmrs || s.kind == StationKind.Dmr -> listOf(freqLabel(s.outputMhz), offsetLabel(s), toneLabel(s.txTone).takeIf { s.mode.uppercase() == "FM" }).filterNotNull().joinToString(" ")
+        else -> freqLabel(s.outputMhz)
+    },
+    modeLabel(s).takeIf { s.kind == StationKind.Repeater && it != "FM" },
+    s.digitalCodes,
+).joinToString(" · ")
+
+private fun kindName(s: Station): String? = when (s.kind) {
+    StationKind.Repeater -> null
+    StationKind.Dmr -> "DMR"
+    StationKind.Gmrs -> "GMRS"
+    StationKind.WinlinkGateway -> "Winlink"
+    StationKind.PacketBbs -> "Packet BBS"
+    StationKind.Airport -> "Airport"
+    else -> "APRS"
 }
