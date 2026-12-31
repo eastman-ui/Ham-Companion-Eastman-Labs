@@ -18,10 +18,12 @@ internal fun parseTone(raw: String?): Tone {
     return Tone.None
 }
 
-/** "YSF/FM", "D-STAR/FM", "NFM" → FM (analog usable); otherwise the first mode, uppercased. */
-private fun normalizeMode(raw: String?): String {
-    val parts = raw?.uppercase()?.split('/')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-    return if (parts.any { it == "FM" || it == "NFM" }) "FM" else parts.firstOrNull() ?: "FM"
+/** "YSF/FM", "D-STAR/FM", "NFM" → FM (analog usable); then DMR, which has talkgroups to show; otherwise the first mode, uppercased. */
+private fun normalizeMode(raw: String?, modes: Set<VoiceMode>): String = when {
+    VoiceMode.Fm in modes -> "FM"
+    VoiceMode.Dmr in modes -> "DMR"
+    modes.isNotEmpty() -> modes.first().stored
+    else -> raw?.uppercase()?.split('/')?.map { it.trim() }?.firstOrNull { it.isNotEmpty() } ?: "FM"
 }
 
 private fun JsonReader.stringOrNull(): String? = when (peek()) {
@@ -50,9 +52,11 @@ internal fun readHearHam(input: InputStream, asOf: LocalDate): List<Station> {
             val offset = f["offset"]?.toLongOrNull() ?: 0L
             val out_ = hz / 1e6
             val narrow = f["mode"]?.trim().equals("NFM", ignoreCase = true)
-            val mode = normalizeMode(f["mode"])
+            val modes = VoiceMode.inText(f["mode"])
+            val mode = normalizeMode(f["mode"], modes)
             val dmr = mode == "DMR"
             val notes = listOfNotNull(
+                digitalLine(modes, f["encode"], f["description"]).takeIf { modes != setOf(VoiceMode.Dmr) }, // plain DMR has its own card
                 // RadioID / BrandMeister repeater number and HearHam's color code, for the talkgroup lookup (see Dmr.kt).
                 if (dmr) listOfNotNull(f["internet_node"]?.trim()?.takeIf { it.all(Char::isDigit) && it.isNotEmpty() }?.let { "RadioID $it" },
                     f["encode"]?.trim()?.uppercase()?.takeIf { Regex("CC\\d{1,2}").matches(it) }).joinToString(" · ").ifEmpty { null } else null,

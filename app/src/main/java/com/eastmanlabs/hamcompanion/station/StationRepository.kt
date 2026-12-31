@@ -38,10 +38,10 @@ class StationRepository(private val dao: StationDao, private val filesDir: java.
      * so the map works before the first online refresh. Never touches a source that already has data.
      */
     suspend fun seedIfEmpty(open: (String) -> InputStream) = withContext(Dispatchers.IO) {
-        val have = dao.asOfBySource().keys
-        if ("hearham" !in have || dao.oldDmrRows() > 0) {
-            val props = Properties().apply { open("seed/seed.properties").use { load(it) } }
-            val asOf = LocalDate.parse(props.getProperty("hearham_as_of"))
+        val stored = dao.asOfBySource()["hearham"]
+        val asOf = LocalDate.parse(Properties().apply { open("seed/seed.properties").use { load(it) } }.getProperty("hearham_as_of"))
+        // Rows from before digital modes were kept are read again, unless a refresh made them newer than the bundled list.
+        if (stored == null || dao.oldDmrRows() > 0 || !stored.isAfter(asOf) && dao.digitalRows() == 0) {
             dao.replaceSource("hearham", open("seed/hearham.json").use { parseHearHam(it, asOf) })
         } else dao.repairPlaceholderSpots()
         // Bundled list (refreshed from MacWinlink's cache each release) replaces a missing, pre-1200-filter or older stored list.
@@ -152,6 +152,17 @@ class StationRepository(private val dao: StationDao, private val filesDir: java.
         dmrFile?.let { f -> java.io.File(f.path + ".tmp").also { it.writeText(slim) }.renameTo(f) }
         DmrIndex.repeaters = reps; DmrIndex.asOf = asOf
         reps.values.count { it.talkgroups.isNotEmpty() }
+    }
+
+    /** BrandMeister's connected repeaters (~1.2 MB): stores the ones HearHam's list lacks. Run after [refreshHearHam]. Returns how many. */
+    suspend fun refreshBrandMeister(): Int = withContext(Dispatchers.IO) {
+        val c = open("$BRANDMEISTER_API/device")
+        val found = try {
+            if (c.responseCode != 200) throw IOException("BrandMeister returned HTTP ${c.responseCode}")
+            c.inputStream.buffered().use { parseBrandMeister(it, LocalDate.now()) }
+        } finally { c.disconnect() }
+        if (found.size < 500) throw IOException("BrandMeister's list looked incomplete (${found.size} repeaters)")
+        missingFrom(dao.hearHam(), found).also { dao.replaceSource(BRANDMEISTER, it) }.size
     }
 
     /** WW2BSA's packet directory map as KML (~2 MB). Returns nodes stored. */

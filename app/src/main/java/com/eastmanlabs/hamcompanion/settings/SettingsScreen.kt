@@ -108,7 +108,7 @@ private enum class SettingsPage(val title: String) {
 }
 
 internal const val ABOUT_CREDITS =
-    "Repeater data: HearHam. Winlink gateways: Winlink (via Pat snapshot). Callsigns: FCC ULS. Airports: FAA NASR (public domain). Parks: Parks on the Air (pota.app). Summits: Summits on the Air (sota.org.uk). Aircraft: adsb.lol contributors (ODbL). Weather balloons: SondeHub contributors (CC BY-SA 2.0). " +
+    "Repeater data: HearHam, and BrandMeister when you refresh. Winlink gateways: Winlink (via Pat snapshot). Callsigns: FCC ULS. Airports: FAA NASR (public domain). Parks: Parks on the Air (pota.app). Summits: Summits on the Air (sota.org.uk). Aircraft: adsb.lol contributors (ODbL). Weather balloons: SondeHub contributors (CC BY-SA 2.0). " +
     "HF conditions: N0NBH (hamqsl.com), NOAA SWPC, KC2G / GIRO ionosondes. " +
     "DMR talkgroups: RadioID.net. Packet BBS hubs: TPRFN network map by K1AJD (tprfn.k1ajd.net). Packet nodes: WW2BSA Nationwide AX.25 Packet Directory. " +
         "Map: OpenFreeMap / OpenStreetMap contributors. 3D view: MapLibre GL JS (BSD-3-Clause). " +
@@ -274,12 +274,14 @@ fun SettingsScreen(
                     status = "Refreshing repeaters, Winlink gateways and DMR talkgroups…"
                     val r = runCatching { stations.refreshHearHam() }
                     val w = runCatching { stations.refreshWinlink() }
+                    val bm = runCatching { stations.refreshBrandMeister() }
                     val d = runCatching { stations.refreshDmrTalkgroups() }
                     val b = runCatching { stations.refreshTprfn() }
                     val pd = runCatching { stations.refreshPacketDirectory() }
                     status = listOf(
                         r.fold({ "$it repeaters" }, { "Repeaters failed: ${it.message}" }),
                         w.fold({ it?.let { n -> "$n Winlink gateways" } ?: "Winlink list kept (yours is newer)" }, { "Winlink failed: ${it.message}" }),
+                        bm.fold({ "$it more DMR repeaters" }, { "BrandMeister failed: ${it.message}" }),
                         d.fold({ "$it DMR talkgroup lists" }, { "DMR talkgroups failed: ${it.message}" }),
                         b.fold({ "$it packet BBS hubs" }, { "Packet BBS list failed: ${it.message}" }),
                         pd.fold({ "$it packet nodes" }, { "Packet directory failed: ${it.message}" }),

@@ -137,6 +137,7 @@ none of its code or images are included.
 | Repeaters | [HearHam](https://hearham.com/) |
 | Parks and summits (looked up when you log one) | [Parks on the Air](https://pota.app/), [Summits on the Air](https://www.sota.org.uk/) |
 | DMR repeaters and talkgroups | [RadioID.net](https://radioid.net/) |
+| More DMR repeaters, their status and talkgroups (downloaded by each phone, not bundled) | [BrandMeister](https://brandmeister.network/) |
 | Winlink gateways | [Winlink](https://winlink.org/), through Pat's published copy |
 | Packet hubs | [TPRFN network map](https://tprfn.k1ajd.net/) by K1AJD |
 | Packet nodes and BBSes | WW2BSA's Nationwide AX.25 Packet Directory |

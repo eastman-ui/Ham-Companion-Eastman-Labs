@@ -34,7 +34,11 @@ frequency, offset, tone and distance, and **+ Radio** to add it to your channel 
 the others under **Also at this spot**: tap one to switch to it.
 
 - **Filters** (☰): choose station types, bands and map layers. Lit tiles are showing. **Hide all** clears the stations when you only want planes, ships, balloons or drones.
-- **Search:** by callsign, town or frequency. It shows "x of n" and steps through the matches.
+- **Digital repeaters:** Fusion, D-STAR, P25, NXDN and M17 repeaters say so, with the access code, D-STAR module or linked reflector when the
+  directory has them (many entries don't). **Repeater modes** in the filters shows only the ones your radio can use. DMR has its own station type.
+- **DMR repeaters:** shows the color code and talkgroups. **Check status and talkgroups** asks [BrandMeister](https://brandmeister.network/) whether the repeater is
+  linked now and which talkgroups are always on. Refreshing station data also adds BrandMeister repeaters the main list is missing.
+- **Search:** by callsign, town or frequency. The count and arrows in the search box step through the matches.
 - **Nearby:** pull up the bottom sheet for a list, closest first.
 - **Weather radar:** animated US radar from Iowa State University. Needs internet.
 - **Aircraft:** planes in the air from [adsb.lol](https://www.adsb.lol/), within about 290 miles of the middle of the map. Tap one for its altitude,
@@ -46,14 +50,14 @@ the others under **Also at this spot**: tap one to switch to it.
   up high or by a window, hears much farther. In the US many small planes use 978 MHz instead: the same button lets you listen there, or on both in turns.
   1090 MHz was tested with a real receiver, a NooElec plugged into a phone. **978 MHz is experimental**, only tested with simulated signals and recorded messages.
 - **Ships from your own receiver (experimental):** with an RTL-SDR near the water you can hear ships and boats yourself on 162 MHz (AIS), with no internet.
-  Turn on **Ships (SDR)** in the filters, or **Listen → Receiver → Ships on the map**. Tap one for its name, type, speed, heading, destination and
+  Turn on **Ships (SDR)** in the filters, or **Listen → Receiver → Ships**. Tap one for its name, type, speed, heading, destination and
   distance. It also shows shore stations, buoys and distress beacons that send their position. It listens only while the map is open. Expect 5 to 40 miles.
   One receiver hears planes, ships or balloons, one at a time. Not for steering or keeping clear of ships. **Not yet tested with a real SDR receiver**, only with simulated signals.
 - **Weather balloons:** weather services send up balloons twice a day, and volunteers' receivers share them on [SondeHub](https://sondehub.org/). Turn on **Weather balloons**
   in the filters to see those within about 500 miles of the middle of the map, from the last 3 hours. Tap one for the temperature, humidity, air pressure and wind where it is
   (not every kind sends all of them), its height, and when and where it should land, with a dashed line to the spot. Landing predictions take a minute or two to come in and can be miles off.
   Needs internet. The list is loaded once, then follows SondeHub's live feed while the map is open.
-- **Weather balloons from your own receiver (experimental):** tap the button on the balloon bar and choose **My receiver**, or use **Listen → Receiver → Weather balloons on the map**. The app searches
+- **Weather balloons from your own receiver (experimental):** tap the button on the balloon bar and choose **My receiver**, or use **Listen → Receiver → Balloons**. The app searches
   400 to 406 MHz with your RTL-SDR, which takes up to half a minute, then follows the first balloon it hears and draws its path, with no internet. Tap the bar to go to it, or **Next** to look for others.
   The mark stays for 6 hours where it was last heard; it lands farther on. This way shows height, speed and position, not temperature or humidity. It reads the Vaisala RS41 and the GRAW DFM-09 and
   DFM-17, but not the iMet-4 that some US stations fly. **Not yet tested with a real SDR receiver**, only with simulated signals.
