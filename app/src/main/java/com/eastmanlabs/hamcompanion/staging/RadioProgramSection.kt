@@ -90,7 +90,8 @@ internal fun offsetTone(c: RadioChannel): String {
 internal fun channelNumber(model: com.eastmanlabs.hamcompanion.radio.RadioModel?, g: Int, s: Int) =
     if (model == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini) g * 100 + s + 1 else s + 1
 internal fun where(model: com.eastmanlabs.hamcompanion.radio.RadioModel?, g: Int, s: Int) =
-    if (model == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini) "Channel ${channelNumber(model, g, s)}" else "Group ${g + 1} ch ${s + 1}"
+    if (model == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini) "Channel ${channelNumber(model, g, s)}" else if (g == com.eastmanlabs.hamcompanion.radio.ferrite.FE_NO_ZONE) "No zone ch ${s + 1}"
+    else "${if (model == com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32 || model == com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite) "Zone" else "Group"} ${g + 1} ch ${s + 1}"
 internal fun counted(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
 
 /** Human row label: the radio's own name if it is saved, or its model (the file's model field, absent = UV-Pro) + date. */
