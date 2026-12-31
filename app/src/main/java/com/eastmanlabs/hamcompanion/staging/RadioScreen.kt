@@ -131,7 +131,7 @@ fun RadioScreen(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionLabel("To add · ${rows.size}", Modifier.weight(1f), top = 0.dp)
                 InfoButton("To add", "Stations waiting to go on the radio. Add them from the map or + Add channels.\n\n" +
-                    "• Fill group puts them in the group's empty channels, in this order.\n" +
+                    "• Fill ${groupWord(snap?.model)} puts them in its empty channels, in this order.\n" +
                     "• Or tap a station, then a channel below.\n" +
                     "• Tick boxes to add or delete several at once.\n• Drag ≡ to reorder. Tap a name to rename.")
                 if (rows.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text("Clear") }
@@ -139,7 +139,7 @@ fun RadioScreen(
                 if (pickedIdx.isNotEmpty()) {
                     Button(onClick = { prog.fillGroup(group, only = pickedIdx); picked = emptySet() }, enabled = snap != null) { Text("Add ${pickedIdx.size}") }
                     OutlinedButton(onClick = { pickedIdx.sortedDescending().forEach(vm::remove); prog.selectedStaged.value = null; picked = emptySet() }) { Text("Delete") }
-                } else if (rows.isNotEmpty()) Button(onClick = { prog.fillGroup(group) }, enabled = snap != null) { Text("Fill group ${group + 1}") }
+                } else if (rows.isNotEmpty()) Button(onClick = { prog.fillGroup(group) }, enabled = snap != null) { Text("Fill ${groupWord(snap?.model)} ${group + 1}") }
             }
             if (rows.isNotEmpty() && snap == null) Text(if (read == null) "Read the radio below first" else "Turn the radio on first", color = HamColors.Secondary, fontSize = 12.sp)
         }

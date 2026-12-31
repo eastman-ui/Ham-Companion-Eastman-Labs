@@ -33,6 +33,16 @@ class ChannelPlanTest {
         assertEquals(0, c.stagedIndex); assertNull(c.note)
     }
 
+    @Test fun a70cmRepeaterWithA2mOffsetIsReceiveOnly() {
+        fun note(output: Double, input: Double, source: String = "hearham") = ChannelPlan(snap).run {
+            place(0, Channel("X", rpt("X", output, input = input).copy(source = source)), 0, 1, null).getOrThrow(); changes.single().run { assertEquals(note != null, after.txDisabled); note } }
+        assertEquals(NOTE_ODD_OFFSET, note(446.8, 447.4)); assertEquals(NOTE_ODD_OFFSET, note(438.225, 437.625))
+        assertNull(note(446.8, 441.8)); assertNull(note(146.88, 146.28)); assertNull(note(446.8, 447.4, "mine"))
+        // Editing it to the right offset lets it transmit again.
+        val p = ChannelPlan(snap); p.place(0, Channel("X", rpt("X", 446.8, input = 447.4).copy(source = "hearham")), 0, 1, null)
+        p.edit(0, 1, "X", 446.8, -5.0, "").getOrThrow(); assertNull(p.changes.single().note); assertFalse(p.changes.single().after.txDisabled)
+    }
+
     @Test fun replaceDeletes() {
         val p = ChannelPlan(snap)
         assertTrue(p.place(0, ni6bb, 0, 0, OldChannel.Delete).isSuccess)

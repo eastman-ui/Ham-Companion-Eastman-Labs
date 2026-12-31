@@ -585,7 +585,7 @@ class RadioProgramViewModel(
         message.value = when {
             skipped != null && left == 0 -> skipped
             waiting.isEmpty() -> "Nothing left to place."
-            left > 0 -> "$left station${if (left == 1) "" else "s"} didn't fit — group ${group + 1} is full." + if (skipped != null) " $skipped" else ""
+            left > 0 -> "$left station${if (left == 1) "" else "s"} didn't fit — ${groupWord(p.snapshot.model)} ${group + 1} is full." + if (skipped != null) " $skipped" else ""
             else -> null
         }
     }

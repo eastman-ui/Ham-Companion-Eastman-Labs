@@ -288,6 +288,8 @@ The app decides what goes on the radio like this:
 
 - Channels outside the ham bands, or outside the radio's transmit bands, are written **receive only**. That includes FRS, MURS, marine, NOAA
   weather, public safety and airband, and GMRS unless you turn its transmit on.
+- Some 70 cm repeaters in the public list have a 0.6 MHz offset, which belongs to 2 m. They are written **receive only**, so you don't transmit
+  on the wrong frequency. Find the right offset and edit the channel to transmit.
 - DMR, YSF, NXDN and other digital voice channels are left out. The one exception is DMR on a DM-32UV with RadioFoundry.
 - Airband needs a radio that takes AM channels: the RT-950 Pro on Ferrite or Hiram, or the UV-5R Mini.
 

@@ -86,6 +86,10 @@ internal fun offsetTone(c: RadioChannel): String {
     return listOf(off, c.toneText).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
+/** What [model] calls its lists of channels. */
+internal fun groupWord(model: com.eastmanlabs.hamcompanion.radio.RadioModel?) =
+    if (model == com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32 || model == com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite) "zone" else "group"
+
 /** The channel number the radio itself shows: the Mini counts 1 to 999, the others start again in each group. */
 internal fun channelNumber(model: com.eastmanlabs.hamcompanion.radio.RadioModel?, g: Int, s: Int) =
     if (model == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini) g * 100 + s + 1 else s + 1
@@ -789,7 +793,7 @@ private fun ReviewAndWrite(prog: RadioProgramViewModel, withRadio: ((String) -> 
         title = { Text(if (restoring) "Restore ${counted(changes.size, "channel")}?" else "Write ${counted(changes.size, "change")}?") },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                Text("A backup of every group is saved first. Each channel is read back to check it.", fontSize = 12.sp, color = HamColors.Secondary)
+                Text("A backup of every ${groupWord(model)} is saved first. Each channel is read back to check it.", fontSize = 12.sp, color = HamColors.Secondary)
                 changes.forEach { c ->
                     Text(where(model, c.group, c.slot), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                     Text(label(c.before), fontSize = 12.sp, color = HamColors.Secondary)

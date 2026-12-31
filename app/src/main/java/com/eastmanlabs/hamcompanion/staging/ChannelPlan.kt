@@ -26,6 +26,7 @@ const val NOTE_SAVED_RX = "receive only — it was receive only on the radio it 
 const val NOTE_MOVED_PREFIX = "moved from channel"
 const val NOTE_OUT_OF_BAND = "receive only — outside this radio's transmit bands"
 
+const val NOTE_ODD_OFFSET = "receive only — the public list gives this repeater a 0.6 MHz offset, which is wrong for 70 cm. Edit it here once you know the right one"
 const val NOTE_TG_GUESS = "talkgroup 9 on timeslot 2 is a guess: check with the repeater's owner"
 
 /** What happens to the channel already in a slot that's being replaced. */
@@ -106,9 +107,13 @@ class ChannelPlan(val snapshot: RadioSnapshot) {
         }
         !isAmateur(s.inputMhz) -> NOTE_NOT_HAM
         outOfBand(s) -> NOTE_OUT_OF_BAND
+        oddOffset(s) -> NOTE_ODD_OFFSET
         s.savedReceiveOnly -> NOTE_SAVED_RX
         else -> null
     }
+
+    /** A 2 m offset on a 70 cm repeater: about 200 in HearHam's list have one, and would transmit where nothing listens. */
+    private fun oddOffset(s: Station) = s.source == "hearham" && s.outputMhz in 420.0..450.0 && kotlin.math.abs(kotlin.math.abs(s.inputMhz - s.outputMhz) - 0.6) < 0.001
 
     private fun outOfBand(s: Station) = snapshot.txBands.isNotEmpty() && snapshot.txBands.none { s.inputMhz >= it.lowMhz && s.inputMhz <= it.highMhz }
 
