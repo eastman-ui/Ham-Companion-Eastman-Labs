@@ -215,7 +215,7 @@ and call CQ.
 saved together go back into separate groups, starting at the one you have open. You can also
 import a CSV. DMR, YSF and NXDN channels are left out, and the app tells you which.
 
-**Also here:** rename and delete groups, tune the radio, backups, a radio log, and exports for the UV-Pro and DM-32UV.
+**Also here:** rename and delete groups, tune the radio, backups, a radio log, and exports for the UV-Pro and DM-32UV. The DM-32UV's channels can also be read over its programming cable.
 
 **My repeaters** (in **Settings**): add repeaters the public lists are missing. Type them in, scan a photo or screenshot, or import a CHIRP CSV. Drop
 a pin on the map to set the location.

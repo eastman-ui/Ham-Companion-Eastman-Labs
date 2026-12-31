@@ -78,4 +78,11 @@ class SavedRadiosTest {
         radios().rename(r.id, "  "); assertEquals(r.name, radios().currentName)
         radios().rename(r.id, " Kayak "); assertEquals("Kayak", radios().currentName)
     }
+
+    @Test fun aRadioOnACableHasNoAddressAndLeavesTheOthersAlone() {
+        radios().add(RadioModel.Rt950, "Base"); radios().found("50:F8"); radios().add(RadioModel.UvPro, "Go bag"); radios().found("38:D2")
+        radios().add(RadioModel.Dm32, "Digital")
+        assertEquals(RadioModel.Dm32, listen.radioModel); assertEquals("50:F8", listen.rt950Address); assertEquals("38:D2", listen.radioAddress)
+        assertNull("APRS must not fall back to the UV-Pro", Radio.aprsAddress(ctx))
+    }
 }

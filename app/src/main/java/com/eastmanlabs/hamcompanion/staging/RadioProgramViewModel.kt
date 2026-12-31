@@ -51,6 +51,7 @@ class RadioProgramViewModel(
     private val model: MutableStateFlow<RadioModel> = MutableStateFlow(RadioModel.UvPro),
     private val rt950: (address: String, askPin: suspend () -> String?) -> ChannelProgrammer = { _, _ -> error("RT-950 isn't set up") },
     private val mini: (address: String) -> ChannelProgrammer = { error("UV-5R Mini isn't set up") },
+    private val dm32: () -> ChannelProgrammer = { error("DM-32UV isn't set up") },
     /** Lets go of the APRS link before JS8 opens its own connection. */
     private val beforeJs8: suspend () -> Unit = {},
     /** The radio's own unsent messages, which it may transmit once the APRS link lets go. */
@@ -237,6 +238,7 @@ class RadioProgramViewModel(
     private fun programmer(address: String): ChannelProgrammer = when (model.value) {
         RadioModel.Rt950 -> rt950(address, ::askPin)
         RadioModel.Uv5rMini -> mini(address)
+        RadioModel.Dm32 -> dm32()
         else -> RadioProgrammer(link, address, busy)
     }
 
@@ -468,7 +470,7 @@ class RadioProgramViewModel(
     }
 
     private fun groupLabel(s: RadioSnapshot, g: com.eastmanlabs.hamcompanion.radio.RadioGroup) =
-        g.name.trim().ifEmpty { "${if (s.model == RadioModel.Ferrite) "Zone" else "Group"} ${g.index + 1}" }
+        g.name.trim().ifEmpty { "${if (s.model == RadioModel.Ferrite || s.model == RadioModel.Dm32) "Zone" else "Group"} ${g.index + 1}" }
 
     /**
      * Adds a preset of several groups, each to its own group's empty channels, from [start] on. What doesn't fit, or
@@ -531,6 +533,7 @@ class RadioProgramViewModel(
 
     fun tapSlot(group: Int, slot: Int) {
         val p = plan ?: return
+        if (readOnly()) return
         if (_restoring.value) { message.value = "Write or cancel the restore first."; return }
         val i = selectedStaged.value ?: run { message.value = "Tap a station in To add first, then a channel."; return }
         if (p.current(group, slot).isEmpty) return place(i, group, slot, null)
@@ -542,6 +545,7 @@ class RadioProgramViewModel(
     /** Plans empty channels in these slots. */
     fun clearSlots(group: Int, slots: Set<Int>) {
         val p = plan ?: return
+        if (readOnly()) return
         if (_restoring.value) { message.value = "Write or cancel the restore first."; return }
         slots.forEach { p.clear(group, it); placed.remove(group to it) }
         refresh()
@@ -552,7 +556,7 @@ class RadioProgramViewModel(
         val s = _snapshot.value
         val g = s?.groups?.firstOrNull { it.index == group }
         val p = plan
-        if (g == null || p == null) return ZoneRoom(model.value.label, zoneMax(model.value, rt950Ferrite()), null)
+        if (g == null || p == null || s.model == RadioModel.Dm32) return ZoneRoom(model.value.label, zoneMax(model.value, rt950Ferrite()), null)
         val usable = g.channels.indices.filter { !g.channels[it].locked }
         val waiting = staging.items.value.count { it.channel !in _placedAt.value && p.blocker(it.channel) == null }
         val word = if (s.model == RadioModel.Ferrite) "Zone" else "Group"
@@ -562,6 +566,7 @@ class RadioProgramViewModel(
     /** Puts every unplaced, allowed station (or only those in [only]) into [group]'s empty slots, in list order. */
     fun fillGroup(group: Int, only: Set<Int>? = null) {
         val p = plan ?: run { message.value = "Read the radio first."; return }
+        if (readOnly()) return
         if (_restoring.value) { message.value = "Write or cancel the restore first."; return }
         val (waiting, refused) = staging.items.value.withIndex()
             .filter { (i, r) -> (only == null || i in only) && r.channel !in _placedAt.value }.partition { p.blocker(it.value.channel) == null }
@@ -604,8 +609,12 @@ class RadioProgramViewModel(
         refresh()
     }
 
+    /** True, with the reason on screen, for a radio the app can only read. */
+    private fun readOnly(): Boolean = (_snapshot.value?.model == RadioModel.Dm32).also { if (it) message.value = com.eastmanlabs.hamcompanion.radio.dm32.DM32_READ_ONLY }
+
     fun restore(file: File) {
         val s = _snapshot.value ?: run { message.value = "Read the radio first."; return }
+        if (readOnly()) return
         viewModelScope.launch {
             val b = try { withContext(io) { files.loadBackup(file) } } catch (e: Exception) {
                 message.value = "Couldn't read that backup: ${e.message}"; return@launch
@@ -699,7 +708,11 @@ class RadioProgramViewModel(
                 if (model.value == RadioModel.UvPro) {
                     if (link.connectionState.value == LinkState.Connected && link.connectedAddress != address) link.close()
                     if (link.connectionState.value != LinkState.Connected) { progress.value = "Connecting…"; link.connect(address) }
-                } else progress.value = if (model.value == RadioModel.Uv5rMini) "Connecting to the UV-5R Mini…" else "Connecting to the RT-950…"
+                } else progress.value = when (model.value) {
+                    RadioModel.Uv5rMini -> "Connecting to the UV-5R Mini…"
+                    RadioModel.Dm32 -> "Connecting to the DM-32UV…"
+                    else -> "Connecting to the RT-950…"
+                }
                 block()
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 message.value = e.message ?: "Something went wrong talking to the radio."

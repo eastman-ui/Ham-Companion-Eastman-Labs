@@ -93,7 +93,7 @@ internal fun counted(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}
 /** Human row label: the radio's own name if it is saved, or its model (the file's model field, absent = UV-Pro) + date. */
 internal fun backupLabel(f: File, nameOf: (String) -> String? = { null }): String = runCatching {
     val o = org.json.JSONObject(f.readText())
-    val model = when (o.optString("model")) { "Rt950" -> "RT-950 Pro"; "Ferrite" -> "RT-950 Pro (Ferrite)"; "Uv5rMini" -> "UV-5R Mini"; else -> "UV-Pro" }
+    val model = when (o.optString("model")) { "Rt950" -> "RT-950 Pro"; "Ferrite" -> "RT-950 Pro (Ferrite)"; "Uv5rMini" -> "UV-5R Mini"; "Dm32" -> "DM-32UV"; else -> "UV-Pro" }
     val d = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).parse(f.name.removePrefix("backup-").removeSuffix(".json"))!!
     SimpleDateFormat("MMM d, yyyy h:mm a", Locale.US).format(d).let { "${nameOf(o.optString("address")) ?: model} · $it" }
 }.getOrDefault(f.name)
@@ -242,6 +242,23 @@ internal fun rememberWithMini(prefs: ListenPrefs): ((String) -> Unit) -> Unit {
     return { action -> waiting = action; if (scanGranted()) go() else ask.launch(perms) }
 }
 
+/** For the DM-32UV: there is nothing to find or pair, only a cable Android has to let the app use. */
+@Composable
+private fun rememberWithCable(prog: RadioProgramViewModel): ((String) -> Unit) -> Unit {
+    val ctx = LocalContext.current
+    var stopAsking by remember { mutableStateOf({}) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { stopAsking() } }
+    return { action ->
+        stopAsking()
+        val cable = com.eastmanlabs.hamcompanion.radio.dm32.pluggedCable(ctx)
+        if (cable == null) prog.message.value = com.eastmanlabs.hamcompanion.radio.dm32.noCable(ctx)
+        else stopAsking = com.eastmanlabs.hamcompanion.sdr.askForUsb(ctx, cable) { yes ->
+            if (yes) action(com.eastmanlabs.hamcompanion.radio.dm32.DM32_ADDRESS)
+            else prog.message.value = "The app can't use the cable without your OK. Try again and choose OK."
+        }
+    }
+}
+
 @Composable
 private fun RadioLogDialog(onClose: () -> Unit) {
     run {
@@ -284,10 +301,12 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     val model by prog.radioModel.collectAsStateWithLifecycle()
     val isRt = model == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950
     val isMini = model == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini
+    val isDm = model == com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32
     val uvPro = rememberWithRadio(prefs)
+    val cable = rememberWithCable(prog)
     val rt = rememberWithRt950(prefs)
     val mini = rememberWithMini(prefs)
-    val withRadio = when { isRt -> rt; isMini -> mini; else -> uvPro }
+    val withRadio = when { isRt -> rt; isMini -> mini; isDm -> cable; else -> uvPro }
     val pinReq by prog.pinRequest.collectAsStateWithLifecycle()
     if (pinReq) PinDialog(onDone = { prog.answerPin(it) }, onDismiss = { prog.answerPin(null) })
     val waiting by prog.waitingRequest.collectAsStateWithLifecycle()
@@ -295,7 +314,7 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     val rtHealth by com.eastmanlabs.hamcompanion.radio.rt950.Rt950Health.last.collectAsStateWithLifecycle()
     val uvHealth by com.eastmanlabs.hamcompanion.radio.Radio.health.collectAsStateWithLifecycle()
     val miniHealth by com.eastmanlabs.hamcompanion.radio.uv5rmini.MiniHealth.last.collectAsStateWithLifecycle()
-    val health = when { isRt -> rtHealth; isMini -> miniHealth; else -> uvHealth }
+    val health = when { isRt -> rtHealth; isMini -> miniHealth; isDm -> null; else -> uvHealth }
     var showLog by remember { mutableStateOf(false) }
     var showDebug by remember { mutableStateOf(false) }
     if (showLog) RadioLogDialog { showLog = false }
@@ -332,19 +351,21 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         RadioMenu(radios, current, idle, onPick = { r -> if (r.id != current?.id) use { saved.select(r.id) } }, onAdd = { adding = true }, onRename = { renaming = true },
             onForget = { forgetting = true }, modifier = Modifier.weight(1f))
-        com.eastmanlabs.hamcompanion.ui.BatteryBadge(health?.batteryPercent)
-        com.eastmanlabs.hamcompanion.ui.SignalBars(health?.rssi)
+        if (!isDm) com.eastmanlabs.hamcompanion.ui.BatteryBadge(health?.batteryPercent)
+        if (!isDm) com.eastmanlabs.hamcompanion.ui.SignalBars(health?.rssi)
         androidx.compose.material3.FilledTonalButton(onClick = { if (current == null) adding = true else withRadio { prog.read(it) } }, enabled = idle,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             modifier = Modifier.heightIn(min = 32.dp)) { Text(if (current == null) "Add radio" else "Read", fontSize = 13.sp) }
-        com.eastmanlabs.hamcompanion.ui.MoreMenu(listOfNotNull("Radio log" to { showLog = true }, ("Radio debug" to { showDebug = true }).takeIf { !isRt }), "Radio tools")
+        com.eastmanlabs.hamcompanion.ui.MoreMenu(listOfNotNull("Radio log" to { showLog = true }, ("Radio debug" to { showDebug = true }).takeIf { !isRt && !isDm }), "Radio tools")
     }
     val line = if (current == null) "Add each radio you have and give it a name" else listOfNotNull(
         model.label.takeIf { it != current.name },
         snap?.takeIf { it.model == com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite }?.let { "Ferrite ${it.firmware}" },
+        snap?.firmware.takeIf { isDm },
         snap?.let { "read " + SimpleDateFormat("h:mm a", Locale.US).format(Date(it.readAt)) } ?: "not read yet",
-        "nothing is transmitted".takeIf { isRt || isMini },
+        "nothing is transmitted".takeIf { isRt || isMini || isDm },
         "Wireless CPS or Bluetooth on".takeIf { isMini && snap == null },
+        "programming cable".takeIf { isDm && snap == null },
     ).joinToString(" · ")
     Text(line, color = HamColors.Secondary, fontSize = 12.sp)
     snap?.notes?.forEach { Text(it, color = HamColors.Amber, fontSize = 12.sp) }
@@ -399,7 +420,7 @@ private fun AddRadioDialog(saved: SavedRadios, onAdd: (RadioModel, String) -> Un
         title = { Text("Add a radio") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                listOf(RadioModel.UvPro, RadioModel.Rt950, RadioModel.Uv5rMini).forEach { m ->
+                listOf(RadioModel.UvPro, RadioModel.Rt950, RadioModel.Uv5rMini, RadioModel.Dm32).forEach { m ->
                     Row(Modifier.fillMaxWidth().selectable(selected = m == model, role = androidx.compose.ui.semantics.Role.RadioButton) { model = m }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         androidx.compose.material3.RadioButton(selected = m == model, onClick = null)
@@ -408,7 +429,8 @@ private fun AddRadioDialog(saved: SavedRadios, onAdd: (RadioModel, String) -> Un
                 }
                 OutlinedTextField(typed, { typed = it.filterNot(Char::isISOControl).take(com.eastmanlabs.hamcompanion.radio.RADIO_NAME_MAX) }, label = { Text("Name, such as Truck") }, placeholder = { Text(suggested) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                Text(if (saved.all().any { it.name.equals(typed.trim(), ignoreCase = true) }) "Another radio has this name." else "The first time you tap Read, the app asks which Bluetooth device it is.",
+                Text(if (saved.all().any { it.name.equals(typed.trim(), ignoreCase = true) }) "Another radio has this name."
+                    else if (model == RadioModel.Dm32) "Uses the programming cable with a USB-C adapter. The app only reads this radio for now." else "The first time you tap Read, the app asks which Bluetooth device it is.",
                     color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
         },
@@ -474,14 +496,16 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     var addingZone by remember { mutableStateOf(false) }
     var deletingZone by remember(group) { mutableStateOf(false) }
     var deletingGroup by remember(group) { mutableStateOf(false) }
-    val uvPro = rememberWithRadio(prefs); val rt = rememberWithRt950(prefs); val mini = rememberWithMini(prefs)
+    val uvPro = rememberWithRadio(prefs); val rt = rememberWithRt950(prefs); val mini = rememberWithMini(prefs); val cable = rememberWithCable(prog)
     val withRadio = when (s.model) {
         com.eastmanlabs.hamcompanion.radio.RadioModel.UvPro -> uvPro
         com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini -> mini
+        com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32 -> cable
         else -> rt
     }
     val idle = !prog.working.collectAsStateWithLifecycle().value
     val isFe = s.model == com.eastmanlabs.hamcompanion.radio.RadioModel.Ferrite
+    val canWrite = s.model != com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32
     var menuSlot by remember { mutableStateOf<Int?>(null) }
     var editingSlot by remember { mutableStateOf<Int?>(null) }
     val nameMax = s.model.nameMax
@@ -540,7 +564,7 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         NameDialog("Save as preset", start.take(PRESET_NAME_MAX), PRESET_NAME_MAX,
             "Saves names, frequencies, tones and FM width on this phone. Add them to any radio from + Add channels.", confirm = "Save", upper = false,
             warn = { n -> "Replaces your preset with this name.".takeIf { taken.any { it.name.equals(n.trim(), ignoreCase = true) } } },
-            extra = if (filled.size > 1) { { PresetGroups(filled, groups, if (isFe) "zones" else "groups") { groups = it } } } else null, ready = groups.isNotEmpty(),
+            extra = if (filled.size > 1) { { PresetGroups(filled, groups, if (isFe || !canWrite) "zones" else "groups") { groups = it } } } else null, ready = groups.isNotEmpty(),
             onDone = { n -> if (slots == null) prog.savePreset(n, groups) else prog.savePreset(n, g.index, slots); close(); picked = emptySet() }, onDismiss = ::close)
     }
     if (picked.isNotEmpty()) Column {
@@ -549,7 +573,7 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (picked.size == 1 && !g.channels[picked.first()].locked && prog.plan?.current(g.index, picked.first())?.isEmpty == false)
             TextButton(onClick = { renamingSlot = picked.first() }) { Text("Rename") }
-        Button(onClick = { prog.clearSlots(g.index, picked); picked = emptySet() }) {
+        if (canWrite) Button(onClick = { prog.clearSlots(g.index, picked); picked = emptySet() }) {
             Text(if (picked.size == 1) "Clear channel" else "Clear ${picked.size} channels")
         }
         TextButton(onClick = { savingPreset = picked }, enabled = picked.any { prog.plan?.current(g.index, it)?.isEmpty == false }) { Text("Save as preset") }
@@ -557,19 +581,19 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         }
     } else if (sel == null) Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Tap channels to select them", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
-        val word = if (isFe) "zone" else "group"
+        val word = if (isFe || !canWrite) "zone" else "group"
         val zone = g.index != com.eastmanlabs.hamcompanion.radio.ferrite.FE_NO_ZONE
         val filled = g.channels.any { !it.isEmpty }
         val actions = buildList {
             if (s.model == com.eastmanlabs.hamcompanion.radio.RadioModel.UvPro || (isFe && zone)) add("Rename $word" to { renamingGroup = true })
             if (isFe) add("Add zone" to { addingZone = true })
             if (filled) add("Save as preset" to { savingGroup = true })
-            if (filled) add("Clear $word" to { prog.clearGroup(g.index) })
+            if (filled && canWrite) add("Clear $word" to { prog.clearGroup(g.index) })
             // The last zone stays: Ferrite needs somewhere to put new channels.
             if (idle && isFe && zone && s.groups.count { it.index != com.eastmanlabs.hamcompanion.radio.ferrite.FE_NO_ZONE } > 1) add("Delete zone" to { deletingZone = true })
-            if (idle && !isFe && s.groups.size > 1) add("Delete group" to { deletingGroup = true })
+            if (idle && !isFe && canWrite && s.groups.size > 1) add("Delete group" to { deletingGroup = true })
         }
-        if (actions.isNotEmpty()) GroupMenu("Edit $word", actions)
+        if (actions.isNotEmpty()) GroupMenu(if (canWrite) "Edit $word" else "This zone", actions)
     }
     HamCard {
         var extra by remember(g.index) { mutableStateOf(0) } // "Show 16 more" taps for this zone
@@ -588,12 +612,15 @@ private fun GroupSlots(prog: RadioProgramViewModel, prefs: ListenPrefs) {
                 val number = channelNumber(s.model, g.index, slot)
                 Text("$number", Modifier.width(if (number >= 100) 32.dp else 24.dp), color = HamColors.Secondary, fontSize = 13.sp)
                 if (shown.isEmpty) Text("· empty ·", color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                else {
-                    Text(shown.nameText.ifEmpty { "(no name)" }, fontSize = 14.sp, fontWeight = if (change != null) FontWeight.Bold else FontWeight.Normal,
-                        color = if (change != null) HamColors.Green else HamColors.Text, maxLines = 1, modifier = Modifier.width(96.dp))
-                    Text(freqLabel(shown.rxHz / 1e6), color = HamColors.Text, fontSize = 13.sp, maxLines = 1)
-                    Text(offsetTone(shown), color = HamColors.Secondary, fontSize = 12.sp, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                else Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(shown.nameText.ifEmpty { "(no name)" }, fontSize = 14.sp, fontWeight = if (change != null) FontWeight.Bold else FontWeight.Normal,
+                            color = if (change != null) HamColors.Green else HamColors.Text, maxLines = 2, modifier = Modifier.width(96.dp))
+                        Text(freqLabel(shown.rxHz / 1e6), color = HamColors.Text, fontSize = 13.sp, maxLines = 1)
+                        Text(offsetTone(shown), color = HamColors.Secondary, fontSize = 12.sp, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    }
+                    if (shown.digitalText.isNotEmpty()) Text(shown.digitalText, color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 104.dp))
                 }
                 // Undo goes under the tag: beside it, a narrow phone has no room left for either.
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

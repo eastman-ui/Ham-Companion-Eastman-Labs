@@ -251,10 +251,12 @@ class BuiltInHfTransportTest {
 
     @Test fun setsTheCableTo115200AndStopsAtARefusal() {
         val sent = mutableListOf<Triple<Int, Int, Int>>()
-        setUpCh340({ r, v, i -> sent += Triple(r, v, i); true }, { _, _ -> true })
+        setUpCh340(true, false, { r, v, i -> sent += Triple(r, v, i); true }, { _, _ -> true })
         val speed = listOf(Triple(0x9a, 0x1312, 0xcc83), Triple(0x9a, 0x0f2c, 0x08))
         assertEquals(listOf(Triple(0xa1, 0, 0)) + speed + Triple(0x9a, 0x2518, 0xc3) + Triple(0xa1, 0x501f, 0xd90a) + speed + Triple(0xa4, 0xffdf, 0), sent)
-        assertTrue("didn't answer" in reason(runCatching { setUpCh340({ _, _, _ -> true }, { _, _ -> false }) }))
+        sent.clear(); setUpCh340(false, true, { r, v, i -> sent += Triple(r, v, i); true }, { _, _ -> true })
+        assertEquals(Triple(0xa4, 0xffbf, 0), sent.last()) // the DM-32UV: DTR off, RTS on
+        assertTrue("didn't answer" in reason(runCatching { setUpCh340(true, false, { _, _, _ -> true }, { _, _ -> false }) }))
     }
 
     @Test fun asksTheModemForThisPhoneOnlyAndNoLicensedSpeeds() {

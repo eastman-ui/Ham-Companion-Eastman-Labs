@@ -5,6 +5,8 @@ package com.eastmanlabs.hamcompanion.winlink
 import android.content.Context
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
+import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.hardware.usb.UsbRequest
 import java.io.IOException
@@ -20,20 +22,27 @@ private const val GONE = "the USB cable came unplugged"
 fun pluggedCh340(ctx: Context): UsbDevice? =
     ctx.getSystemService(UsbManager::class.java)?.deviceList?.values?.firstOrNull { it.vendorId == 0x1a86 && (it.productId == 0x7523 || it.productId == 0x5523) }
 
-/** Sets a CH340 to 115200 8N1 with DTR on and RTS off. [out] sends a request, value and index; [ask] reads two bytes. Each is false when refused. */
-internal fun setUpCh340(out: (Int, Int, Int) -> Boolean, ask: (Int, Int) -> Boolean) {
+/** Sets a CH340 to 115200 8N1, with [dtr] and [rts] on or off. [out] sends a request, value and index; [ask] reads two bytes. Each is false when refused. */
+internal fun setUpCh340(dtr: Boolean, rts: Boolean, out: (Int, Int, Int) -> Boolean, ask: (Int, Int) -> Boolean) {
     fun need(ok: Boolean) { if (!ok) throw IOException("the radio's USB port didn't answer. Unplug it, plug it back in and try again") }
     fun speed() { need(out(0x9a, 0x1312, 0xcc83)); need(out(0x9a, 0x0f2c, 0x08)) }
     need(ask(0x5f, 0)); need(out(0xa1, 0, 0)); speed()
     need(ask(0x95, 0x2518)); need(out(0x9a, 0x2518, 0xc3)); need(ask(0x95, 0x0706))
     need(out(0xa1, 0x501f, 0xd90a)); speed()
-    need(out(0xa4, 0x20.inv() and 0xffff, 0)); need(ask(0x95, 0x0706))
+    need(out(0xa4, ((if (dtr) 0x20 else 0) or (if (rts) 0x40 else 0)).inv() and 0xffff, 0)); need(ask(0x95, 0x0706))
 }
 
-/** Needs Android's permission for [device] first. */
-class Ch340Cable(ctx: Context, device: UsbDevice) : RadioCable {
+/** A CH340 cable or radio. The (tr)uSDX wants DTR on and RTS off. */
+class Ch340Cable(ctx: Context, device: UsbDevice, dtr: Boolean = true, rts: Boolean = false) : UsbSerialCable(ctx, device, device.getInterface(device.interfaceCount - 1), { line ->
+    setUpCh340(dtr, rts, line::send) { r, v -> line.controlTransfer(0xc0, r, v, 0, ByteArray(2), 2, 1_000) == 2 }
+})
+
+/** A setup request with no data. False when the chip refused it. */
+internal fun UsbDeviceConnection.send(request: Int, value: Int, index: Int) = controlTransfer(0x40, request, value, index, null, 0, 1_000) >= 0
+
+/** A USB serial chip on [face], made ready by [setUp]. [tidy] takes out what the chip adds to the first n bytes read and returns how many are left. Needs Android's permission for [device] first. */
+open class UsbSerialCable(ctx: Context, device: UsbDevice, private val face: UsbInterface, setUp: (UsbDeviceConnection) -> Unit, private val tidy: (ByteArray, Int) -> Int = { _, n -> n }) : RadioCable {
     private val line = ctx.getSystemService(UsbManager::class.java).openDevice(device) ?: throw IOException("Android didn't open the radio's USB port. Unplug it, plug it back in and try again")
-    private val face = device.getInterface(device.interfaceCount - 1)
     private val ends = (0 until face.endpointCount).map(face::getEndpoint).filter { it.type == UsbConstants.USB_ENDPOINT_XFER_BULK }
     private val output = ends.firstOrNull { it.direction == UsbConstants.USB_DIR_OUT }
     private var waiting = emptyList<UsbRequest>()
@@ -42,8 +51,8 @@ class Ch340Cable(ctx: Context, device: UsbDevice) : RadioCable {
         try {
             if (!line.claimInterface(face, true)) throw IOException("another app is using the radio's USB port. Close it and try again")
             val input = ends.firstOrNull { it.direction == UsbConstants.USB_DIR_IN }
-            if (input == null || output == null) throw IOException("this USB device isn't a (tr)uSDX")
-            setUpCh340({ r, v, i -> line.controlTransfer(0x40, r, v, i, null, 0, 1_000) >= 0 }, { r, v -> line.controlTransfer(0xc0, r, v, 0, ByteArray(2), 2, 1_000) == 2 })
+            if (input == null || output == null) throw IOException("this USB device isn't a radio or a serial cable")
+            setUp(line)
             waiting = List(8) { UsbRequest().apply { if (!initialize(line, input)) throw IOException(GONE); clientData = ByteBuffer.allocateDirect(512) } }
             waiting.forEach(::queue)
         } catch (e: IOException) { close(); throw e }
@@ -57,7 +66,7 @@ class Ch340Cable(ctx: Context, device: UsbDevice) : RadioCable {
         val b = r.clientData as ByteBuffer; b.flip()
         val n = b.remaining(); b.get(buf, 0, n)
         queue(r) // refused once the cable is gone
-        return n
+        return tidy(buf, n)
     }
 
     override fun write(bytes: ByteArray, n: Int) {

@@ -4,7 +4,7 @@ import com.eastmanlabs.hamcompanion.station.Station
 
 /** Radios the Radio tab can program. */
 /** Ferrite = an RT-950 Pro running Ferrite firmware: a snapshot model only, never picked (the app detects it). */
-enum class RadioModel(val label: String, val nameMax: Int) { UvPro("UV-Pro", 10), Rt950("RT-950 Pro", 12), Ferrite("RT-950 Pro", 16), Uv5rMini("UV-5R Mini", 12) }
+enum class RadioModel(val label: String, val nameMax: Int) { UvPro("UV-Pro", 10), Rt950("RT-950 Pro", 12), Ferrite("RT-950 Pro", 16), Uv5rMini("UV-5R Mini", 12), Dm32("DM-32UV", 16) }
 
 /** Aircraft voice, always AM. */
 val AIRBAND_HZ = 118_000_000L until 137_000_000L
@@ -23,6 +23,8 @@ interface RadioChannel {
     /** Receive tone, written like [toneText]. */
     val rxToneText: String
     val sound: ChannelSound
+    /** For a digital channel, its mode and settings in words; "" for the rest. */
+    val digitalText: String get() = ""
     /** Never written (RT-950 channels 961–990). */
     val locked: Boolean get() = false
     /** Can't be emptied or moved from the app: it stays where it is when a group is deleted. */

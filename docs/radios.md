@@ -175,7 +175,29 @@ Baofeng's firmware.
 
 ## Baofeng DM-32UV and other radios
 
-The **DM-32UV** has no Bluetooth, so the app can't talk to it. You can still build a channel list on the phone and export:
+The **DM-32UV** has no Bluetooth, so the app uses its programming cable. It only reads for now.
+
+Reading works on a real radio with RadioFoundry. **Baofeng's firmware and WaveX are experimental: they haven't been tried on a real radio yet.**
+
+You need the two-pin programming cable, with a CH340 or FTDI chip, and a USB-C adapter for the phone. The radio's own USB-C socket
+only charges it.
+
+1. Push the cable all the way into the radio, plug it into the phone and turn the radio on.
+2. On the Radio tab, add a radio and choose **DM-32UV**.
+3. Tap **Read** and let the app use the cable.
+
+The app works out which firmware the radio runs:
+
+| Firmware | What it reads |
+|---|---|
+| Baofeng's own | Channels, zones and talkgroup names. Take off a programming password first |
+| [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) | Channels, zones and talkgroup names. If it has none of its own yet, the ones Baofeng's firmware left |
+| [WaveX](https://github.com/uv32-wavex/wavex-dm32) 1.4.1 or newer | Your zones, and the others the radio shows. First set **Settings > Scan & more > Cable** to **PC link** |
+
+You can save FM and AM channels as a preset and add them to another radio. Digital channels show their settings but can't go in a
+preset. If a read fails, turn the radio off and on and try again. The radio log on the ⋮ menu shows what the radio answered.
+
+You can also build a channel list on the phone and export:
 
 - a **CSV** for the DM-32UV's own programming software (CPS)
 - a **YAML codeplug** in [qdmr](https://dm3mat.darc.de/qdmr/)'s format, made for RadioFoundry's codeplug editor

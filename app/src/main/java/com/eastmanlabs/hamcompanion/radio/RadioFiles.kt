@@ -18,7 +18,7 @@ import java.util.Locale
 private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 private fun String.unhex() = ByteArray(length / 2) { substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
-fun RadioSnapshot.toJson(): String = if (model == RadioModel.Rt950 || model == RadioModel.Ferrite || model == RadioModel.Uv5rMini) JSONObject()
+fun RadioSnapshot.toJson(): String = if (model == RadioModel.Rt950 || model == RadioModel.Ferrite || model == RadioModel.Uv5rMini || model == RadioModel.Dm32) JSONObject()
     .put("version", 1).put("model", model.name).put("address", address).put("firmware", firmware).put("readAt", readAt)
     .put("image", (image ?: throw IOException("${model.label} snapshot without its records")).hex())
     .toString(1)
@@ -46,6 +46,8 @@ fun radioSnapshotFromJson(s: String): RadioSnapshot = try {
         val img = o.getString("image").unhex()
         if (img.size != com.eastmanlabs.hamcompanion.radio.uv5rmini.MINI_IMAGE) throw IOException("UV-5R Mini file has the wrong size")
         com.eastmanlabs.hamcompanion.radio.uv5rmini.miniSnapshot(o.getString("address"), o.getString("firmware"), img, o.getLong("readAt"))
+    } else if (o.optString("model") == RadioModel.Dm32.name) {
+        com.eastmanlabs.hamcompanion.radio.dm32.dm32Snapshot(o.getString("address"), o.getString("firmware"), com.eastmanlabs.hamcompanion.radio.dm32.Dm32Image.unpack(o.getString("image").unhex()), o.getLong("readAt"))
     } else RadioSnapshot(
         address = o.getString("address"), firmware = o.getString("firmware"),
         groups = o.getJSONArray("groups").list { i ->
@@ -68,6 +70,7 @@ class RadioFiles(private val dir: File, private val now: () -> Long = System::cu
     private fun latest(model: RadioModel) = File(dir, when (model) {
         RadioModel.UvPro -> "latest.json"
         RadioModel.Uv5rMini -> "latest-uv5rmini.json"
+        RadioModel.Dm32 -> "latest-dm32.json"
         else -> "latest-rt950.json"
     })
     private val backupDir get() = File(dir, "backups")
