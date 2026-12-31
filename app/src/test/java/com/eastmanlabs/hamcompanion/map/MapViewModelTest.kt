@@ -4,6 +4,7 @@ import com.eastmanlabs.hamcompanion.station.Station
 import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.station.StationQueries
 import com.eastmanlabs.hamcompanion.station.rpt
+import com.eastmanlabs.hamcompanion.station.favoriteKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -26,6 +27,7 @@ class FakeStations(var all: List<Station>) : StationQueries {
     override suspend fun search(q: String, kinds: Set<StationKind>, centerLat: Double, centerLon: Double, limit: Int) = all.filter {
         it.kind in kinds && (it.callsign.orEmpty().startsWith(q, true) || it.city.orEmpty().contains(q, true) || "%.4f".format(it.outputMhz).startsWith(q))
     }.let { com.eastmanlabs.hamcompanion.station.SearchHits(it.take(limit), it.size > limit) }
+    override suspend fun favorites(keys: Set<String>) = all.filter { it.favoriteKey in keys }
     override suspend fun asOfBySource() = all.groupBy { it.source }.mapValues { (_, v) -> v.maxOf { it.asOf } }
 }
 

@@ -18,6 +18,8 @@ import com.eastmanlabs.hamcompanion.ui.theme.kindTextColor
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.Visibility
@@ -128,6 +130,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eastmanlabs.hamcompanion.geo.Nearby
 import com.eastmanlabs.hamcompanion.station.Station
 import com.eastmanlabs.hamcompanion.station.hasLocation
+import com.eastmanlabs.hamcompanion.station.favoriteKey
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
@@ -290,10 +293,11 @@ fun MapScreen(
         sheetPeekHeight = 44.dp,
         sheetContainerColor = HamColors.Panel,
         sheetDragHandle = { Box(Modifier.padding(vertical = 6.dp).size(width = 36.dp, height = 4.dp).background(HamColors.Border, RoundedCornerShape(2.dp))) },
-        sheetContent = { NearbySheet(st, onAddToStaging) { vm.selectedId.value = it; scope.launch { sheet.bottomSheetState.partialExpand() } } },
+        sheetContent = { NearbySheet(st, onAddToStaging) { vm.open(it); scope.launch { sheet.bottomSheetState.partialExpand() } } },
     ) { pad ->
         val filterMenu = @Composable {
             FilterMenuButton(vm.kindsAvailable, st.filters, st.bands, onKinds = vm::setFilters, onBand = vm::toggleBand, modes = st.modes, onMode = vm::toggleMode,
+                favorites = st.favoritesOnly, onFavorites = vm::toggleFavoritesOnly,
                 topo = showTopo.takeIf { importedMaps.isNotEmpty() },
                 onTopo = { showTopo = !showTopo; mapPrefs.edit().putBoolean("showTopo", showTopo).apply() },
                 hills = showHills,
@@ -370,8 +374,9 @@ fun MapScreen(
                             onMessage = { via, call -> vm.clearFocus(); onMessage(via, call) }, onAdd = { onAddToStaging(it); vm.clearFocus() },
                             onSight = { vm.lineOfSight(n.station) }, onCoverage = { vm.showCoverage(n.station) },
                             sameSpot = st.sharingSpot(n.station), onOpen = { vm.selectedId.value = it.id })
-                        IconButton(onClick = vm::clearFocus, modifier = Modifier.align(Alignment.TopEnd)) {
-                            Icon(Icons.Filled.Close, contentDescription = "Close")
+                        Row(Modifier.align(Alignment.TopEnd)) {
+                            if (sight == null && cover == null) FavoriteButton(n.station.favoriteKey in st.favorites) { vm.toggleFavorite(n.station) }
+                            IconButton(onClick = vm::clearFocus) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                         }
                     }
                 }
@@ -430,10 +435,10 @@ internal suspend fun phoneLocation(ctx: Context): Pair<Double, Double>? {
 }
 
 @Composable
-private fun NearbySheet(st: MapState, onAdd: (Station) -> Unit, onOpen: (String) -> Unit) {
+private fun NearbySheet(st: MapState, onAdd: (Station) -> Unit, onOpen: (Station) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        SectionLabel("Nearby", top = 0.dp)
-        if (StationKind.Gmrs in st.filters) {
+        SectionLabel(if (st.favoritesOnly && st.query.isBlank()) "Favorites" else "Nearby", top = 0.dp)
+        if (StationKind.Gmrs in st.filters && !st.favoritesOnly) {
             val ctx = LocalContext.current
             // myGMRS terms forbid bulk copying, so we link out; frequencies/tones need your myGMRS login there.
             OutlinedButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MYGMRS_MAP_URL))) }) {
@@ -441,16 +446,16 @@ private fun NearbySheet(st: MapState, onAdd: (Station) -> Unit, onOpen: (String)
             }
         }
         st.emptyReason?.let { Text(it, Modifier.padding(vertical = 16.dp)) }
-        LazyColumn { items(onePerAirport(st.nearby) { it.station }, key = { it.station.id }) { Box(Modifier.clickable { onOpen(it.station.id) }) { NearbyRow(it, onAdd) }; HorizontalDivider(color = HamColors.Border) } }
+        LazyColumn { items(onePerAirport(st.nearby) { it.station }, key = { it.station.id }) { Box(Modifier.clickable { onOpen(it.station) }) { NearbyRow(it, it.station.favoriteKey in st.favorites, onAdd) }; HorizontalDivider(color = HamColors.Border) } }
     }
 }
 
 @Composable
-private fun NearbyRow(n: Nearby, onAdd: (Station) -> Unit) {
+private fun NearbyRow(n: Nearby, starred: Boolean, onAdd: (Station) -> Unit) {
     val s = n.station
     if (s.kind in APRS_KINDS) {
         Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-            Text("${s.callsign} · APRS${if (s.kind == StationKind.AprsDigi) " digi" else if (s.kind == StationKind.AprsIgate) " iGate" else ""} · ${distanceLabel(n.miles, n.compass)}",
+            Text("${if (starred) "★ " else ""}${s.callsign} · APRS${if (s.kind == StationKind.AprsDigi) " digi" else if (s.kind == StationKind.AprsIgate) " iGate" else ""} · ${distanceLabel(n.miles, n.compass)}",
                 color = HamColors.Green, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             s.notes?.let { Text(it, color = HamColors.Text, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
@@ -465,7 +470,7 @@ private fun NearbyRow(n: Nearby, onAdd: (Station) -> Unit) {
                 Text(listOfNotNull(offsetLabel(s), modeLabel(s).takeIf { it != "FM" }).joinToString(" · "), color = HamColors.Secondary,
                     fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(if (s.kind == StationKind.Airport) "${s.callsign} · ${s.notes?.split(" · ")?.getOrNull(1).orEmpty()} · ${distanceLabel(n.miles, n.compass)}"
+            Text((if (starred) "★ " else "") + if (s.kind == StationKind.Airport) "${s.callsign} · ${s.notes?.split(" · ")?.getOrNull(1).orEmpty()} · ${distanceLabel(n.miles, n.compass)}"
                 else "${s.callsign ?: "?"} · ${toneLabel(s.txTone)} · ${distanceLabel(n.miles, n.compass)}", color = HamColors.Text,
                 fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             s.city?.let { Text(it, color = HamColors.Secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -871,6 +876,12 @@ internal fun StationCard(
     } }
 }
 
+/** A star, filled once the station is a favorite. */
+@Composable
+internal fun FavoriteButton(on: Boolean, onToggle: () -> Unit) = androidx.compose.material3.IconToggleButton(checked = on, onCheckedChange = { onToggle() }) {
+    Icon(if (on) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = "Favorite", tint = if (on) HamColors.Amber else HamColors.Secondary)
+}
+
 /** The other stations drawn under the same dot; tapping one opens it. */
 @Composable
 private fun SameSpot(others: List<Station>, onOpen: (Station) -> Unit) {
@@ -898,7 +909,7 @@ private fun StationDetail(n: Nearby, airport: List<Station>, onAdd: (Station) ->
         Text(kind.uppercase(), color = HamColors.Secondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
         if (s.kind == StationKind.Airport) { AirportDetail(n, airport.ifEmpty { listOf(s) }, onAdd, actions); return@Column }
         if (s.kind == StationKind.Dmr) { DmrDetail(n, onAdd) { actions(); sameSpot() }; return@Column }
-        Row(Modifier.padding(end = 40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(end = 84.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (aprs) s.callsign ?: "?" else freqLabel(s.outputMhz), fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 color = kindTextColor(s.kind), maxLines = 1, modifier = Modifier.alignByBaseline())
             if (!aprs) s.callsign?.let { Text(it, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline()) }

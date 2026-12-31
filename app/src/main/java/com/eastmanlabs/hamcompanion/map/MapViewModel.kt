@@ -18,6 +18,8 @@ import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.station.APRS_KINDS
 import com.eastmanlabs.hamcompanion.station.Station
 import com.eastmanlabs.hamcompanion.station.hasLocation
+import com.eastmanlabs.hamcompanion.station.Favorites
+import com.eastmanlabs.hamcompanion.station.favoriteKey
 import com.eastmanlabs.hamcompanion.station.Tone
 import com.eastmanlabs.hamcompanion.aprs.HeardStation
 import com.eastmanlabs.hamcompanion.station.StationQueries
@@ -43,6 +45,10 @@ data class MapState(
     val bands: Set<com.eastmanlabs.hamcompanion.station.Band> = com.eastmanlabs.hamcompanion.station.Band.entries.toSet(),
     val modes: Set<com.eastmanlabs.hamcompanion.station.VoiceMode> = REPEATER_MODES,
     val nearby: List<Nearby> = emptyList(),
+    /** [favoriteKey]s of the starred stations. */
+    val favorites: Set<String> = emptySet(),
+    /** Only the starred stations show, wherever they are and whatever the other filters say. */
+    val favoritesOnly: Boolean = false,
     val query: String = "",
     val asOf: Map<String, LocalDate> = emptyMap(),
     val emptyReason: String? = null,
@@ -92,6 +98,7 @@ class MapViewModel(
     heardDebounceMs: Long = 2_000,
     private val groundPath: suspend (from: Pair<Double, Double>, to: Pair<Double, Double>) -> GroundPath = { _, _ -> throw java.io.IOException("No ground heights") },
     private val groundArea: suspend (lat: Double, lon: Double) -> GroundArea = { _, _ -> throw java.io.IOException("No ground heights") },
+    private val favorites: Favorites? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(MapState(filters = kindsAvailable - StationKind.Airport)) // ~3,800 airports: opt in with the chip
     val state: StateFlow<MapState> = _state.asStateFlow()
@@ -99,6 +106,7 @@ class MapViewModel(
     private var job: Job? = null
 
     init {
+        favorites?.let { f -> viewModelScope.launch { f.changes.collectLatest { keys -> _state.update { it.copy(favorites = keys) }; if (_state.value.favoritesOnly) reload() } } }
         // New APRS packets refresh the map while it sits still; at most every couple of seconds.
         viewModelScope.launch {
             heardChanges.collectLatest {
@@ -262,6 +270,24 @@ class MapViewModel(
 
     fun toggleBand(b: com.eastmanlabs.hamcompanion.station.Band) { _state.update { it.copy(bands = if (b in it.bands) it.bands - b else it.bands + b) }; reload() }
     fun toggleMode(m: com.eastmanlabs.hamcompanion.station.VoiceMode) { _state.update { it.copy(modes = if (m in it.modes) it.modes - m else it.modes + m) }; reload() }
+    /** Clears the search, which would otherwise go on showing its own matches. */
+    fun toggleFavoritesOnly() { _state.update { it.copy(favoritesOnly = !it.favoritesOnly, query = "", matchId = null) }; reload() }
+    /** Stars or unstars [s]. Its card stays open, even when only favorites show. */
+    fun toggleFavorite(s: Station) { if (selectedId.value == s.id && _focused.value == null) _focused.value = s; favorites?.toggle(s) }
+
+    /** Opens [s] from the list, moving the map to it when it's out of view. */
+    fun open(s: Station) {
+        selectedId.value = s.id
+        val b = box ?: return
+        if (s.hasLocation && !(s.lat in b.south..b.north && s.lon in b.west..b.east)) { _focused.value = s; goTo(s) }
+    }
+
+    private fun goTo(s: Station) {
+        fittedOnce = true // the first GPS fix must not pull the map away
+        // More room to the south: the station's card covers the bottom of the map.
+        move(MapArea("Match", s.lat - 0.16, s.lon - 0.12, s.lat + 0.08, s.lon + 0.12))
+    }
+
     fun setFilters(kinds: Set<StationKind>) { _state.update { it.copy(filters = kinds) }; reload() }
     fun toggle(kind: StationKind) { _state.update { it.copy(filters = if (kind in it.filters) it.filters - kind else it.filters + kind) }; reload() }
     fun onQuery(text: String) { _state.update { it.copy(query = text, matchId = null) }; reload() }
@@ -276,10 +302,7 @@ class MapViewModel(
         _state.update { it.copy(matchId = s.id) }
         _focused.value = s
         selectedId.value = s.id
-        if (!s.hasLocation) return // details only, the map stays put
-        fittedOnce = true // the first GPS fix must not pull the map away
-        // More room to the south: the station's card covers the bottom of the map.
-        move(MapArea("Match", s.lat - 0.16, s.lon - 0.12, s.lat + 0.08, s.lon + 0.12))
+        if (s.hasLocation) goTo(s) // otherwise details only, the map stays put
     }
 
     fun refreshAsOf() = reload()
@@ -292,27 +315,32 @@ class MapViewModel(
             val asOf = stations.asOfBySource()
             val area = box ?: s.myLat?.let { lat -> s.myLon?.let { lon -> Box(lat - 1, lon - 1, lat + 1, lon + 1) } }
             val searching = s.query.isNotBlank()
+            // A search looks through everything, so a new station can be found and starred.
+            val starred = s.favoritesOnly && !searching
             // Few repeaters have the rarer modes, so look through more of them before picking.
             val limit = if (s.modes.containsAll(REPEATER_MODES)) 2_000 else 20_000
             val hits = if (searching) stations.search(s.query.trim(), s.filters,
                 s.myLat ?: lastView?.first ?: 0.0, s.myLon ?: lastView?.second ?: 0.0, limit) else null
             val found = when {
                 hits != null -> hits.stations
+                starred -> stations.favorites(s.favorites)
                 area != null -> stations.inBox(area.south, area.west, area.north, area.east, s.filters,
                     s.myLat ?: (area.south + area.north) / 2, s.myLon ?: (area.west + area.east) / 2, limit)
                 else -> emptyList()
             }
-            val live = if (s.query.isBlank() && area != null && s.filters.any { it in APRS_KINDS })
+            val live = if (starred) heard(-90.0, -180.0, 90.0, 180.0).filter { it.lat != null && it.lon != null }.map { it.asStation() }.filter { it.favoriteKey in s.favorites }
+            else if (s.query.isBlank() && area != null && s.filters.any { it in APRS_KINDS })
                 heard(area.south, area.west, area.north, area.east).filter { it.lat != null && it.lon != null }
                     .map { it.asStation() }.filter { it.kind in s.filters }
             else emptyList()
             val liveCalls = live.mapNotNull { it.callsign }.toSet()
             // A built-in digipeater/iGate that has been heard live shows once, as the live station.
             val all = (found.filterNot { it.source == "aprs-is" && it.callsign in liveCalls } + live)
-                .filter { com.eastmanlabs.hamcompanion.station.bandOf(it.outputMhz) in s.bands && s.modes.allows(it) }
+                .filter { starred || com.eastmanlabs.hamcompanion.station.bandOf(it.outputMhz) in s.bands && s.modes.allows(it) }
             val reason = when {
                 asOf.isEmpty() -> "No station data yet — refresh station data in Settings"
                 all.isEmpty() && s.query.isNotBlank() -> "Nothing matches \"${s.query.trim()}\""
+                all.isEmpty() && starred -> "No favorites yet. Open a station on the map and tap its star."
                 all.isEmpty() -> "No stations here — zoom out or change filters"
                 else -> null
             }

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -65,6 +66,7 @@ fun FilterMenuButton(
     onKinds: (Set<StationKind>) -> Unit, onBand: (Band) -> Unit, modes: Set<VoiceMode> = REPEATER_MODES, onMode: (VoiceMode) -> Unit = {},
     topo: Boolean? = null, onTopo: () -> Unit = {}, hills: Boolean? = null, onHills: () -> Unit = {}, radar: Boolean? = null, onRadar: () -> Unit = {},
     aircraft: Boolean? = null, onAircraft: () -> Unit = {}, ships: Boolean? = null, onShips: () -> Unit = {}, balloons: Boolean? = null, onBalloons: () -> Unit = {}, drones: Boolean? = null, onDrones: () -> Unit = {},
+    favorites: Boolean? = null, onFavorites: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -73,6 +75,10 @@ fun FilterMenuButton(
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = HamColors.Panel, shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.width(328.dp).padding(horizontal = 12.dp)) {
+                favorites?.let { on ->
+                    Grid(listOf(on), 1) { Tile("Favorites only", on, { Icon(Icons.Filled.Star, contentDescription = null, tint = HamColors.Amber, modifier = Modifier.size(22.dp)) }, onFavorites) }
+                }
+                if (favorites != true) { // these don't apply to favorites
                 val every = kinds.containsAll(available)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Heading("Stations", Modifier.weight(1f))
@@ -88,6 +94,7 @@ fun FilterMenuButton(
                 if (StationKind.Repeater in kinds) {
                     Heading("Repeater modes", Modifier.padding(top = 6.dp))
                     Grid(REPEATER_MODES.toList(), 3) { m -> Tile(m.label, m in modes) { onMode(m) } }
+                }
                 }
                 val layers = listOfNotNull(
                     radar?.let { Layer("Weather radar", Icons.Filled.Radar, it, onRadar) }, aircraft?.let { Layer("Aircraft", null, it, onAircraft, MovingKind.Aircraft) },

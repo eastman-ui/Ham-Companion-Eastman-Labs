@@ -105,7 +105,7 @@ fun MyRepeatersPage(repo: StationRepository, mapCenter: () -> Pair<Double, Doubl
     suspend fun reload() { mine = repo.mine() }
     LaunchedEffect(Unit) { reload() }
     fun save(list: List<Station>, replaces: String? = null, message: String) = scope.launch {
-        status = runCatching { repo.saveMine(list, replaces) }.fold({ message }, { "Couldn't save: ${it.message}" })
+        status = runCatching { repo.saveMine(list, replaces); if (replaces != null) list.firstOrNull()?.let { Favorites(ctx).moved(replaces, it) } }.fold({ message }, { "Couldn't save: ${it.message}" })
         reload(); onChanged()
     }
     fun read(uri: Uri, own: File? = null) = scope.launch {

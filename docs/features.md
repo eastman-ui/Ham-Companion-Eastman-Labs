@@ -33,6 +33,8 @@ Shows repeaters, GMRS, DMR, Winlink gateways, packet BBSes and nodes, APRS stati
 frequency, offset, tone and distance, and **+ Radio** to add it to your channel list. When several share one dot, the card lists
 the others under **Also at this spot**: tap one to switch to it.
 
+- **Favorites:** tap the star on a station's card to keep it. **Favorites only** in the filters shows just your starred stations, however far
+  away, on the map and in the list below it. An airport is one favorite with all its frequencies.
 - **Filters** (☰): choose station types, bands and map layers. Lit tiles are showing. **Hide all** clears the stations when you only want planes, ships, balloons or drones.
 - **Digital repeaters:** Fusion, D-STAR, P25, NXDN and M17 repeaters say so, with the access code, D-STAR module or linked reflector when the
   directory has them (many entries don't). **Repeater modes** in the filters shows only the ones your radio can use. DMR has its own station type.
@@ -351,7 +353,7 @@ finds where they were from:
 - **Appearance:** 12 themes, five accent colors, and map icons that match the theme or come from one of four fixed sets. A preview shows every icon.
 - **ATAK:** share APRS stations with ATAK on the same phone. Nothing is transmitted.
 - **Maps, Station data, Callsigns:** offline copies and their dates, with refresh. [How to update them](data.md).
-- **Move to a new phone:** save your settings, contact log, presets, own repeaters and trips to one file, and restore it on
+- **Move to a new phone:** save your settings, favorites, contact log, presets, own repeaters and trips to one file, and restore it on
   another phone. The Winlink password and APRS-IS passcode are left out, so enter those again. Mail, messages, maps and radio
   backups aren't in the file either. It holds your callsign, contacts and locations, so keep it private.
 
