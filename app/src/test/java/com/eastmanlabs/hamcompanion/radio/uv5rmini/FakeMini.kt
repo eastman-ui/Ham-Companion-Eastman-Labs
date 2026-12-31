@@ -7,10 +7,18 @@ class FakeMini(
     var silentAfter: Int = Int.MAX_VALUE,
     var dieAfter: Int = Int.MAX_VALUE,
     var nakAt: Int? = null,
+    /** HRL and Open firmware: known only once connected, as on the phone. */
+    private val hrl: Boolean = false,
+    /** HRL's link, but blocks are kept only when the whole clone was sent. */
+    private val wholeOnly: Boolean = false,
+    /** Doesn't answer reads of 0x80. */
+    private val smallReads: Boolean = false,
 ) : MiniPort {
     private var ch = Channel<ByteArray>(Channel.UNLIMITED)
     override val incoming get() = ch
     override val log: (String) -> Unit = {}
+    override val inPlace get() = hrl && sent.isNotEmpty()
+    val reads get() = sent.filter { it.size == 4 && it[0] == 0x52.toByte() }
     val sent = mutableListOf<ByteArray>()
     val image = ByteArray(MINI_IMAGE) { 0xFF.toByte() }
     var reopenFailures = 0
@@ -56,6 +64,13 @@ class FakeMini(
                 if (silent || blocks >= silentAfter) { silent = true; silentAfter = Int.MAX_VALUE; return }
                 blocks++
                 val addr = addr(bytes)
+                val len = bytes[3].toInt() and 0xFF
+                if (len != MINI_READ_BLOCK) {
+                    check(hrl) { "stock is only known to take 0x40 reads" }
+                    if (smallReads) return
+                    reply(byteArrayOf(0x52, bytes[1], bytes[2], bytes[3]) + miniXor(image.copyOfRange(miniPackedOffset(addr), miniPackedOffset(addr) + len)))
+                    return
+                }
                 val held = pending[addr] ?: pending[addr - addr % MINI_WRITE_BLOCK]?.let { block ->
                     val off = addr % MINI_WRITE_BLOCK
                     if (off + MINI_READ_BLOCK <= block.size) block.copyOfRange(off, off + MINI_READ_BLOCK) else null
@@ -71,7 +86,8 @@ class FakeMini(
                 if (addr == nakAt) { reply(byteArrayOf(0x15)); return }
                 val plain = miniXor(bytes.copyOfRange(4, 4 + len))
                 val real = MINI_REGIONS.first { addr >= it.first && addr < it.first + it.second }.let { minOf(len, it.first + it.second - addr) }
-                pending[addr] = plain.copyOf(real)
+                if (hrl && !wholeOnly) plain.copyInto(image, miniPackedOffset(addr), 0, real)
+                else pending[addr] = plain.copyOf(real)
                 reply(byteArrayOf(6))
                 if (addr == MINI_UPLOAD_END) commit()
                 if (resetAfterWrite) { resetAfterWrite = false; drop() }

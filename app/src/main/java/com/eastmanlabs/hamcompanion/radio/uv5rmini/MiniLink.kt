@@ -53,6 +53,7 @@ class MiniLink(private val context: Context, private val address: String) : Mini
     private var ch = Channel<ByteArray>(Channel.UNLIMITED)
     override val incoming get() = ch
     override val log: (String) -> Unit = { RadioLog.note(it) }
+    override val inPlace get() = notifyId == NUS_NOTIFY
     private var gatt: BluetoothGatt? = null
     /** Where the radio is now; HRL firmware changes its address every 15 minutes. */
     private var at = address
@@ -89,7 +90,11 @@ class MiniLink(private val context: Context, private val address: String) : Mini
             if (g !== gatt) return
             if (status in NEEDS_PAIRING) ready?.completeExceptionally(RadioError(PAIR_HELP, NO_RETRY))
             else if (status != BluetoothGatt.GATT_SUCCESS) ready?.completeExceptionally(RadioError("UV-5R Mini notifications failed (code $status)"))
-            else ready?.complete(Unit)
+            else {
+                // Every block waits for an answer, so the time between Bluetooth exchanges is most of the transfer.
+                g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                ready?.complete(Unit)
+            }
         }
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             if (g === gatt) writeDone.trySend(status)

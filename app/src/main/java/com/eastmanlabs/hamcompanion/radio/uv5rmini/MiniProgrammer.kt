@@ -27,7 +27,9 @@ class MiniProgrammer(
     }
 
     override suspend fun readAll(progress: (String) -> Unit): RadioSnapshot = whileBusy("reading radio") {
-        val (model, image) = session.readAll { i, n -> if (i % 16 == 0 || i == n) progress("Reading the UV-5R Mini… ${i * 100 / n}%") }
+        val began = now()
+        val (model, image) = session.readAll { i, n -> if (i % 8 == 0 || i == n) progress("Reading the UV-5R Mini… ${i * 100 / n}%") }
+        port.log("Read in ${(now() - began) / 1000} s")
         miniSnapshot(address, model, image, now())
     }
 
@@ -48,21 +50,36 @@ class MiniProgrammer(
             return@whileBusy WriteResult(emptyList(), null, e.message ?: "Backup didn't save")
         }
         var writeError: String? = null
+        val began = now()
+        val report = { i: Int, n: Int -> progress("Writing the UV-5R Mini… ${i * 100 / n}%") }
         try {
-            session.writeChannels(before, after) { i, n -> progress("Writing the UV-5R Mini… ${i * 100 / n}%") }
+            session.write(before, after, report)
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             writeError = e.message ?: "The write stopped."
             if (!session.writeAttempted) return@whileBusy WriteResult(
                 changes.map { SlotResult(it.group, it.slot, false, "not written") }, backup,
                 "$writeError Your edits are kept; the backup is ${backup.name}.")
         }
-        progress("Reconnecting to check what was written…")
+        val blocks = blockOf.values.distinct()
         val wrong = try {
-            session.verifyAfterRestart(after, blockOf.values.distinct())
+            if (port.inPlace) {
+                progress("Checking what was written…")
+                val missed = session.verifyNow(after, blocks)
+                if (missed.isEmpty()) missed else {
+                    // Firmware that saves only a complete upload after all.
+                    port.log("${missed.size} blocks weren't saved; sending everything")
+                    session.writeChannels(before, after, report)
+                    session.verifyAfterRestart(after, blocks)
+                }
+            } else {
+                progress("Reconnecting to check what was written…")
+                session.verifyAfterRestart(after, blocks)
+            }
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             return@whileBusy WriteResult(changes.map { SlotResult(it.group, it.slot, false, "couldn't check") }, backup,
                 "The radio may have written the channels, but couldn't be checked: ${e.message}. Read the radio again before retrying. Backup: ${backup.name}.")
         }
+        port.log("Written and checked in ${(now() - began) / 1000} s")
         val results = changes.map { c ->
             val bad = blockOf.getValue(c) in wrong
             SlotResult(c.group, c.slot, !bad, if (bad) "read-back didn't match" else "written")
@@ -73,7 +90,8 @@ class MiniProgrammer(
             else -> null
         }
         WriteResult(results, backup, error,
-            if (writeError != null && error == null) "The radio restarted; read-back confirmed the changes." else MINI_AFTER_WRITE,
+            if (writeError != null && error == null) "The radio restarted; read-back confirmed the changes."
+            else if (port.inPlace) null else MINI_AFTER_WRITE,
             if (error == null) miniApplied(snapshot, changes) else null)
     }
 }
