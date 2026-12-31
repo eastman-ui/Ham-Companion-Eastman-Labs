@@ -118,8 +118,10 @@ fun AprsScreen(vm: AprsViewModel, dao: AprsDao, prefs: ListenPrefs, onWinlink: (
     fun enable(src: Source) {
         if (src == Source.Radio) {
             if (com.eastmanlabs.hamcompanion.radio.Radio.aprsAddress(ctx) == null) {
+                if (prefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32)
+                    android.widget.Toast.makeText(ctx, "The app can't use the DM-32UV for APRS. Pick another radio on the Radio page.", android.widget.Toast.LENGTH_LONG).show()
                 // An RT-950 isn't paired in Android, so it can't be in the list this page offers.
-                if (prefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950)
+                else if (prefs.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950)
                     android.widget.Toast.makeText(ctx, "Tap Read on the Radio page once, so the app can find your RT-950", android.widget.Toast.LENGTH_LONG).show()
                 else pickRadio = true
                 return

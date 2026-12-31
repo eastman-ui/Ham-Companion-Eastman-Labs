@@ -723,7 +723,7 @@ class RadioProgramViewModelTest {
 
     @Test fun roomBeforeReadingIsWhatTheRadioHolds() {
         val R = com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950
-        assertEquals(listOf(30, 99, 256, 100), com.eastmanlabs.hamcompanion.radio.RadioModel.entries.map { zoneMax(it) })
+        assertEquals(listOf(30, 99, 256, 100, 64), com.eastmanlabs.hamcompanion.radio.RadioModel.entries.map { zoneMax(it) })
         assertEquals(256, zoneMax(R, ferrite = true))
     }
 
@@ -763,5 +763,24 @@ class RadioProgramViewModelTest {
         assertTrue(vm.message.value!!.contains("busy")); assertNull(vm.snapshot.value)
         assertEquals("winlink", busy.value)
         assertEquals(com.eastmanlabs.hamcompanion.radio.LinkState.Connected, radio.connectionState.value)
+    }
+
+    @Test fun aRadioTheAppCanOnlyReadTakesNoChanges() = runTest(dispatcher) {
+        val staging = StagingViewModel(db.staging()); staging.add(rpt("NI6BB", 146.88, input = 146.28)); advanceUntilIdle()
+        val record = ByteArray(40).also { b -> "HOME".toByteArray().copyInto(b); b[14] = 0; b[15] = 0x5A; b[16] = 0xBB.toByte(); b[17] = 8 }
+        val zone = ByteArray(22).also { b -> b[0] = 3; b[2] = 1; "Mine".toByteArray().copyInto(b, 4) }
+        val image = com.eastmanlabs.hamcompanion.radio.dm32.Dm32Image(com.eastmanlabs.hamcompanion.radio.dm32.Dm32Firmware.WaveX, mapOf(0 to zone, 1 to record))
+        val s = com.eastmanlabs.hamcompanion.radio.dm32.dm32Snapshot("cable", "WaveX 1.8", image, 1)
+        val vm = RadioProgramViewModel(radio, RadioFiles(tmp.root), staging, MutableStateFlow(null), keepLinkOpen = { true }, io = dispatcher,
+            model = MutableStateFlow(com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32), dm32 = { object : com.eastmanlabs.hamcompanion.radio.ChannelProgrammer {
+                override suspend fun readAll(progress: (String) -> Unit) = s
+                override suspend fun write(snapshot: com.eastmanlabs.hamcompanion.radio.RadioSnapshot, changes: List<SlotChange>, files: RadioFiles, progress: (String) -> Unit) = error("wrote")
+            } })
+        vm.read("cable"); advanceUntilIdle()
+        assertEquals("Mine", vm.snapshot.value!!.groups.single().name); assertEquals(1, vm.backups.value.size)
+        val tries = listOf<() -> Unit>({ vm.clearGroup(0) }, { vm.clearSlots(0, setOf(0)) }, { vm.selectStaged(0); vm.tapSlot(0, 0) }, { vm.fillGroup(0) },
+            { vm.restore(vm.backups.value.single()) }, { vm.deleteGroup("cable", 0) }, { vm.renameSlot(0, 0, "NEW") })
+        tries.forEachIndexed { i, t -> vm.message.value = null; t(); advanceUntilIdle(); assertNotNull("try $i", vm.message.value); assertTrue(vm.changes.value.isEmpty()) }
+        assertNull(vm.room(0).free)
     }
 }

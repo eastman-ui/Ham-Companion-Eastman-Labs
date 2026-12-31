@@ -101,6 +101,15 @@ The setup of the radio's USB chip follows [usb-serial-for-android](https://githu
 [usb-serial-for-android-MIT.txt](docs/third-party/usb-serial-for-android-MIT.txt). VARA is a modem by Jose Alberto Nieto Ros, EA5HVK, who
 isn't connected with either app.
 
+### Baofeng DM-32UV
+- Baofeng's programming session follows [dm32uv-linux](https://github.com/fivelidz/dm32uv-linux), MIT License:
+  [dm32uv-linux-MIT.txt](docs/third-party/dm32uv-linux-MIT.txt).
+- The memory layouts of Baofeng's firmware and RadioFoundry are from the specifications in
+  [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry), MIT License: [RadioFoundry-MIT.txt](docs/third-party/RadioFoundry-MIT.txt).
+- The questions [WaveX](https://github.com/uv32-wavex/wavex-dm32) answers over the cable were worked out from its published source, GPL-3.0.
+  The app has its own code and includes none of WaveX's.
+- The setup of FTDI cables follows usb-serial-for-android, credited above.
+
 ### Drones
 Drone Remote ID messages follow the byte layout documented by [Open Drone ID](https://github.com/opendroneid/opendroneid-core-c) (core library and
 [Android receiver](https://github.com/opendroneid/receiver-android)). Apache-2.0. The app has its own code; the core library's encoder made the test messages.

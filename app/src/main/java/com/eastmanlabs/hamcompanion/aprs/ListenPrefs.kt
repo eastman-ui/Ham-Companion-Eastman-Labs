@@ -62,6 +62,7 @@ class ListenPrefs(context: Context) {
     /** Switches radios in one step, so nothing sees the new kind with the old address. */
     fun useRadio(model: com.eastmanlabs.hamcompanion.radio.RadioModel, address: String?) = p.edit {
         putString("radioModel", model.name)
+        if (model == com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32) return@edit // on a cable: no address
         putString(when (model) {
             com.eastmanlabs.hamcompanion.radio.RadioModel.UvPro -> "radioAddress"
             com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini -> "miniAddress"

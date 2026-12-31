@@ -18,4 +18,5 @@ fun zoneMax(model: RadioModel, ferrite: Boolean = false): Int = when (model) {
     RadioModel.Rt950 -> if (ferrite) FE_ZONE_MAX else RT_PER_ZONE
     RadioModel.Ferrite -> FE_ZONE_MAX
     RadioModel.Uv5rMini -> MINI_PER_GROUP
+    RadioModel.Dm32 -> com.eastmanlabs.hamcompanion.radio.dm32.DM32_ZONE_MAX
 }

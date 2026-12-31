@@ -44,6 +44,7 @@ object Radio {
         when (it.radioModel) {
             RadioModel.Rt950 -> it.rt950Address
             RadioModel.Uv5rMini -> com.eastmanlabs.hamcompanion.radio.uv5rmini.HRL_TNC_NAME // found by name, so there's nothing to choose
+            RadioModel.Dm32 -> null // on a cable, and the app can't use it for packets
             else -> it.radioAddress
         }
     }

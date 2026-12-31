@@ -118,6 +118,10 @@ class MainActivity : ComponentActivity() {
                             com.eastmanlabs.hamcompanion.radio.uv5rmini.MiniProgrammer(
                                 com.eastmanlabs.hamcompanion.radio.uv5rmini.MiniLink(app, a), a, com.eastmanlabs.hamcompanion.radio.Radio.busy)
                         },
+                        dm32 = {
+                            val app = ctx.applicationContext
+                            com.eastmanlabs.hamcompanion.radio.dm32.Dm32Programmer({ com.eastmanlabs.hamcompanion.radio.dm32.openCable(app) }, com.eastmanlabs.hamcompanion.radio.Radio.busy)
+                        },
                         beforeJs8 = { com.eastmanlabs.hamcompanion.radio.Radio.releaseAprsForJs8() },
                         waitingMessages = com.eastmanlabs.hamcompanion.radio.Radio.waitingMessages,
                         rt950Ferrite = { aprsPrefs.rt950Address?.let { com.eastmanlabs.hamcompanion.radio.ferrite.Rt950Prefs(ctx.applicationContext).get(it) } == com.eastmanlabs.hamcompanion.radio.ferrite.FW_FERRITE },

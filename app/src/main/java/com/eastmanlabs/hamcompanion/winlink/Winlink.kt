@@ -48,6 +48,7 @@ object Winlink {
         Radio.busy.value?.let { return TunePlan.Cannot("The radio is busy ($it).") }
         if (ListenPrefs(ctx).radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini)
             return TunePlan.Cannot(com.eastmanlabs.hamcompanion.radio.uv5rmini.HRL_TUNE_YOURSELF)
+        if (ListenPrefs(ctx).radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Dm32) return TunePlan.Cannot("The app can't use the DM-32UV for Winlink. Pick another radio on the Radio page.")
         val link = Radio.link(ctx)
         return try {
             if (link.connectionState.value != LinkState.Connected) link.connect(ListenPrefs(ctx).radioAddress ?: return TunePlan.Cannot("Choose your radio first."))
