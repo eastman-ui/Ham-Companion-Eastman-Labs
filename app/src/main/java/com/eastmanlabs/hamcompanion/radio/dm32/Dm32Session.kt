@@ -176,6 +176,9 @@ internal class Dm32Session(private val line: Dm32Line, private val note: (String
     /** RadioFoundry's whole talkgroup list. */
     suspend fun contacts(): ByteArray = open(1, OPEN_START + OPEN_CONTACTS, OPEN_CONTACTS_MAX * OPEN_CONTACT)
 
+    /** Its two VFOs, then its lists of talkgroups to hear. */
+    suspend fun talkgroupUsers(): Pair<ByteArray, ByteArray> = open(1, OPEN_START + OPEN_VFOS, 2 * OPEN_RECORD) to open(1, OPEN_START + OPEN_LISTS, OPEN_LISTS_SIZE)
+
     /** True once something may have been stored on the radio. */
     var touched = false
         private set

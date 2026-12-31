@@ -360,6 +360,34 @@ class RadioProgramViewModel(
         }
     }
 
+    private val _talkgroups = MutableStateFlow<List<com.eastmanlabs.hamcompanion.radio.dm32.Dm32Talkgroup>?>(null)
+    /** The radio's talkgroup list while it's open on the screen. */
+    val talkgroups: StateFlow<List<com.eastmanlabs.hamcompanion.radio.dm32.Dm32Talkgroup>?> = _talkgroups.asStateFlow()
+    fun closeTalkgroups() { _talkgroups.value = null }
+
+    /** Reads the radio and opens its talkgroup list. */
+    fun openTalkgroups(address: String) = changeTalkgroups(address) { w -> w.talkgroups { progress.value = it } }
+
+    /** Deletes [gone] straight away (after the screen's confirm), with a backup first. */
+    fun deleteTalkgroups(address: String, gone: List<com.eastmanlabs.hamcompanion.radio.dm32.Dm32Talkgroup>) = changeTalkgroups(address) { w ->
+        w.deleteTalkgroups(gone, files) { progress.value = it }.also { message.value = if (gone.size == 1) "Deleted ${gone[0].name}." else "Deleted ${gone.size} talkgroups." }
+    }
+
+    private fun changeTalkgroups(address: String, work: suspend (com.eastmanlabs.hamcompanion.radio.dm32.TalkgroupWriter) -> Pair<RadioSnapshot, List<com.eastmanlabs.hamcompanion.radio.dm32.Dm32Talkgroup>>) {
+        _talkgroups.value = null
+        if (_restoring.value) { message.value = "Write or cancel the restore first."; return }
+        if (_changes.value.isNotEmpty()) { message.value = "Write or undo your channel changes first."; return }
+        op(address) {
+            val w = programmer(address) as? com.eastmanlabs.hamcompanion.radio.dm32.TalkgroupWriter ?: run { message.value = "The app can't change this radio's talkgroups."; return@op }
+            val group = selectedGroup.value
+            val (now, list) = try { work(w) } finally { _backups.value = withContext(io) { files.backups() } }
+            withContext(io) { files.saveSnapshot(now) }
+            setSnapshot(now)
+            if (now.groups.any { it.index == group }) selectedGroup.value = group
+            _talkgroups.value = list
+        }
+    }
+
     /**
      * Deletes a group on a radio with a fixed set of groups, straight away (after the screen's confirm), with a backup first:
      * later groups move up one and the last ends up empty.

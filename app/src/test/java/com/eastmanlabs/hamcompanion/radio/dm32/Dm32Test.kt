@@ -230,6 +230,39 @@ class Dm32Test {
         for (a in 0xA7620 until 0xAD620) if ((a - 0xA7620) / 24 !in last until last + 2) assertEquals(old[a], f.flash[a])
     }
 
+    private fun programmer(f: Foundry) = FakeRadio(answer = f).let { r -> Dm32Programmer({ r }, MutableStateFlow(null), { r.clock }, { r.clock += it }) }
+    private fun ByteArray.group(n: Int, name: String, kind: Int = 0) = apply { ff(24).put(0, name).put(16, 0, 9, 0x99, 0x99, kind, 0, 0, 1).copyInto(this, 0xA7620 + (n - 1) * 24) }
+
+    @Test fun listsTalkgroupsWithWhatUsesThem() {
+        val flash = foundryFlash().group(1, "Everyone", 2).group(4, "Free").group(5, "Heard").group(6, "On VFO").group(7, "Off mode").group(8, "Friend", 1).group(1024, "Last")
+        flash.fill(0, 0xAD620, 0xAD6A0); flash.put(0xAD620 + 1, 3); ff(80).put(0, "My list").put(16, 5, 0, 3, 0, 0, 0).copyInto(flash, 0xAD6A0 + 80)
+        flash.put(0xAD6A0 + 16, 4, 0) // list 1 isn't in use, so what is left in it doesn't count
+        flash.put(0x75C8 + 0x2E, 6, 0).put(0x3790 + 0x2E, 7, 0) // an FM channel with a talkgroup left in it
+        val (_, list) = runBlocking { programmer(Foundry(flash)).talkgroups {} }
+        assertEquals(listOf("Everyone", "Parrot", "Free", "Heard", "On VFO", "Off mode", "Friend", "Last"), list.map { it.name })
+        assertEquals(listOf("All call", "TG 9990", "TG 99999", "TG 99999", "TG 99999", "TG 99999", "ID 99999", "TG 99999"), list.map { it.what })
+        assertEquals(listOf(emptyList(), listOf("HOTSPOT", "receive list My list"), emptyList(), listOf("receive list My list"), listOf("VFO B"), listOf("SIMPLEX"), emptyList(), emptyList()), list.map { it.usedBy })
+    }
+
+    @Test fun deletesOnlyTalkgroupsNothingUses() = runBlocking {
+        val f = Foundry(foundryFlash().group(4, "Free").group(5, "Other")); val old = f.flash.copyOf()
+        val (_, list) = programmer(f).talkgroups {}
+        val (now, left) = programmer(f).deleteTalkgroups(list.filter { it.name == "Free" }, files) {}
+        old.fill(-1, 0xA7620 + 72, 0xA7620 + 96)
+        assertArrayEquals(old, f.flash) // every other byte is as it was
+        assertEquals(listOf("Parrot", "Other"), left.map { it.name }); assertEquals(1, f.stored.size); assertEquals(1, files.backups().size)
+        // The app can go on from what it shows now.
+        assertTrue(write(f, now) { rename(1, 0, "Spot") }.allOk)
+        f.stored.clear()
+        // In use, already gone, or put to use since the list was read.
+        fun refused(g: List<Dm32Talkgroup>) = runCatching { runBlocking { programmer(f).deleteTalkgroups(g, files) {} } }.exceptionOrNull()!!.message!!
+        assertEquals("Parrot is used by Spot. Nothing was written.", refused(list.filter { it.name == "Parrot" }))
+        assertTrue(refused(list.filter { it.name == "Free" }).startsWith("Free isn't where it was"))
+        f.flash.put(0x7590 + 0x2E, 5, 0)
+        assertEquals("Other is used by VFO A. Nothing was written.", refused(left.filter { it.name == "Other" }))
+        assertTrue(f.stored.isEmpty())
+    }
+
     @Test fun usesATalkgroupTheRadioHas() {
         val b = foundryFlash()
         contact("Person", intArrayOf(0, 0, 0, 9), kind = 1).copyInto(b, 0xA7620 + 600 * 24); contact("On slot 1", intArrayOf(0, 0, 0, 9), slot = 0).copyInto(b, 0xA7620 + 601 * 24)

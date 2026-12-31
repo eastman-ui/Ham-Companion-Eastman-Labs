@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -309,6 +310,53 @@ private fun rememberWithCable(prog: RadioProgramViewModel): ((String) -> Unit) -
     }
 }
 
+/** The radio's talkgroups, the ones nothing uses first. Only those can be ticked and deleted. */
+@Composable
+private fun TalkgroupsDialog(list: List<com.eastmanlabs.hamcompanion.radio.dm32.Dm32Talkgroup>, onDelete: (List<com.eastmanlabs.hamcompanion.radio.dm32.Dm32Talkgroup>) -> Unit, onClose: () -> Unit) {
+    var picked by remember(list) { mutableStateOf(setOf<Int>()) }
+    var sure by remember(list) { mutableStateOf(false) }
+    val gone = list.filter { it.n in picked }
+    if (sure) {
+        AlertDialog(
+            onDismissRequest = { sure = false },
+            title = { Text(if (gone.size == 1) "Delete ${gone[0].name}?" else "Delete ${gone.size} talkgroups?") },
+            text = { Text(gone.take(8).joinToString("\n") { "${it.name} · ${it.what}" } + (if (gone.size > 8) "\nand ${gone.size - 8} more" else "") +
+                "\n\nThey come off the radio now. The app can't put them back from a backup; adding a channel with the same talkgroup does.") },
+            confirmButton = { TextButton(onClick = { onDelete(gone) }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { sure = false }) { Text("Cancel") } },
+        )
+        return
+    }
+    val (used, free) = remember(list) { list.partition { it.usedBy.isNotEmpty() } }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Talkgroups") },
+        text = {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                item { Text(if (free.isEmpty()) "Everything in the list is in use, so nothing can be deleted." else "NOT USED · ${free.size}", fontSize = 12.sp, color = HamColors.Secondary) }
+                items(free.size, key = { free[it].n }) { i ->
+                    val t = free[i]; val on = t.n in picked
+                    Row(Modifier.fillMaxWidth().toggleable(on, role = androidx.compose.ui.semantics.Role.Checkbox) { picked = if (on) picked - t.n else picked + t.n }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        androidx.compose.material3.Checkbox(on, null)
+                        Column { Text(t.name); Text(t.what, fontSize = 12.sp, color = HamColors.Secondary) }
+                    }
+                }
+                if (used.isNotEmpty()) item { Text("IN USE · ${used.size}", Modifier.padding(top = 12.dp), fontSize = 12.sp, color = HamColors.Secondary) }
+                items(used.size, key = { used[it].n }) { i ->
+                    val t = used[i]
+                    Column(Modifier.padding(vertical = 6.dp)) {
+                        Text(t.name)
+                        Text("${t.what} · ${t.usedBy.take(2).joinToString(", ")}${if (t.usedBy.size > 2) " and ${t.usedBy.size - 2} more" else ""}", fontSize = 12.sp, color = HamColors.Secondary)
+                    }
+                }
+            }
+        },
+        confirmButton = { if (free.isNotEmpty()) TextButton(onClick = { sure = true }, enabled = gone.isNotEmpty()) { Text(if (gone.isEmpty()) "Delete" else "Delete ${gone.size}") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Close") } },
+    )
+}
+
 @Composable
 private fun RadioLogDialog(onClose: () -> Unit) {
     run {
@@ -368,6 +416,8 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
     val health = when { isRt -> rtHealth; isMini -> miniHealth; isDm -> null; else -> uvHealth }
     var showLog by remember { mutableStateOf(false) }
     var showDebug by remember { mutableStateOf(false) }
+    val talkgroups by prog.talkgroups.collectAsStateWithLifecycle()
+    talkgroups?.let { list -> TalkgroupsDialog(list, onDelete = { gone -> withRadio { prog.deleteTalkgroups(it, gone) } }, onClose = prog::closeTalkgroups) }
     if (showLog) RadioLogDialog { showLog = false }
     if (showDebug) UvProDebugDialog { showDebug = false }
     val ctx = LocalContext.current
@@ -407,7 +457,7 @@ private fun RadioHeader(prog: RadioProgramViewModel, prefs: ListenPrefs) {
         androidx.compose.material3.FilledTonalButton(onClick = { if (current == null) adding = true else withRadio { prog.read(it) } }, enabled = idle,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             modifier = Modifier.heightIn(min = 32.dp)) { Text(if (current == null) "Add radio" else "Read", fontSize = 13.sp) }
-        com.eastmanlabs.hamcompanion.ui.MoreMenu(listOfNotNull("Radio log" to { showLog = true }, ("Radio debug" to { showDebug = true }).takeIf { !isRt && !isDm }), "Radio tools")
+        com.eastmanlabs.hamcompanion.ui.MoreMenu(listOfNotNull(("Talkgroups" to { withRadio { prog.openTalkgroups(it) } }).takeIf { isDm && idle && snap?.writable == true }, "Radio log" to { showLog = true }, ("Radio debug" to { showDebug = true }).takeIf { !isRt && !isDm }), "Radio tools")
     }
     val line = if (current == null) "Add each radio you have and give it a name" else listOfNotNull(
         model.label.takeIf { it != current.name },

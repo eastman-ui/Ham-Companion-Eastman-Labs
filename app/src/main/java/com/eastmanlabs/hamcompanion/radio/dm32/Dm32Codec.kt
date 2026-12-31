@@ -101,6 +101,9 @@ private fun ByteArray.putName(name: String) {
 /** An FM channel of RadioFoundry's with nothing special set: the radio's own power, time-out and squelch. 0x28 is what its own tools put there. */
 private fun newRecord() = ByteArray(OPEN_RECORD).also { it.fill(-1, 0x20, 0x24); it[0x28] = 0x16 }
 
+/** The number in a talkgroup's or person's record. */
+private fun callNumber(t: ByteArray) = (16..19).fold(0) { v, i -> v * 100 + (u(t[i]) shr 4) * 10 + (u(t[i]) and 15) }
+
 /** A talkgroup's record, for either timeslot. */
 private fun talkgroup(number: Int, name: String) = ByteArray(OPEN_CONTACT).also { b ->
     b.putName(name.filter { it.code in 33..126 }.ifEmpty { null }?.let { name } ?: "TG $number")
@@ -133,7 +136,7 @@ class Dm32Channel internal constructor(
     internal val slot2 get() = bytes.size == OPEN_RECORD && foundrySlot2(bytes)
     /** What a DMR channel is set to, to edit it. Talkgroup 0 when it calls a person, everyone or nobody. */
     val dmr: DmrTarget? get() = if (!foundry || digitalText.isEmpty()) null else DmrTarget(u(bytes[0x2C]) and 15, if (slot2) 2 else 1,
-        talk?.takeIf { u(it[20]) == 0 }?.let { t -> (16..19).fold(0) { v, i -> v * 100 + (u(t[i]) shr 4) * 10 + (u(t[i]) and 15) } } ?: 0, talk?.let { text(it, 0, 16) }.orEmpty(), false)
+        talk?.takeIf { u(it[20]) == 0 }?.let(::callNumber) ?: 0, talk?.let { text(it, 0, 16) }.orEmpty(), false)
 
     private fun changed(talk: ByteArray?, how: ByteArray.() -> Unit): Dm32Channel =
         if (!foundry) throw UnsupportedOperationException(DM32_READ_ONLY) else foundryChannel(number, bytes.copyOf().apply(how), talk)
@@ -275,6 +278,24 @@ internal class Dm32Image(private val firmware: Dm32Firmware, private val parts: 
 
     /** This with the radio's whole talkgroup list, which a read leaves out. */
     fun withContacts(all: ByteArray) = Dm32Image(firmware, parts + (OPEN_CONTACTS to all))
+
+    /**
+     * RadioFoundry's talkgroups, with what points at each. Needs [withContacts], and the radio's [vfos] and receive [lists]. A channel in another
+     * mode counts too: some of those use the same list.
+     */
+    fun talkgroups(vfos: ByteArray, lists: ByteArray): List<Dm32Talkgroup> {
+        val uses = mutableMapOf<Int, MutableList<String>>()
+        fun used(n: Int, by: String) { uses.getOrPut(n) { mutableListOf() }.let { if (by !in it) it += by } }
+        records().forEach { (n, r) -> used(u16(r, 0x2E), text(r, 0, 16).ifEmpty { "channel $n" }) }
+        listOf("VFO A", "VFO B").forEachIndexed { i, v -> used(u16(vfos, i * OPEN_RECORD + 0x2E), v) }
+        for (i in 0 until OPEN_LISTS_MAX) if (u(lists[i]) != 0 && u(lists[i]) != 0xFF) {
+            val at = 0x80 + i * OPEN_LIST
+            for (k in 0 until 32) used(u16(lists, at + 16 + k * 2), "receive list " + text(lists, at, 16).ifEmpty { "${i + 1}" })
+        }
+        return (1..OPEN_CONTACTS_MAX).mapNotNull { n -> talk(n)?.let { r ->
+            Dm32Talkgroup(n, r, text(r, 0, 16), if (u(r[20]) == 2) null else callNumber(r), u(r[20]) == 1, uses[n].orEmpty())
+        } }
+    }
 
     private fun zones(): List<Triple<Int, String, List<Int>>> = if (!foundry) {
         val head = block(ZONES)
