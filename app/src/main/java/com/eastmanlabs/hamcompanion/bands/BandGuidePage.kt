@@ -29,11 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eastmanlabs.hamcompanion.ui.Group
-import com.eastmanlabs.hamcompanion.ui.GroupLabel
 import com.eastmanlabs.hamcompanion.ui.InfoButton
 import com.eastmanlabs.hamcompanion.ui.LargeTitle
 import com.eastmanlabs.hamcompanion.ui.Segmented
@@ -58,7 +58,9 @@ fun BandGuidePage(prefs: LicensePrefs, find: suspend () -> String? = { null }) {
         OutlinedTextField(typed, { v -> typed = v.filter { it.isDigit() || it == '.' }.take(10) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Check a frequency, MHz") },
             supportingText = mhz?.let { m -> { Text(bandLine(m, c) ?: "Not in a ham band") } }, isError = mhz != null && allowed(mhz, c).isEmpty(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) { Key(HamColors.Green, "Voice"); Key(HamColors.Blue, "CW and data"); Key(HamColors.Amber, "CW only"); Key(HamColors.Raised, "Not yours") }
-        HAM_BANDS.forEach { b -> Band(b, c) }
+        val (mine, others) = HAM_BANDS.partition { b -> pieces(b, c).any { it.uses.isNotEmpty() } }
+        mine.forEach { b -> Band(b, c) }
+        if (others.isNotEmpty()) Text("Not with a ${c.label} license: " + others.joinToString(", ") { it.name } + ".", color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, start = 6.dp))
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -73,18 +75,18 @@ private fun Key(color: Color, text: String) = Row(verticalAlignment = Alignment.
 @Composable
 private fun Band(b: HamBand, c: OpClass) {
     val all = pieces(b, c); val mine = all.filter { it.uses.isNotEmpty() }
-    GroupLabel(b.name)
+    Spacer(Modifier.height(10.dp))
     Group {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(b.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = HamColors.Text)
             // The rows below say the same in words.
             Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(4.dp)).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                 all.forEach { p -> Box(Modifier.weight(((p.to - p.from) / (b.to - b.from)).toFloat().coerceAtLeast(0.004f)).height(12.dp).background(shade(p.uses))) }
             }
-            if (mine.isEmpty()) Text("Not with a ${c.label} license.", color = HamColors.Secondary, fontSize = 14.sp)
             mine.forEach { p ->
                 Row(Modifier.fillMaxWidth()) { Text("${edge(p.from)} – ${edge(p.to)}", Modifier.weight(1f), fontSize = 14.sp, color = HamColors.Text); Text(usesText(p.uses), fontSize = 14.sp, color = HamColors.Secondary) }
             }
-            if (mine.isNotEmpty()) listOfNotNull(powerNote(b, c), b.note).joinToString(" ").takeIf { it.isNotEmpty() }?.let { Text(it, color = HamColors.Secondary, fontSize = 12.sp, lineHeight = 16.sp) }
+            listOfNotNull(powerNote(b, c), b.note).joinToString(" ").takeIf { it.isNotEmpty() }?.let { Text(it, color = HamColors.Secondary, fontSize = 12.sp, lineHeight = 16.sp) }
         }
     }
 }

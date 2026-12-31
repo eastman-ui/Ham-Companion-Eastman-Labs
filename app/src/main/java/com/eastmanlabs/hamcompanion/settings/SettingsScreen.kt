@@ -109,7 +109,7 @@ private enum class SettingsPage(val title: String) {
 
 internal const val ABOUT_CREDITS =
     "Repeater data: HearHam, and BrandMeister when you refresh. Winlink gateways: Winlink (via Pat snapshot). Callsigns: FCC ULS. Airports: FAA NASR (public domain). Parks: Parks on the Air (pota.app). Summits: Summits on the Air (sota.org.uk). Aircraft: adsb.lol contributors (ODbL). Weather balloons: SondeHub contributors (CC BY-SA 2.0). " +
-    "HF conditions: N0NBH (hamqsl.com), NOAA SWPC, KC2G / GIRO ionosondes. " +
+    "Weather warnings: US National Weather Service. HF conditions: N0NBH (hamqsl.com), NOAA SWPC, KC2G / GIRO ionosondes. " +
     "DMR talkgroups: RadioID.net. Packet BBS hubs: TPRFN network map by K1AJD (tprfn.k1ajd.net). Packet nodes: WW2BSA Nationwide AX.25 Packet Directory. " +
         "Map: OpenFreeMap / OpenStreetMap contributors. 3D view: MapLibre GL JS (BSD-3-Clause). " +
         "Ground heights: Terrain Tiles by Mapzen, with U.S. 3DEP, global GMTED2010 and SRTM data courtesy of the U.S. Geological Survey, ETOPO1 from " +
@@ -234,6 +234,9 @@ fun SettingsScreen(
                     GroupRow("APRS", sub = aprsSub.ifBlank { null }, onClick = { open(SettingsPage.Aprs) })
                     GroupRow("Winlink", sub = winlinkSub.ifBlank { null }, onClick = { open(SettingsPage.Winlink) })
                     GroupRow("ATAK", sub = atakSummary(atakOn, atakLinked, atakError), onClick = { open(SettingsPage.Atak) })
+                    GroupRow("Home screen widget", sub = "The nearest repeaters and the HF bands", onClick = {
+                        if (!com.eastmanlabs.hamcompanion.widget.HamWidget.offer(ctx)) status = "Hold an empty place on your home screen, choose Widgets, then Ham Companion."
+                    })
                 }
                 GroupLabel("Data")
                 Group {

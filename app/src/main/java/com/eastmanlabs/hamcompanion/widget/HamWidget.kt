@@ -73,12 +73,17 @@ class HamWidget : AppWidgetProvider() {
     companion object {
         private fun ids(ctx: Context) = AppWidgetManager.getInstance(ctx)?.getAppWidgetIds(ComponentName(ctx, HamWidget::class.java)) ?: IntArray(0)
 
+        /** Asks the home screen to add the widget; false when it can't be asked. */
+        fun offer(ctx: Context): Boolean = AppWidgetManager.getInstance(ctx).let { it != null && it.isRequestPinAppWidgetSupported && it.requestPinAppWidget(ComponentName(ctx, HamWidget::class.java), null, null) }
+
         /** Called while the app is open, when it may know where the phone is. Does nothing without a widget. */
         suspend fun moved(ctx: Context) {
             if (ids(ctx).isEmpty()) return
-            phoneLocation(ctx)?.let { (la, lo) -> ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("at", "$la,$lo") } }
+            locate(ctx)
             draw(ctx, refresh = false)
         }
+
+        private suspend fun locate(ctx: Context) { phoneLocation(ctx)?.let { (la, lo) -> ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("at", "$la,$lo") } } }
 
         private suspend fun draw(ctx: Context, refresh: Boolean) {
             val ids = ids(ctx); if (ids.isEmpty()) return
@@ -90,6 +95,8 @@ class HamWidget : AppWidgetProvider() {
                 m.updateAppWidget(ids, views(ctx, t))
             }
             show() // what is on the phone first: the internet may be slow or missing
+            // Just added from the app, which is still open and so may know the place.
+            if (refresh && !ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains("at")) { withTimeoutOrNull(MAX_MS / 2) { locate(ctx) }; show() }
             val age = System.currentTimeMillis() - (store.cached("solar.xml")?.savedAt ?: 0)
             if (refresh && age > HF_OLD_MS) { store.refresh(); show() }
         }

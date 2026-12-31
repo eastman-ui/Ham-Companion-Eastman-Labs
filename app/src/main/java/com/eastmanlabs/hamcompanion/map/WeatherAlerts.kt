@@ -100,13 +100,15 @@ internal fun parseAlerts(json: String, now: Long): List<WeatherAlert> {
 /** The area asked for: what the map shows and half as much again, rounded out to half degrees, so small moves don't ask again and it doesn't tell exactly where the user looks. */
 internal data class AlertArea(val south: Double, val west: Double, val north: Double, val east: Double) {
     fun holds(lat: Double, lon: Double) = lat in south..north && lon in west..east
+    /** How far off the edges may be drawn, in degrees: less for a small area. */
+    val blur: Double get() = ((east - west) / 1000).coerceIn(0.002, 0.02)
     /** True when it still covers what the map shows. */
     fun holds(v: AirView): Boolean {
-        val lat = v.miles / 69 * 0.7; val lon = lat / Math.cos(Math.toRadians(v.lat.coerceIn(-75.0, 75.0)))
+        val lat = v.miles / 69; val lon = lat / Math.cos(Math.toRadians(v.lat.coerceIn(-75.0, 75.0)))
         return listOf(-1, 1).all { i -> holds((v.lat + i * lat).coerceIn(-90.0, 90.0), (v.lon + i * lon).coerceIn(-180.0, 180.0)) }
     }
     val url: String get() = "$NWS_AREAS?where=sig+IN+(%27W%27,%27A%27)&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&outFields=prod_type,sig,url,expiration,ends&geometryPrecision=3&f=geojson" +
-        String.format(Locale.US, "&geometry=%.1f,%.1f,%.1f,%.1f&maxAllowableOffset=%.4f", west, south, east, north, ((east - west) / 1000).coerceIn(0.002, 0.05))
+        String.format(Locale.US, "&geometry=%.1f,%.1f,%.1f,%.1f&maxAllowableOffset=%.4f", west, south, east, north, blur)
 }
 
 internal fun alertArea(v: AirView): AlertArea {
@@ -136,17 +138,21 @@ class WeatherAlertState(private val clock: () -> Long = System::currentTimeMilli
     var tapped by mutableStateOf<Pair<Double, Double>?>(null)
     val shown: List<WeatherAlert> get() = tapped?.let { (la, lo) -> at(la, lo) }.orEmpty()
     internal var area by mutableStateOf<AlertArea?>(null); private set
+    /** What the map shows now. */
+    var view by mutableStateOf<AirView?>(null)
+    /** False when the map has moved to a place that hasn't been checked, whatever was found elsewhere. */
+    val checked: Boolean get() = view.let { v -> v != null && area?.holds(v) == true }
     private var askedAt = 0L
 
     /** One of each kind that covers a place: a big storm comes as many areas. */
     fun at(lat: Double, lon: Double): List<WeatherAlert> = alerts.filter { it.covers(lat, lon) }.distinctBy { it.event to it.url }
 
     /** Called every few seconds while the map is open. */
-    suspend fun tick(view: AirView?) {
+    suspend fun tick() {
         now = clock()
         if (alerts.any { it.ends != null && it.ends <= now }) alerts = alerts.filter { it.ends == null || it.ends > now }
-        view ?: return
-        val left = area?.let { !it.holds(view) } ?: true
+        val view = view ?: return
+        val left = !checked || alertArea(view).blur < area!!.blur / 2
         val since = now - askedAt
         if (since < 5_000 || !(left && !failed || since >= if (failed) RETRY_MS else EVERY_MS)) return
         askedAt = now; val want = alertArea(view)
@@ -159,9 +165,9 @@ class WeatherAlertState(private val clock: () -> Long = System::currentTimeMilli
 
 /** Keeps [state] current while the map is on screen. */
 @Composable
-fun WeatherAlertUpdates(state: WeatherAlertState, view: () -> AirView?) {
+fun WeatherAlertUpdates(state: WeatherAlertState) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(state, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { state.tick(view()); delay(2_000) } } }
+    LaunchedEffect(state, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { state.tick(); delay(2_000) } } }
 }
 
 /** What the bar says, and whether it's a warning. It never says all is clear when it can't know. */
@@ -172,8 +178,9 @@ internal fun alertStatus(s: WeatherAlertState, me: Pair<Double, Double>?): Pair<
     if (me != null && s.area?.holds(me.first, me.second) == true) {
         val here = s.at(me.first, me.second)
         if (here.isNotEmpty()) return (here.first().event + if (here.size > 1) " and ${here.size - 1} more here" else " here") to true
-        return "No warnings where you are" to false
+        if (s.checked) return "No warnings where you are" to false
     }
+    if (!s.checked) return if (s.failed) "Couldn't check this part of the map" to true else "Loading weather alerts…" to false
     return (if (s.alerts.isEmpty()) "No warnings on this map" else "Tap a colored area to read it") to false
 }
 

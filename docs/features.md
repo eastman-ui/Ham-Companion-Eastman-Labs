@@ -9,8 +9,8 @@ Most pictures use the Eastman Labs theme, Denver as the location and made-up cal
 | **Map** | [Map](#map) · [Trip](#trip) |
 | **Messages** | [APRS](#aprs) · [Winlink](#winlink) · [Packet](#packet-terminal) (not with the RT-950 Pro) · [JS8](#js8) |
 | **Radio** | [Radio](#radio) |
-| **Listen** | [Receiver](#receiver) · [Satellites](#satellites-experimental) · [HF conditions](#hf-conditions) |
-| **Log** | [Lookup](#lookup) · [Contacts](#contacts) |
+| **Listen** | [Receiver](#receiver) · [Satellites](#satellites-experimental) · [HF](#hf-conditions) · [Bands](#band-guide) |
+| **Log** | [Lookup](#lookup) · [Contacts](#contacts) · [Activate](#activate-parks-and-summits) · [Nets](#nets) |
 | Gear | [Settings](#settings) |
 
 ## Map
@@ -69,6 +69,24 @@ the others under **Also at this spot**: tap one to switch to it.
   **Not yet tried with a real drone**, only with simulated Bluetooth signals and sample messages.
 - **Offline maps:** save an area in **Settings → Maps**, or import a topo map from the free T.REX Map Server.
   [How to add a T.REX map](data.md#add-a-trex-topo-map).
+
+### Weather alerts, parks on the air and ARES stations
+
+<p>
+  <img src="images/weather-alerts.jpg" width="230" alt="A winter storm warning in red and a watch in amber on the map, with the warning's card">
+  <img src="images/ares-stations.jpg" width="230" alt="Made-up ARES stations in Denver, with one station's details">
+</p>
+
+Turn these on under **Map layers** in the map's filter menu.
+
+- **Weather alerts:** warnings (red) and watches (amber) from the US National Weather Service. The bar says if one covers where you are. Tap an
+  area to read it. Checked every 3 minutes while the map is open. It doesn't notify you when it's closed, and advisories aren't shown.
+  **Don't rely on it for your safety:** keep a weather radio or your phone's emergency alerts on.
+- **Parks on the air:** hams on the air from a park now, from [pota.app](https://pota.app). Tap the bar for a list by band and mode. **Log contact**
+  fills in the frequency, mode and park.
+- **ARES stations:** places your Amateur Radio Emergency Service group works from. No public national list exists, so add your own, or import
+  a file from your group. **Save to share** makes that file. It's a CSV with the columns `name`, `lat` and `lon`, and if you like `place`,
+  `group`, `callsign`, `mhz`, `tone` and `note`. Ask your group before you share it.
 
 ### Line of sight, coverage and 3D
 
@@ -330,6 +348,16 @@ The TEVEL2 satellites are left out because AMSAT lists them as unreliable, and o
 
 Band ratings, Kp, and the maximum usable frequency from the nearest ionosonde. Needs internet, and shows the last reading without it.
 
+## Band guide
+
+<p>
+  <img src="images/band-guide.jpg" width="230" alt="The band guide for a General license, with a frequency checked">
+</p>
+
+Where each US license class may transmit and what it may send, from FCC rules 97.301, 97.305 and 97.313 as of January 2026, with the new 60 m
+limits. The class comes from your callsign until you pick one. Type a frequency to check it. The receiver, Activate and a channel's
+details use your class too. Bands above 1.3 GHz aren't listed, and it's for US rules only.
+
 ## Lookup
 
 <p>
@@ -360,6 +388,29 @@ finds where they were from:
 2. their park (POTA) or summit (SOTA) number, which needs internet
 3. otherwise the town on their license, shown as a hollow dot. Logging programs don't get this one, because it's only a guess
 
+## Activate: parks and summits
+
+<p>
+  <img src="images/activation.jpg" width="230" alt="Three made-up contacts logged from Chatfield State Park">
+</p>
+
+Enter the number of the park (POTA) or summit (SOTA) you're at, then log each contact with only a callsign. The frequency, mode and 5-9
+reports carry over.
+
+- **It counts for you:** 10 contacts for a park, 4 for a summit, per UTC day. It warns when a contact wouldn't count again.
+- **Export** saves the ADIF file pota.app takes, named the way they ask. For a summit, upload the file at sotadata.org.uk.
+- Summit names aren't looked up here.
+
+## Nets
+
+<p>
+  <img src="images/nets.jpg" width="230" alt="A saved net, with when it is next">
+  <img src="images/net-check-ins.jpg" width="230" alt="Taking check-ins on a net, with made-up callsigns">
+</p>
+
+Save the nets you join to see which is next, and get a reminder before it starts. If you run a net, **Check-ins** keeps the list: type a
+callsign, mark who has traffic, then share the list or add it to your contacts. There's no public list of nets to load.
+
 ## Settings
 
 <p>
@@ -381,6 +432,15 @@ finds where they were from:
 - **Move to a new phone:** save your settings, favorites, contact log, presets, own repeaters and trips to one file, and restore it on
   another phone. The Winlink password and APRS-IS passcode are left out, so enter those again. Mail, messages, maps and radio
   backups aren't in the file either. It holds your callsign, contacts and locations, so keep it private.
+
+### Home screen widget
+
+<p>
+  <img src="images/widget.jpg" width="230" alt="The widget on a home screen, with the nearest repeaters and the HF bands">
+</p>
+
+The nearest FM repeaters and how the HF bands are doing. Add it from Settings, or from your home screen's widget list. It shows what's near where
+you **last opened the app**, because following you would need your location all the time.
 
 ### Themes
 

@@ -82,7 +82,7 @@ fun NetsPage(prefs: NetPrefs, who: suspend (String) -> String?, onContacts: (Lis
         else {
             LargeTitle("Nets") {
                 InfoButton("Nets", "A net is a group that meets on the air at a set time. Add the ones you join, and the app can remind you before they start. There's no public list of nets to load, so ask your club or repeater owner.\n\n" +
-                    "Android may show a reminder a few minutes late, to save battery.\n\nIf you run a net, tap Check-ins to keep the list. Nothing here transmits.")
+                    "If you run a net, tap Check-ins to keep the list. Nothing here transmits.")
             }
             if (nets.isEmpty()) Text("None yet. Add the nets you join to see when they're next, and get a reminder.", color = HamColors.Secondary)
             else Group {
@@ -142,7 +142,11 @@ private fun NetSheet(e: Net, onDismiss: () -> Unit, onDelete: (() -> Unit)?, onS
     if (picking) {
         val t = rememberTimePickerState(time.hour, time.minute, false)
         AlertDialog(onDismissRequest = { picking = false }, confirmButton = { TextButton(onClick = { time = LocalTime.of(t.hour, t.minute); picking = false }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } }, text = { Column(Modifier.verticalScroll(rememberScrollState())) { TimePicker(t) } })
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } }, text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                // The app's theme has none of the colors a clock uses.
+                val c = androidx.compose.material3.MaterialTheme.colorScheme
+                androidx.compose.material3.MaterialTheme(c.copy(primaryContainer = HamColors.Accent, onPrimaryContainer = HamColors.OnAccent, tertiaryContainer = HamColors.Accent, onTertiaryContainer = HamColors.OnAccent, surfaceContainerHighest = HamColors.Raised)) { TimePicker(t) }
+            } })
     }
 }
 

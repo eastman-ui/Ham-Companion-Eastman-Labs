@@ -74,7 +74,7 @@ private const val MAX_FILE = 2_000_000
 fun AresBar(state: AresStations, me: Spot?, center: () -> Spot?, modifier: Modifier = Modifier, pinMap: PinMap? = null, onOpen: (AresStation) -> Unit) {
     var list by remember { mutableStateOf(false) }
     val n = state.list.size
-    StatusCard("ARES stations", Icons.Filled.Emergency, "", null, if (n == 0) "None yet. Tap to add yours" else "$n ARES station${if (n == 1) "" else "s"}", false, if (n == 0) emptyList() else listOf("Tap to list, add or share" to HamColors.Blue), modifier,
+    StatusCard("ARES stations", Icons.Filled.Emergency, "", null, if (n == 0) "No ARES stations yet. Tap to add" else "$n ARES station${if (n == 1) "" else "s"}", false, if (n == 0) emptyList() else listOf("Tap to list, add or share" to HamColors.Blue), modifier,
         onTap = { list = true }, tapLabel = "List and add") {
         InfoButton("ARES stations", "Places where your Amateur Radio Emergency Service group has a station or sets one up: emergency operations centers, hospitals, shelters.\n\n" +
             "There's no public national list of these, so add your group's yourself, or import a file from someone in the group. Share the list to give it to the others.\n\nThey stay on this phone. Ask your group before sharing where stations are.")

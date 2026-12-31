@@ -22,8 +22,8 @@ class NetPrefs(ctx: Context) {
 }
 
 /**
- * Notifies before a net. One alarm is set, for whichever comes first. Android may hold it back several minutes to save
- * battery: an exact alarm needs a permission meant for alarm clocks. Nothing is sent, and no radio is touched.
+ * Notifies before a net. One alarm is set, for whichever comes first. It has to be exact: Android holds others back up to
+ * an hour, when the net may be over. Nothing is sent, and no radio is touched.
  */
 class NetReminders : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -45,7 +45,7 @@ class NetReminders : BroadcastReceiver() {
             val am = ctx.getSystemService(AlarmManager::class.java) ?: return
             val at = NetPrefs(ctx).nets.mapNotNull { it.nextReminder(Instant.now()) }.minOrNull()?.toEpochMilli()
             val pi = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, NetReminders::class.java).setAction(ACTION).putExtra("at", at ?: 0), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            if (at == null) am.cancel(pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            if (at == null) am.cancel(pi) else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
 
         private fun show(ctx: Context, n: Net) {

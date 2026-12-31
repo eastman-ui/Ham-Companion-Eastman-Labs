@@ -43,21 +43,32 @@ class WeatherAlertsTest {
     @Test fun neverSaysAllClearWithoutKnowing() = runBlocking {
         var now = t; var body: String? = null; val s = WeatherAlertState({ now }) { body ?: throw IOException() }; val me = 39.5 to -105.0
         assertEquals("Loading weather alerts…" to false, alertStatus(s, me))
-        s.tick(denver); assertEquals("No weather alerts. They need internet." to true, alertStatus(s, me))
-        body = all(); now += 31_000; s.tick(denver); assertEquals("No warnings where you are" to false, alertStatus(s, me))
+        s.view = denver; s.tick(); assertEquals("No weather alerts. They need internet." to true, alertStatus(s, me))
+        body = all(); now += 31_000; s.tick(); assertEquals("No warnings where you are" to false, alertStatus(s, me))
         assertEquals("the user is off this map", "No warnings on this map" to false, alertStatus(s, 25.0 to -80.0)); assertEquals("No warnings on this map" to false, alertStatus(s, null))
-        body = null; now += 11 * 60_000; s.tick(denver); assertEquals("Alerts are 11 min old" to true, alertStatus(s, me))
-        body = all(f(), f("Tornado Warning")); now += 31_000; s.tick(denver); assertEquals("Tornado Warning and 1 more here" to true, alertStatus(s, me))
+        body = null; now += 11 * 60_000; s.tick(); assertEquals("Alerts are 11 min old" to true, alertStatus(s, me))
+        body = all(f(), f("Tornado Warning")); now += 31_000; s.tick(); assertEquals("Tornado Warning and 1 more here" to true, alertStatus(s, me))
         assertEquals("Tap a colored area to read it" to false, alertStatus(s, 25.0 to -80.0))
-        now = Instant.parse("2027-01-01T12:00:01Z").toEpochMilli(); body = null; s.tick(null); assertTrue("ended ones go away offline too", s.alerts.isEmpty())
+        now = Instant.parse("2027-01-01T12:00:01Z").toEpochMilli(); body = null; s.view = null; s.tick(); assertTrue("ended ones go away offline too", s.alerts.isEmpty())
     }
 
     @Test fun asksAgainOnlyWhenTheMapMovesAway() = runBlocking {
         var now = t; val asked = mutableListOf<String>(); val s = WeatherAlertState({ now }) { asked += it; all() }
-        s.tick(denver); now += 10_000; s.tick(denver.copy(lon = -105.1)); s.tick(denver.copy(miles = 10.0)); assertEquals(1, asked.size)
-        now += 10_000; s.tick(denver.copy(lat = 45.0)); assertEquals(2, asked.size)
-        now += 3 * 60_000; s.tick(denver.copy(lat = 45.0)); assertEquals(3, asked.size)
+        suspend fun at(v: AirView) { s.view = v; s.tick() }
+        at(denver); now += 10_000; at(denver.copy(lon = -105.1)); at(denver.copy(miles = 30.0)); assertEquals(1, asked.size)
+        now += 10_000; at(denver.copy(lat = 45.0)); assertEquals(2, asked.size)
+        now += 3 * 60_000; at(denver.copy(lat = 45.0)); assertEquals(3, asked.size)
+        now += 10_000; at(denver.copy(miles = 2000.0)); now += 10_000; at(denver); assertEquals("sharper edges after zooming in", 5, asked.size)
         assertTrue(asked[0], "geometry=-106.5,38.5,-103.5,41.0&" in asked[0])
+    }
+
+    @Test fun aPlaceNotCheckedYetIsNeverClear() = runBlocking {
+        var now = t; var body: String? = all(); val s = WeatherAlertState({ now }) { body ?: throw IOException() }
+        s.view = denver; s.tick(); assertEquals("No warnings on this map" to false, alertStatus(s, null))
+        s.view = AirView(33.8, -109.2, 90.0); val there = 33.8 to -109.2
+        assertEquals("moved, not asked yet", "Loading weather alerts…" to false, alertStatus(s, there)); assertEquals("Loading weather alerts…" to false, alertStatus(s, 39.5 to -105.0))
+        body = null; now += 10_000; s.tick(); assertEquals("Couldn't check this part of the map" to true, alertStatus(s, there))
+        body = all(); now += 31_000; s.tick(); assertEquals("No warnings where you are" to false, alertStatus(s, there))
     }
 
     @Test fun textIsJoinedAndReadable() {

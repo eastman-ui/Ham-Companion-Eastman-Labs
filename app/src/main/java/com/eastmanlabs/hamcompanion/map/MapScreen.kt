@@ -260,7 +260,7 @@ fun MapScreen(
     parkSpots?.let { ParkSpotUpdates(it) }
     var showAlerts by remember { mutableStateOf(mapPrefs.getBoolean("showAlerts", false)) }
     val alerts = vm.weatherAlerts.takeIf { showAlerts }
-    alerts?.let { WeatherAlertUpdates(it) { vm.aircraft.view } }
+    alerts?.let { WeatherAlertUpdates(it) }
     var showAres by remember { mutableStateOf(mapPrefs.getBoolean("showAres", false)) }
     val aresAll = remember { AresStations(ctx) }
     val ares = aresAll.takeIf { showAres }
@@ -595,6 +595,7 @@ private fun StationMap(
                 m.cameraPosition.target?.let { t ->
                     vm.aircraft.view = AirView(t.latitude, t.longitude, com.eastmanlabs.hamcompanion.geo.distanceMiles(t.latitude, t.longitude, b.latitudeNorth, b.longitudeEast))
                 }
+                vm.weatherAlerts.view = vm.aircraft.view
                 m.cameraPosition.target?.let { t -> vm.onCameraIdle(t.latitude, t.longitude, m.cameraPosition.zoom) }
             }
             m.setStyle(Style.Builder().fromUri(MAP_STYLE_URL)) { s ->
