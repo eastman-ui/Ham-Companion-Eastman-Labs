@@ -1,6 +1,7 @@
 package com.eastmanlabs.hamcompanion.radio.uv5rmini
 
 import com.eastmanlabs.hamcompanion.radio.RadioError
+import com.eastmanlabs.hamcompanion.radio.RadioLog
 import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
 import com.eastmanlabs.hamcompanion.radio.RfChannel
 import com.eastmanlabs.hamcompanion.radio.TunePlan
@@ -73,6 +74,7 @@ class HrlTuner(private val open: suspend () -> MiniPort, private val stepMs: Lon
         val w = was ?: return null
         nowHz = null
         return try { remote({}) { it.restore(w) }; was = null; null } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            RadioLog.note("Mini not put back: ${e.message}")
             "Press EXIT on the UV-5R Mini until it shows its main screen" + if (w.channels) ", then V/M for your channel." else "."
         }
     }

@@ -110,12 +110,15 @@ class MiniLink(private val context: Context, private val address: String) : Mini
 
     suspend fun connect() {
         var last: Exception? = null
+        var tries = 4
         if (miniChangingAddress(address)) {
             val last = answeredAt[address]
-            at = miniResolve(address, runCatching { scanSeen(context, 6_000) { miniHeard(it, address, last) } }.getOrDefault(emptyList()), last)
+            val seen = runCatching { scanSeen(context, 25_000, listOf(NUS, SERVICE, KISS)) { s, ms -> miniSearched(address, last, s, ms) } }.getOrDefault(emptyList())
+            at = miniResolve(address, seen, last)
+            if (seen.none { it.address == at }) { at = last ?: address; tries = 1; log("The radio wasn't heard") }
             if (at != address) log("The radio's address changed to $at")
         }
-        repeat(4) { attempt ->
+        repeat(tries) { attempt ->
             try { connectOnce(attempt); return } catch (e: CancellationException) {
                 close(); throw e
             } catch (e: Exception) {
@@ -201,6 +204,13 @@ internal fun miniHeard(heard: Set<String>, address: String, last: String?) = add
 internal fun miniResolve(address: String, seen: Collection<MiniSeen>, last: String? = null): String =
     listOfNotNull(address, last).firstOrNull { a -> seen.any { it.address == a } } ?: seen.filter { it.serial }.singleOrNull()?.address ?: address
 
+/**
+ * Whether the search for the Mini can stop after [ms]. With its PACKET screen open, HRL takes turns offering its packet link and this one
+ * under two addresses, and this one can take over 10 seconds to be heard. Other radios get 6 seconds to show up before one is taken.
+ */
+internal fun miniSearched(address: String, last: String?, seen: Collection<MiniSeen>, ms: Long) =
+    miniHeard(seen.map { it.address }.toSet(), address, last) || (ms >= 6_000 && seen.any { it.serial })
+
 /** What the Mini at [address] can be recognised by when its address changes; empty when the address is enough. */
 internal fun miniServices(address: String): Set<UUID> = if (miniChangingAddress(address)) setOf(NUS, SERVICE) else emptySet()
 
@@ -214,11 +224,12 @@ internal fun miniChoices(seen: Collection<MiniSeen>): List<Pair<String, String>>
     .map { (it.name?.takeIf(String::isNotBlank) ?: "UV-5R Mini, HRL firmware") to it.address }
 
 /** Looks for the Mini for 10 seconds. Stock advertises as "walkie-talkie". */
-suspend fun scanMini(context: Context): List<Pair<String, String>> = miniChoices(scanSeen(context, 10_000) { false })
+suspend fun scanMini(context: Context): List<Pair<String, String>> = miniChoices(scanSeen(context, 10_000) { _, _ -> false })
 
-/** Every device heard in [ms], or until [enough] of the addresses heard. */
+/** Every device heard in [ms], or until what was heard in so many ms is [enough]. With [services] only devices offering one of them, which also works
+ *  with the screen off: Android stops a search for everything then. */
 @SuppressLint("MissingPermission")
-private suspend fun scanSeen(context: Context, ms: Long, enough: (Set<String>) -> Boolean): Collection<MiniSeen> {
+private suspend fun scanSeen(context: Context, ms: Long, services: List<UUID> = emptyList(), enough: (Collection<MiniSeen>, Long) -> Boolean): Collection<MiniSeen> {
     val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: throw RadioError("No Bluetooth")
     if (!adapter.isEnabled) throw RadioError("Bluetooth is off — turn it on, then try again")
     val scanner = adapter.bluetoothLeScanner ?: throw RadioError("Bluetooth scan permission is needed to find the radio")
@@ -231,7 +242,8 @@ private suspend fun scanSeen(context: Context, ms: Long, enough: (Set<String>) -
                 was?.serial == true || NUS in ids || SERVICE in ids, r.rssi)
         }
     }
-    scanner.startScan(null, android.bluetooth.le.ScanSettings.Builder().setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
-    try { withTimeoutOrNull(ms) { while (!enough(seen.keys)) delay(200) } } finally { scanner.stopScan(cb) }
+    val filters = services.map { android.bluetooth.le.ScanFilter.Builder().setServiceUuid(android.os.ParcelUuid(it)).build() }.ifEmpty { null }
+    scanner.startScan(filters, android.bluetooth.le.ScanSettings.Builder().setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
+    try { withTimeoutOrNull(ms) { val from = System.currentTimeMillis(); while (!enough(seen.values, System.currentTimeMillis() - from)) delay(200) } } finally { scanner.stopScan(cb) }
     return seen.values
 }
