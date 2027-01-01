@@ -58,11 +58,10 @@ class PacketScreenTest {
     }
     private fun seen(text: String) = rule.waitUntil(5_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun radioTheAppCannotTuneHasNoChangeHint() {
-        t.open("AA:BB")
-        rule.setContent { PacketScreen(t, PacketPrefs(ctx), "N0CALL", {}, {}, canTune = false) }
-        seen("Radio connected · listening"); seen("PACKET screen: press 1")
-        assertTrue(rule.onAllNodesWithText("Change", substring = true).fetchSemanticsNodes().isEmpty())
+    @Test fun tuneButtonOffersTheUsualPacketFrequencies() {
+        show()
+        rule.onNodeWithText("Tune").performClick()
+        seen("Tuning never transmits"); rule.onNodeWithText("145.070").assertExists()
     }
 
     @Test fun savedRouteToSessionAndBack() {
@@ -105,7 +104,7 @@ class PacketScreenTest {
         rule.onNodeWithText("Tune to 145.090").performClick()
         seen("Add 145.090 to the radio?"); assertTrue(radio.writes.isEmpty())
         rule.onNodeWithText("Add and tune").performClick()
-        seen("Radio channel 145.090 MHz")
+        seen("Radio on 145.090 MHz")
         assertEquals(1, radio.chA); assertTrue("tuning must not transmit", radio.kissWrites.isEmpty())
     }
 
@@ -143,6 +142,6 @@ class PacketScreenTest {
     @Test fun frequencyWarnings() {
         assertNull(tuneProblem(145.05, 145.05)); assertNull(tuneProblem(145.05, null)); assertNull(tuneProblem(null, 145.05))
         assertTrue(tuneProblem(144.39, null)!!.contains("APRS"))
-        assertTrue(tuneProblem(null, 145.05, canTune = false)!!.contains("145.050")); assertNull(tuneProblem(null, null, canTune = false))
+        assertTrue(tuneProblem(null, 145.05, canRead = false)!!.contains("145.050")); assertNull(tuneProblem(null, null, canRead = false))
     }
 }

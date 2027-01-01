@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
                     NavState(Section.entries.firstOrNull { it.name == navPrefs.getString("messages", null) } ?: Section.Aprs, keep)
                 }
                 val rt950 = programVm.radioModel.collectAsState().value == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950
-                val section = nav.section(rt950)
+                val section = nav.section
                 // "APRS message" / "Winlink email" buttons: hand the callsign to the section it belongs to and open that.
                 val quickMessage: (String, String) -> Unit = { via, call ->
                     if (via == "aprs") { com.eastmanlabs.hamcompanion.ui.QuickMessage.aprs.value = call; nav.open(Section.Aprs) }
@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
                             // Starts every screen over, so they load the restored presets, trips, settings and colors.
                             onRestored = { viewModelStore.clear(); recreate() }, scope = lifecycleScope, onClose = { nav.settings = false })
                     else androidx.compose.foundation.layout.Column {
-                    val sections = sectionsOf(nav.tab, rt950)
+                    val sections = sectionsOf(nav.tab)
                     if (sections.size > 1) SectionBar(sections, section, nav::open, { nav.settings = true },
                         // No frame around the map, so nothing should show behind its bar.
                         if (section == Section.Map) androidx.compose.ui.Modifier.background(com.eastmanlabs.hamcompanion.ui.theme.HamColors.Background) else androidx.compose.ui.Modifier)

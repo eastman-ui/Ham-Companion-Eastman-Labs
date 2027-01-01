@@ -13,7 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** The app's one packet terminal, on the UV-Pro or the UV-5R Mini, whichever is picked on the Radio tab. Outlives the screen, so turning the phone doesn't drop a session. */
+/** The app's one packet terminal, on whichever radio is picked on the Radio tab. Outlives the screen, so turning the phone doesn't drop a session. */
 object Packet {
     private var held: Pair<RadioLink, PacketTerminal>? = null
     private var log: SessionLog? = null
@@ -25,7 +25,8 @@ object Packet {
             PacketTerminal(link, Radio.busy, log ?: SessionLog(File(c.filesDir, "packet/sessions.json")).also { log = it },
                 CoroutineScope(SupervisorJob() + Dispatchers.Default), keepLinkOpen = { ListenPrefs(c).radioOn },
                 framesFile = File(c.filesDir, "packet/frames.txt"), saved = { com.eastmanlabs.hamcompanion.radio.RadioFiles(File(c.filesDir, "radio")).loadSnapshot() },
-                learned = { g, l -> Radio.link(c).connectedAddress?.let { com.eastmanlabs.hamcompanion.radio.RadioFiles(File(c.filesDir, "radio")).updateGroup(it, g, l) } })
+                learned = { g, l -> Radio.link(c).connectedAddress?.let { com.eastmanlabs.hamcompanion.radio.RadioFiles(File(c.filesDir, "radio")).updateGroup(it, g, l) } },
+                notBack = { m -> android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(c, m, android.widget.Toast.LENGTH_LONG).show() } })
         }.also { held = link to it }
     }
 }

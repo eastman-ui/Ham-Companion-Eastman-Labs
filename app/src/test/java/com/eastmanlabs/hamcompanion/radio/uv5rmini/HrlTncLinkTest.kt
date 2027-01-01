@@ -122,11 +122,16 @@ class HrlTncLinkTest {
         assertEquals("38:D2", Radio.aprsAddress(ctx))
     }
 
-    @Test fun winlinkNeverClaimsToTuneTheMini() = runBlocking {
+    @Test fun winlinkPlansToTuneTheMini() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         ListenPrefs(ctx).radioModel = RadioModel.Uv5rMini
         Radio.busy.value = null
         val plan = com.eastmanlabs.hamcompanion.winlink.Winlink.planTune(ctx, 145.05)
-        assertTrue(plan is com.eastmanlabs.hamcompanion.radio.TunePlan.Cannot)
+        assertEquals(com.eastmanlabs.hamcompanion.radio.TunePlan.Set(145_050_000), plan)
+    }
+
+    @Test fun tuningARadioTheAppHasNotReadIsRefused() = runBlocking {
+        val why = runCatching { link().tuner().go(com.eastmanlabs.hamcompanion.radio.TunePlan.Set(145_050_000)) }.exceptionOrNull()
+        assertEquals(HRL_NOT_READ, why?.message)
     }
 }

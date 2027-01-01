@@ -1,5 +1,7 @@
 package com.eastmanlabs.hamcompanion.radio
 
+import com.eastmanlabs.hamcompanion.winlink.currentRxMhz
+
 // Protocol from benlink (Kyle Husmann KC3SLD, Apache-2.0): message = u16 group (2 = BASIC), 1-bit is_reply + 15-bit command, body.
 // Channel commands live in UvProCommands.kt; the channel record in RfChannel.kt.
 
@@ -40,6 +42,8 @@ interface RadioLink {
     suspend fun startKissReceive() {}
     /** True for a radio whose own KISS TNC setting decides where received packets come out. */
     val hasKissSetting: Boolean get() = false
+    /** Tunes this radio for a packet session. Keep the one you get until the radio is put back. */
+    fun tuner(): Tuner = UvProTuner(this) { currentRxMhz() }
     /** Keys the radio and sends one AX.25 frame. Null when sent, otherwise what went wrong. Only from a confirmed user action. */
     suspend fun transmitFrame(frame: ByteArray): String? = uvProTransmit(frame)
     /** After [transmitFrame]: null once the radio is seen transmitting (or it can't be checked), otherwise why it stayed silent. */

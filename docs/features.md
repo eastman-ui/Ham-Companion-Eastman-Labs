@@ -7,7 +7,7 @@ Most pictures use the Eastman Labs theme, Denver as the location and made-up cal
 | Tab | Pages |
 |---|---|
 | **Map** | [Map](#map) · [Trip](#trip) |
-| **Messages** | [APRS](#aprs) · [Winlink](#winlink) · [Packet](#packet-terminal) (not with the RT-950 Pro) · [JS8](#js8) |
+| **Messages** | [APRS](#aprs) · [Winlink](#winlink) · [Packet](#packet-terminal) · [JS8](#js8) |
 | **Radio** | [Radio](#radio) |
 | **Listen** | [Receiver](#receiver) · [Satellites](#satellites-experimental) · [HF](#hf-conditions) · [Bands](#band-guide) |
 | **Log** | [Lookup](#lookup) · [Contacts](#contacts) · [Activate](#activate-parks-and-summits) · [Nets](#nets) |
@@ -216,8 +216,12 @@ In the US, sending data on these bands takes a General license or higher. Mail o
 </p>
 
 **Messages → Packet.** Connect to a packet node or BBS, type commands and read replies. It has saved routes, digipeater paths, stations
-heard and raw frames. Opening it only listens. **Connect** transmits. Works with the UV-Pro, and the UV-5R Mini on HRL
-firmware.
+heard and raw frames. Opening it only listens. **Connect** transmits. Works with the UV-Pro, the RT-950 Pro on Ferrite or a Hiram with APRS, and the UV-5R Mini
+on HRL firmware.
+
+**Tune** puts the radio on the node's frequency. It never transmits, and closing the terminal puts the radio back. If the app can't confirm
+the frequency, it doesn't send. What it changes depends on the radio: see [Radios](radios.md). On the UV-5R Mini and the RT-950 Pro this is
+**experimental**: it hasn't been tried on a real radio yet.
 
 ## JS8
 

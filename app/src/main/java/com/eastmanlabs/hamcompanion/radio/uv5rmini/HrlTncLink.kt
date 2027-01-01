@@ -47,7 +47,7 @@ import java.util.UUID
 /** Bluetooth name of a UV-5R Mini on HRL firmware while its APRS or PACKET screen is open. Found by name: nothing to pair or pick. */
 const val HRL_TNC_NAME = "HRL-TNC"
 const val HRL_NOT_FOUND = "Couldn't find the UV-5R Mini. It needs HRL firmware with its APRS screen open (PACKET for packet and Winlink), and no other app (PocketPacket) connected to it."
-const val HRL_TUNE_YOURSELF = "The app can't change or read the UV-5R Mini's frequency."
+const val HRL_NOT_READ = "The app doesn't know this UV-5R Mini yet. Read its channels once on the Radio page, then it can tune it."
 
 /** KISS bytes to and from a TNC. [incoming] closes when the connection is lost. */
 interface KissPort {
@@ -63,12 +63,13 @@ private val SHARES_LINK = setOf("transmitting", "winlink", PACKET_BUSY)
 /**
  * The UV-5R Mini on HRL firmware as a packet radio: its APRS and PACKET screens are a KISS TNC over Bluetooth. The radio does
  * the modem, keying and channel access, on whatever frequency it shows. KISS has no way to read or set that, or to
- * learn whether a frame went out.
+ * learn whether a frame went out; [tuner] sets it over the [remote] control link, which is another connection.
  */
 class HrlTncLink(
     private val port: () -> KissPort,
     private val busy: StateFlow<String?>,
     private val scope: CoroutineScope,
+    private val remote: suspend () -> MiniPort = { throw RadioError(HRL_NOT_READ) },
 ) : RadioLink {
     private val state = MutableStateFlow(LinkState.Off)
     override val connectionState: StateFlow<LinkState> = state.asStateFlow()
@@ -109,6 +110,8 @@ class HrlTncLink(
         try { p.write(kissFrame(frame)); null } catch (e: RadioError) { e.message ?: "The UV-5R Mini didn't take the packet." }
     }
 
+    private val tuning by lazy { HrlTuner(remote) }
+    override fun tuner() = tuning
     override suspend fun confirmKeyed(): String? = null // KISS doesn't say
     override suspend fun startAprsReceive() {} // heard frames come by themselves
     override suspend fun position(): Pair<Double, Double>? = null

@@ -3,6 +3,7 @@ package com.eastmanlabs.hamcompanion.winlink
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -153,6 +154,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     var echoTest by remember { mutableStateOf(false) }
     var tune by remember { mutableStateOf<com.eastmanlabs.hamcompanion.radio.TunePlan?>(null) }
     var tuneDone by remember { mutableStateOf(false) }
+    var setByHand by remember { mutableStateOf(false) } // the UV-5R Mini only: the app can't check it
     val running = state is SessionState.Running
     val myCall = remember { listen.callsign }
     // Past recipients and senders, then base calls of stations heard on APRS (Winlink addresses a callsign without SSID).
@@ -174,9 +176,8 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     // Hiram noticed while a radio connect was waiting for the yes: drop it.
     LaunchedEffect(hiram) { if (hiram && confirm is ConnectTarget.Gateway) confirm = null }
     LaunchedEffect(confirm) {
-        tune = null; tuneDone = false
+        tune = null; tuneDone = false; setByHand = false
         val g = confirm as? ConnectTarget.Gateway ?: return@LaunchedEffect
-        if (listen.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950) { tuneDone = true; return@LaunchedEffect } // the app sets it
         tune = Winlink.planTune(ctx, g.station.outputMhz); tuneDone = true
     }
 
@@ -367,16 +368,20 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                     Text(p.text)
                     if (outbox.isNotEmpty()) Text("${outbox.size} message(s) in the outbox will be sent.", fontSize = 13.sp)
                     p.warning?.let { Text(it, color = HamColors.Red, fontWeight = FontWeight.Bold) }
-                    if (target is ConnectTarget.Gateway && listen.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Rt950)
-                        Text("The app moves the RT-950's APRS frequency to ${freqLabel(target.station.outputMhz)} for this session and puts it back after.",
-                            color = HamColors.Secondary, fontSize = 13.sp)
-                    else if (target is ConnectTarget.Gateway) Text(tune?.let { prompts.tuneText(it, target.station.outputMhz) } ?: "Checking the radio's channels…",
-                        color = when (tune) { is com.eastmanlabs.hamcompanion.radio.TunePlan.OnIt -> HamColors.Green; is com.eastmanlabs.hamcompanion.radio.TunePlan.Use -> HamColors.Secondary; else -> HamColors.Amber }, fontSize = 13.sp)
+                    if (target is ConnectTarget.Gateway && !setByHand) Text(tune?.let { prompts.tuneText(it, target.station.outputMhz, byHand = listen.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.UvPro) } ?: "Checking the radio's channels…",
+                        color = when (tune) { is com.eastmanlabs.hamcompanion.radio.TunePlan.OnIt -> HamColors.Green; is com.eastmanlabs.hamcompanion.radio.TunePlan.Use, is com.eastmanlabs.hamcompanion.radio.TunePlan.Set -> HamColors.Secondary; else -> HamColors.Amber }, fontSize = 13.sp)
+                    if (target is ConnectTarget.Gateway && listen.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.Uv5rMini)
+                        Row(Modifier.clickable { setByHand = !setByHand }, verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(setByHand, { setByHand = it })
+                            Text("I've set ${freqLabel(target.station.outputMhz)} on the radio's PACKET screen myself", fontSize = 13.sp)
+                        }
                 }
             },
             confirmButton = {
-                Button(enabled = p.canConnect && !running && (target !is ConnectTarget.Gateway || tuneDone), onClick = {
-                    val plan = tune; confirm = null; Winlink.connect(ctx, target, plan); page = Page.Log; reading = null
+                Button(enabled = p.canConnect && !running && (target !is ConnectTarget.Gateway || setByHand || tuneDone &&
+                    // Only the UV-Pro's own channel may be trusted when the app can't tune it.
+                    (tune !is com.eastmanlabs.hamcompanion.radio.TunePlan.Cannot || listen.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.UvPro)), onClick = {
+                    val plan = tune.takeUnless { setByHand }; confirm = null; Winlink.connect(ctx, target, plan); page = Page.Log; reading = null
                 }) { Text(if (target == ConnectTarget.Internet) "Connect" else "Key up and connect") }
             },
             dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } })

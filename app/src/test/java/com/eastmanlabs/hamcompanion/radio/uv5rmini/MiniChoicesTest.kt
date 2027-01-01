@@ -32,6 +32,16 @@ class MiniChoicesTest {
         assertEquals("45:C7", miniResolve("45:C7", listOf(other, other.copy(address = "7C:00")), "5A:00"))
     }
 
+    /** Seen on HRL 1.5.21 with its PACKET screen open: only the packet link is heard at first. */
+    @Test fun searchWaitsForTheControlLinkNotThePacketOne() {
+        val packet = MiniSeen("HRL-TNC", "C6:2E", false, -60); val control = MiniSeen(null, "C6:74", true, -60)
+        assertFalse(miniSearched("65:58", null, listOf(packet), 12_000))
+        assertFalse(miniSearched("65:58", null, listOf(packet, control), 1_000))
+        assertTrue(miniSearched("65:58", null, listOf(packet, control), 12_000))
+        assertTrue(miniSearched("65:58", "C6:74", listOf(packet, control), 1_000))
+        assertEquals("C6:74", miniResolve("65:58", listOf(packet, control)))
+    }
+
     @Test fun searchGoesOnWhenNoRadioHasAnsweredYet() {
         // The scan's own kind of set, which throws when asked about null.
         val heard = java.util.concurrent.ConcurrentHashMap<String, Int>().apply { put("5A:00", 1) }.keys

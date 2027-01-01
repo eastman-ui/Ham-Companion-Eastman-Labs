@@ -95,7 +95,7 @@ class FerriteAprsFreqTest {
         val l = link(); l.connect("50:F8")
         memory.set("50:F8", radio.aprsRecord.copyOf()) // a restore that failed after Winlink
         val err = l.transmitFrame(ByteArray(20))
-        assertTrue(err ?: "sent", err?.contains("gateway") == true)
+        assertTrue(err ?: "sent", err?.contains("putting it back") == true)
         assertTrue(radio.sentFrames.isEmpty())
         l.close()
     }
@@ -125,5 +125,17 @@ class FerriteAprsFreqTest {
         FerriteProgrammer(radio, "50:F8", MutableStateFlow(null), { null }, quietMs = 300, restore = memory).readAll {}
         assertEquals(144_390_000L, aprsHz(radio.aprsRecord))
         assertNull(memory.get("50:F8"))
+    }
+
+    @Test fun tunesForThePacketTerminal() = runBlocking {
+        val before = radio.aprsRecord.copyOf()
+        val l = link(MutableStateFlow(com.eastmanlabs.hamcompanion.packet.PACKET_BUSY)); l.connect("50:F8")
+        val t = l.tuner()
+        t.go(t.plan(145_050_000, null)); assertEquals(145.05, t.mhz()!!, 1e-6)
+        assertNull("sends while it's there", l.transmitFrame(ByteArray(20))); assertEquals(1, radio.sentFrames.size)
+        assertNull(t.back()); assertArrayEquals(before, radio.aprsRecord); assertNull(memory.get("50:F8"))
+        assertTrue(t.plan(145_052_500, null) is com.eastmanlabs.hamcompanion.radio.TunePlan.Cannot)
+        assertTrue(t.plan(144_050_000, null) is com.eastmanlabs.hamcompanion.radio.TunePlan.Cannot)
+        l.close()
     }
 }

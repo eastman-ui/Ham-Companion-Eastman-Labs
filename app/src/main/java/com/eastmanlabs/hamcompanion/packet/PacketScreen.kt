@@ -81,14 +81,16 @@ import kotlin.math.abs
 
 private val QUICK = listOf("?", "BBS", "LB", "LM", "B")
 private const val APRS_MHZ = 144.390
+/** Widely used for packet in the US (ARRL band plan). */
+private val PACKET_MHZ = listOf(145.01, 145.03, 145.05, 145.07, 145.09)
 private fun mhz(v: Double) = String.format(Locale.US, "%.3f", v)
 private tailrec fun Context.activity(): Activity? = when (this) { is Activity -> this; is ContextWrapper -> baseContext.activity(); else -> null }
 
 /** Why calling now looks wrong, or null. [want] is the frequency saved with the route, if any. */
-fun tuneProblem(radio: Double?, want: Double?, canTune: Boolean = true): String? = when {
-    !canTune -> want?.let { "This route is on ${mhz(it)} MHz. The app can't read or change this radio's frequency, so check that the radio shows ${mhz(it)}." }
+fun tuneProblem(radio: Double?, want: Double?, canRead: Boolean = true): String? = when {
+    radio == null && !canRead -> want?.let { "This route is on ${mhz(it)} MHz, and the app doesn't know where this radio is. Tune it first, or check that the radio shows ${mhz(it)}." }
     radio != null && want != null && abs(radio - want) >= 0.0005 -> "Your radio is on ${mhz(radio)} MHz, but this route is on ${mhz(want)}. Tune the radio first?"
-    radio != null && abs(radio - APRS_MHZ) < 0.0005 -> "Your radio is on ${mhz(radio)} MHz, the APRS frequency. Packet sessions don't belong there. Tap Change at the top to tune to the node's frequency."
+    radio != null && abs(radio - APRS_MHZ) < 0.0005 -> "Your radio is on ${mhz(radio)} MHz, the APRS frequency. Packet sessions don't belong there. Tap Tune at the top to go to the node's frequency."
     else -> null
 }
 
@@ -116,7 +118,9 @@ fun PacketDialog(listen: ListenPrefs, onClose: () -> Unit) {
     val t = remember { Packet.terminal(ctx) }
     val prefs = remember { PacketPrefs(ctx) }
     val mini = listen.radioModel == RadioModel.Uv5rMini
-    val works = mini || listen.radioModel == RadioModel.UvPro
+    val rt950 = listen.radioModel == RadioModel.Rt950
+    val noAprs = remember { rt950 && com.eastmanlabs.hamcompanion.radio.ferrite.hiramSelected(ctx) }
+    val works = mini || rt950 && !noAprs || listen.radioModel == RadioModel.UvPro
     fun start() = t.open(com.eastmanlabs.hamcompanion.radio.Radio.aprsAddress(ctx))
     val need = listOfNotNull(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN.takeIf { mini })
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.all { it }) start() }
@@ -132,10 +136,11 @@ fun PacketDialog(listen: ListenPrefs, onClose: () -> Unit) {
     fun close() { if (t.status.value.inSession) leaving = true else onClose() }
     Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().imePadding(), color = HamColors.Background) {
-            if (works) PacketScreen(t, prefs, listen.callsign, onOpen = ::open, onClose = ::close, canTune = !mini)
+            if (works) PacketScreen(t, prefs, listen.callsign, onOpen = ::open, onClose = ::close)
             else Column(Modifier.padding(12.dp)) {
                 Header(emptyList(), onClose)
-                AlertCard("The packet terminal works with the UV-Pro and the UV-5R Mini on HRL firmware. Pick one on the Radio tab first.")
+                AlertCard(if (noAprs) com.eastmanlabs.hamcompanion.radio.ferrite.HIRAM_PACKET_TEXT
+                    else "The packet terminal works with the UV-Pro, the RT-950 Pro on Ferrite or Hiram with APRS, and the UV-5R Mini on HRL firmware. Pick one on the Radio tab first.")
             }
         }
         if (leaving) AlertDialog(
@@ -156,7 +161,7 @@ private fun Header(menu: List<Pair<String, () -> Unit>>, onClose: () -> Unit) = 
 }
 
 @Composable
-fun PacketScreen(t: PacketTerminal, prefs: PacketPrefs, myCall: String, onOpen: () -> Unit, onClose: () -> Unit, canTune: Boolean = true) {
+fun PacketScreen(t: PacketTerminal, prefs: PacketPrefs, myCall: String, onOpen: () -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val s by t.status.collectAsStateWithLifecycle()
     val lines by t.log.lines.collectAsStateWithLifecycle()
@@ -194,21 +199,21 @@ fun PacketScreen(t: PacketTerminal, prefs: PacketPrefs, myCall: String, onOpen: 
             val dot = when (s.phase) { Phase.Connected -> HamColors.Green; Phase.Off, Phase.Listening -> HamColors.Secondary; else -> HamColors.Amber }
             Box(Modifier.size(9.dp).background(dot, CircleShape))
             Column(Modifier.weight(1f)) {
-                Text(statusText(s), color = HamColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (tuning) "Tuning the radio…" else statusText(s), color = HamColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 if (s.phase != Phase.Off && s.phase != Phase.Opening)
-                    Text(if (tuning) "Tuning the radio…" else (radioMhz?.let { "Radio channel ${mhz(it)} MHz" } ?: if (!canTune) "Set the frequency on the radio's PACKET screen" else "Couldn't read the radio's frequency") + " · APRS paused", color = HamColors.Secondary, fontSize = 12.sp)
+                    Text((radioMhz?.let { "Radio on ${mhz(it)} MHz" } ?: if (t.tunesFirst) "Tap Tune to set its frequency" else "Couldn't read the radio's frequency") + " · APRS paused", color = HamColors.Secondary, fontSize = 12.sp)
             }
             if (s.inSession) TextButton(onClick = { t.disconnect() }) { Text(if (s.phase == Phase.Connecting) "Stop" else "Disconnect") }
             else if (s.phase == Phase.Off) TextButton(onClick = onOpen) { Text("Try again") }
-            else if (s.phase == Phase.Listening && canTune) TextButton(onClick = { changing = true }, enabled = !tuning) { Text("Change") }
+            if (s.phase == Phase.Listening || s.phase == Phase.Off && t.tunesFirst) TextButton(onClick = { changing = true }, enabled = !tuning) { Text("Tune") }
         }
         tuneNote?.let { AlertCard(it) }
         s.note?.let { AlertCard(it, color = if (it.startsWith("Disconnected from")) HamColors.Blue else HamColors.Amber) }
         Segmented(listOf("Connect", "Session", "Frames"), page, { page = it })
         when (page) {
             0 -> ConnectPage(Modifier.weight(1f), to, { to = it.uppercase(); want = null }, via, { via = it.uppercase() }, problem,
-                canCall = s.phase == Phase.Listening && !tuning, canTune = canTune, routes, heard,
-                onCall = { val why = tuneProblem(radioMhz, want, canTune); if (why == null) call() else tune = why },
+                canCall = s.phase == Phase.Listening && !tuning, tunesFirst = t.tunesFirst, routes, heard,
+                onCall = { val why = tuneProblem(radioMhz, want, canRead = !t.tunesFirst); if (why == null) call() else tune = why },
                 onSave = { problem = if (packetCall(to) == null) "Enter a callsign or node name, like KE6ONV-2." else if (packetVia(via) == null) "Via must be callsigns separated by commas, like N6BFG-1." else { saving = true; null } },
                 onRoute = { to = it.to; via = it.via; want = it.mhz; problem = null },
                 onDelete = { r -> routes = routes - r; prefs.routes = routes },
@@ -222,12 +227,12 @@ fun PacketScreen(t: PacketTerminal, prefs: PacketPrefs, myCall: String, onOpen: 
         AlertDialog(onDismissRequest = { tune = null }, title = { Text("Check the frequency") }, text = { Text(why) },
             confirmButton = {
                 val f = want
-                if (f != null && canTune) TextButton(onClick = { tune = null; t.tune(f) }) { Text("Tune to ${mhz(f)}") }
-                TextButton(onClick = { tune = null; call() }) { Text(if (canTune) "Call anyway" else "Call") }
+                if (f != null) TextButton(onClick = { tune = null; t.tune(f) }) { Text("Tune to ${mhz(f)}") }
+                TextButton(onClick = { tune = null; call() }) { Text("Call anyway") }
             },
             dismissButton = { TextButton(onClick = { tune = null }) { Text("Cancel") } })
     }
-    if (changing) FrequencyDialog(want, routes.mapNotNull { it.mhz }.distinct().sorted(), onDismiss = { changing = false }) { changing = false; t.tune(it) }
+    if (changing) FrequencyDialog(want, (routes.mapNotNull { it.mhz } + PACKET_MHZ).distinct().sorted(), t.howItTunes, onDismiss = { changing = false }) { changing = false; t.tune(it) }
     askAdd?.let { p ->
         AlertDialog(onDismissRequest = { t.answerAdd(false) }, title = { Text("Add ${mhz(p.hz / 1e6)} to the radio?") },
             text = { Text("No saved channel has this frequency. The app can add it as channel ${p.slot + 1} in group ${p.group + 1}, an empty one. It stays on the radio.") },
@@ -245,7 +250,7 @@ fun PacketScreen(t: PacketTerminal, prefs: PacketPrefs, myCall: String, onOpen: 
 
 @Composable
 private fun ConnectPage(
-    modifier: Modifier, to: String, onTo: (String) -> Unit, via: String, onVia: (String) -> Unit, problem: String?, canCall: Boolean, canTune: Boolean,
+    modifier: Modifier, to: String, onTo: (String) -> Unit, via: String, onVia: (String) -> Unit, problem: String?, canCall: Boolean, tunesFirst: Boolean,
     routes: List<PacketRoute>, heard: List<HeardPacket>, onCall: () -> Unit, onSave: () -> Unit,
     onRoute: (PacketRoute) -> Unit, onDelete: (PacketRoute) -> Unit, onHeard: (HeardPacket) -> Unit,
 ) = LazyColumn(modifier.fillMaxWidth()) {
@@ -256,7 +261,7 @@ private fun ConnectPage(
             OutlinedTextField(via, onVia, Modifier.weight(1f), label = { Text("Via (optional)") }, singleLine = true, keyboardOptions = keys)
         }
         problem?.let { Text(it, color = HamColors.Amber, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
-        Text(if (canTune) "Tap Change to tune the radio to the node's frequency. Closing the terminal puts it back. Connect transmits." else "Set the node's frequency on the radio's PACKET screen: press 1 for 145.050. Connect transmits.", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+        Text("Tap Tune to put the radio on the node's frequency. Closing the terminal puts it back." + (if (tunesFirst) " Or open PACKET on the radio and press 1 there." else "") + " Connect transmits.", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton("Connect", onCall, Modifier.weight(1f), enabled = canCall && to.isNotBlank())
             TextButton(onClick = onSave, enabled = to.isNotBlank()) { Text("Save route") }
@@ -347,16 +352,16 @@ private fun SettingsDialog(myCall: String, now: PacketSettings, onDismiss: () ->
 
 /** Picks the frequency. Tuning only listens. */
 @Composable
-private fun FrequencyDialog(start: Double?, known: List<Double>, onDismiss: () -> Unit, onTune: (Double) -> Unit) {
+private fun FrequencyDialog(start: Double?, known: List<Double>, how: String, onDismiss: () -> Unit, onTune: (Double) -> Unit) {
     var f by remember { mutableStateOf(start?.let(::mhz).orEmpty()) }
     val v = f.trim().toDoubleOrNull()?.takeIf { it in 136.0..520.0 }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Change frequency") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Tune the radio") },
         text = { Column {
             OutlinedTextField(f, { f = it }, label = { Text("Frequency, MHz") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 known.forEach { k -> TextButton(onClick = { f = mhz(k) }) { Text(mhz(k)) } }
             }
-            Text("Switches the radio to a saved channel with this frequency, with dual watch and scan off. Closing the terminal puts it all back.", color = HamColors.Secondary, fontSize = 12.sp)
+            Text("$how Tuning never transmits.", color = HamColors.Secondary, fontSize = 12.sp)
         } },
         confirmButton = { TextButton(onClick = { v?.let(onTune) }, enabled = v != null) { Text("Tune") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })

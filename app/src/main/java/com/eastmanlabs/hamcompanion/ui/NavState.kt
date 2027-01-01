@@ -30,8 +30,8 @@ enum class Section(val tab: Tab, val label: String) {
     Lookup(Tab.Log, "Lookup"), Contacts(Tab.Log, "Contacts"), Activate(Tab.Log, "Activate"), Nets(Tab.Log, "Nets"),
 }
 
-/** The sections to offer in [tab]. The packet terminal doesn't work with the RT-950. */
-fun sectionsOf(tab: Tab, rt950: Boolean): List<Section> = Section.entries.filter { it.tab == tab && !(rt950 && it == Section.Packet) }
+/** The sections to offer in [tab]. */
+fun sectionsOf(tab: Tab): List<Section> = Section.entries.filter { it.tab == tab }
 
 /** Which tab and section is open. Each tab reopens where it was left; [remember] keeps the last Messages section for the next start. */
 class NavState(messages: Section = Section.Aprs, private val remember: (Section) -> Unit = {}) {
@@ -42,7 +42,7 @@ class NavState(messages: Section = Section.Aprs, private val remember: (Section)
     var packet by mutableStateOf(false)
     private val last = mutableStateMapOf(Tab.Messages to messages.takeIf { it.tab == Tab.Messages && it != Section.Packet }.let { it ?: Section.Aprs })
 
-    fun section(rt950: Boolean): Section = sectionsOf(tab, rt950).let { l -> last[tab]?.takeIf { it in l } ?: l.first() }
+    val section: Section get() = last[tab] ?: sectionsOf(tab).first()
 
     fun open(s: Section) {
         tab = s.tab; settings = false
