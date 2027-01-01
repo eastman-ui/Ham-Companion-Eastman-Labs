@@ -20,10 +20,4 @@ class MapIconsTest {
         val all = listOf(apt("KTOA", "GND", 120.9), apt("KTOA", "TWR", 124.0), apt("KLAX", "TWR", 119.8), apt("KTOA", "ATIS", 125.6))
         assertEquals(listOf("ATIS", "TWR", "GND"), airportFrequencies(all, "KTOA").map { it.notes!!.substringBefore(" ·") })
     }
-
-    @Test fun onlyStationsAtMySpotMoveAside() {
-        val here = rpt("HERE", 146.94, lat = 33.7400, lon = -118.2800); val block = rpt("BLOCK", 146.88, lat = 33.7440, lon = -118.2800)
-        assertEquals(setOf(here.id), besideMe(listOf(here, block), 33.7401 to -118.2801))
-        assertEquals(emptySet<String>(), besideMe(listOf(here, block), null))
-    }
 }

@@ -18,6 +18,7 @@ import com.eastmanlabs.hamcompanion.ui.theme.kindTextColor
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Search
@@ -369,11 +370,11 @@ fun MapScreen(
                 }
                 if (hikes.on) TrailPlanCard(hikes, onSave = { t -> val old = hikes.editing; hikes.close(); onHike(t, old) }, Modifier.weight(1f))
                 else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (st.query.isNotBlank()) Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) { Tag("\"${st.query}\"", HamColors.Accent) }
-                    if (st.query.isNotBlank()) Box(Modifier.background(HamColors.Panel, RoundedCornerShape(12.dp))) { MatchStepper(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) } }
                     trip?.let { TripBar(it, onOpen = onTrip, onClear = vm::clearTrip) }
                     radar?.let { RadarBar(it) }
                     airBar(Modifier)
+                    // Last, so a search doesn't push the other cards down.
+                    if (st.query.isNotBlank()) SearchBar(st.query, st.matchIndex(selectedId), st.matches.size, st.moreMatches, onOpen = { showSearch = true }, onClear = { vm.onQuery("") }) { vm.stepMatch(it) }
                 }
                 filterMenu()
             }
@@ -385,10 +386,11 @@ fun MapScreen(
                     OutlinedTextField(
                         value = st.query, onValueChange = vm::onQuery, singleLine = true,
                         placeholder = { Text("Callsign, frequency or town", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f),
-                        trailingIcon = if (st.query.isBlank()) null else ({ MatchStepperInside(st.matchIndex(selectedId), st.matches.size, st.moreMatches) { vm.stepMatch(it) } }),
+                        trailingIcon = if (st.query.isBlank()) null else ({ MatchStepperInside(st.matchIndex(selectedId), st.matches.size, st.moreMatches, onClear = { vm.onQuery("") }) { vm.stepMatch(it) } }),
                     )
                     filterMenu()
-                    IconButton(onClick = { showSearch = false }) { Icon(Icons.Filled.Close, contentDescription = "Hide search") }
+                    // An arrow, not a ✕: the ✕ in the box clears the search, this only folds it away.
+                    IconButton(onClick = { showSearch = false }) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Hide search") }
                 }
                 trip?.let { TripBar(it, Modifier.padding(top = 8.dp), onOpen = onTrip, onClear = vm::clearTrip) }
                 radar?.let { RadarBar(it, Modifier.padding(top = 8.dp)) }
@@ -551,6 +553,10 @@ private fun LocationUpdates(permitted: Boolean, onFix: (Double, Double) -> Unit)
     }
 }
 
+private fun jsonPair(x: Float, y: Float) = com.google.gson.JsonArray().apply { add(x); add(y) }
+/** A feature's own two numbers, such as how far its icon is moved. */
+private fun pairOf(name: String) = org.maplibre.android.style.expressions.Expression.raw("""["array","number",2,["get","$name"]]""")
+
 @SuppressLint("MissingPermission")
 @Composable
 private fun StationMap(
@@ -564,6 +570,7 @@ private fun StationMap(
     val mapView = remember { darkMapView(ctx) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    var shownZoom by remember { mutableStateOf(vm.startCamera()?.third ?: DEFAULT_ZOOM) }
 
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e ->
@@ -604,8 +611,9 @@ private fun StationMap(
                 vm.balloons.selected = balloon
                 if (station != null || parkSpot != null || drone != null || plane != null || ship != null || balloon != null) { vm.clearFocus(); return@addOnMapClickListener true }
                 val hit = m.dotNear(pt, 24f, "trip-dots", "station-dots") { dot ->
-                    val by = if (dot.hasNonNullValueForProperty("aside") && dot.getBooleanProperty("aside")) ASIDE_DP * mapView.resources.displayMetrics.density else 0f
-                    android.graphics.PointF(by, -by)
+                    val by = if (dot.hasNonNullValueForProperty("shift")) dot.getProperty("shift").asJsonArray else return@dotNear android.graphics.PointF(0f, 0f)
+                    val dp = mapView.resources.displayMetrics.density
+                    android.graphics.PointF(by[0].asFloat * dp, by[1].asFloat * dp)
                 }
                 hit?.getStringProperty("id")?.let { vm.selectedId.value = it; true } ?: run {
                     vm.tapped.value = p.latitude to p.longitude
@@ -621,6 +629,7 @@ private fun StationMap(
                 }
             }
             m.addOnCameraIdleListener {
+                shownZoom = m.cameraPosition.zoom
                 val b = m.projection.visibleRegion.latLngBounds
                 vm.onCameraMoved(b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast)
                 m.cameraPosition.target?.let { t ->
@@ -651,13 +660,13 @@ private fun StationMap(
                 s.addSource(GeoJsonSource("stations"))
                 s.addLayer(SymbolLayer("station-dots", "stations").withProperties(
                     iconImage(get("kind")), iconAllowOverlap(true), iconIgnorePlacement(true),
-                    iconOffset(switchCase(toBool(get("aside")), literal(arrayOf(ASIDE_DP, -ASIDE_DP)), literal(arrayOf(0f, 0f)))),
+                    iconOffset(pairOf("shift")),
                 ))
                 s.addLayer(SymbolLayer("station-labels", "stations").withProperties(
                     textField(get("label")), textSize(11f), textColor(hex(ink.text)), textHaloColor(hex(ink.background)), textHaloWidth(1.5f),
                     textFont(arrayOf("Noto Sans Regular")),
                     // In text sizes, so the name moves along with its icon.
-                    textOffset(switchCase(toBool(get("aside")), literal(arrayOf(ASIDE_DP / 11f, 1.6f - ASIDE_DP / 11f)), literal(arrayOf(0f, 1.6f)))),
+                    textOffset(pairOf("nameShift")),
                 ))
                 s.addSource(GeoJsonSource("trip-route"))
                 s.addLayerBelow(LineLayer("trip-line", "trip-route").withProperties(lineColor(hex(ink.blue)), lineWidth(4f), lineOpacity(0.85f)), "station-dots")
@@ -840,13 +849,14 @@ private fun StationMap(
         }
         src.setGeoJson(FeatureCollection.fromFeatures(lines))
     }
-    val aside = remember(stations, me) { besideMe(stations, me) }
-    LaunchedEffect(style, stations, aside) {
+    LaunchedEffect(style, stations, me, shownZoom) {
         val src = style?.getSourceAs<GeoJsonSource>("stations") ?: return@LaunchedEffect
+        val shifts = withContext(Dispatchers.Default) { spreadIcons(stations, me, shownZoom) }
         src.setGeoJson(FeatureCollection.fromFeatures(stations.map {
             Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply {
                 addStringProperty("id", it.id); addStringProperty("kind", it.kind.name); addStringProperty("label", it.callsign ?: freqLabel(it.outputMhz))
-                addBooleanProperty("aside", it.id in aside)
+                val by = shifts[it.id] ?: Shift(0f, 0f)
+                addProperty("shift", jsonPair(by.x, by.y)); addProperty("nameShift", jsonPair(by.x / 11f, 1.6f + by.y / 11f))
             }
         }))
     }

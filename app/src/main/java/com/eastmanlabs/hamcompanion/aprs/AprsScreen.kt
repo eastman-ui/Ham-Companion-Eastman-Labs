@@ -273,16 +273,19 @@ private fun Notice(text: String, color: Color, onDismiss: (() -> Unit)?) =
 @Composable
 private fun StationRow(r: AprsRow, onClick: () -> Unit) {
     HamCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(r.call, fontWeight = FontWeight.Bold, color = HamColors.Text, fontSize = 17.sp)
-            Spacer(Modifier.width(8.dp))
-            androidx.compose.material3.Icon(r.symbol, contentDescription = null, tint = HamColors.Secondary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.weight(1f))
-            if (r.winlink) Tag("Mentions Winlink", com.eastmanlabs.hamcompanion.ui.theme.kindTextColor(com.eastmanlabs.hamcompanion.station.StationKind.WinlinkGateway))
-            r.heard?.let { Tag(it, if (it == "Internet") HamColors.Blue else HamColors.Green) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.material3.Icon(r.symbol, contentDescription = null, tint = HamColors.Accent, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(r.call, fontWeight = FontWeight.Bold, color = HamColors.Text, fontSize = 16.sp, maxLines = 1)
+                    r.heard?.let { Tag(it, if (it == "Internet") HamColors.Blue else HamColors.Green) }
+                    Text(listOfNotNull(r.where, r.ago).joinToString(" · "), color = HamColors.Secondary, fontSize = 12.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
+                }
+                if (r.summary.isNotEmpty()) Text(r.summary, color = HamColors.Secondary, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (r.winlink) Tag("Mentions Winlink", com.eastmanlabs.hamcompanion.ui.theme.kindTextColor(com.eastmanlabs.hamcompanion.station.StationKind.WinlinkGateway))
+            }
         }
-        Text(listOfNotNull(r.where, r.ago).joinToString(" · "), color = HamColors.Secondary, fontSize = 13.sp)
-        if (r.summary.isNotEmpty()) Text(r.summary, color = HamColors.Text, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -316,7 +319,13 @@ private fun Inbox(dao: AprsDao, onReply: (String) -> Unit) {
         if (msgs.isEmpty()) Text("No messages yet.", color = HamColors.Secondary, modifier = Modifier.padding(vertical = 16.dp))
         joinWxnowPairs(joinSplitMessages(msgs.filterNot { it.text.startsWith("ack") || it.text.startsWith("rej") }.sortedByDescending { it.at })).forEach { m ->
             HamCard {
-                Text("${m.from} → ${m.to}", color = HamColors.Amber, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(m.from, color = HamColors.Amber, fontWeight = FontWeight.SemiBold)
+                        Text("To ${m.to} · " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(m.at)), color = HamColors.Secondary, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { onReply(m.from) }) { Text("Reply") }
+                }
                 val fields = remember(m.from, m.text) { inboxWeatherFields(m.from, m.text) }
                 var original by remember(m.id, m.text) { mutableStateOf(false) }
                 val metar = remember(m.id, m.text) { com.eastmanlabs.hamcompanion.weather.parseMetar(m.text, java.time.Instant.ofEpochMilli(m.at)) }
@@ -329,8 +338,6 @@ private fun Inbox(dao: AprsDao, onReply: (String) -> Unit) {
                 } else Text(m.text)
                 if (looksCut(m)) Text("… rest not heard (try Internet listening)",
                     color = HamColors.Secondary, fontSize = 12.sp)
-                Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(m.at)), color = HamColors.Secondary, fontSize = 12.sp)
-                TextButton(onClick = { onReply(m.from) }) { Text("Reply") }
             }
         }
     }
