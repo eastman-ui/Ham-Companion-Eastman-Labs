@@ -22,6 +22,8 @@ sealed interface TunePlan {
     data class Use(val hz: Long, val group: Int, val slot: Int, val name: String) : TunePlan
     /** No saved channel has it, so one goes in an empty slot and stays on the radio. */
     data class Add(val hz: Long, val group: Int, val slot: Int) : TunePlan
+    /** Set the frequency itself: for radios where that needs no channel. */
+    data class Set(val hz: Long) : TunePlan
     data class Cannot(val why: String) : TunePlan
 }
 
@@ -39,6 +41,7 @@ fun tuneLabel(p: TunePlan): String = when (p) {
     is TunePlan.OnIt -> "The radio is on ${mhz(p.hz)} MHz."
     is TunePlan.Use -> "channel ${p.slot + 1} ${p.name} in group ${p.group + 1}, ${mhz(p.hz)} MHz"
     is TunePlan.Add -> "new channel ${p.slot + 1} in group ${p.group + 1}, ${mhz(p.hz)} MHz"
+    is TunePlan.Set -> "${mhz(p.hz)} MHz"
     is TunePlan.Cannot -> p.why
 }
 
@@ -114,6 +117,7 @@ suspend fun RadioLink.planTune(hz: Long, saved: RadioSnapshot?): TunePlan {
 suspend fun RadioLink.applyTune(plan: TunePlan, learned: (Int, List<RfChannel>) -> Unit = { _, _ -> }, trace: (String) -> Unit = {}): RadioSpot? {
     val (hz, group, planned) = when (plan) {
         is TunePlan.Cannot -> throw RadioError(plan.why)
+        is TunePlan.Set -> throw RadioError("That isn't a plan for the UV-Pro.")
         is TunePlan.OnIt -> {
             if (currentChannel()?.let { channelAt(it) }?.fits(plan.hz) != true) throw RadioError("The radio moved off ${mhz(plan.hz)} MHz. Try again.")
             return null

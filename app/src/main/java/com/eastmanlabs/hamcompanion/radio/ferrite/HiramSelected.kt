@@ -20,6 +20,7 @@ const val HIRAM_APRS = "hiram-aprs"
 private const val HIRAM_UPDATED = "If you've updated to a Hiram with APRS, tap Read on the Radio tab once."
 const val HIRAM_APRS_TEXT = "This RT-950 last answered as a Hiram without APRS, so it can't send or receive APRS for the app. APRS over the internet or from a USB receiver still works. $HIRAM_UPDATED"
 const val HIRAM_WINLINK_TEXT = "This RT-950 last answered as a Hiram without APRS, so Winlink can't use it. $HIRAM_UPDATED"
+const val HIRAM_PACKET_TEXT = "This RT-950 last answered as a Hiram without APRS, so the packet terminal can't use it. $HIRAM_UPDATED"
 
 /** True when the radio picked on the Radio tab is an RT-950 that last answered as a Hiram with no packet engine. */
 fun hiramSelected(ctx: Context): Boolean {

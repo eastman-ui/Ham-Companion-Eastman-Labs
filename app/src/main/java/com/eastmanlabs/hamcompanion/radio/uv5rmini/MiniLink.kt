@@ -77,7 +77,7 @@ class MiniLink(private val context: Context, private val address: String) : Mini
             val w = stock ?: g.getService(NUS)?.getCharacteristic(NUS_WRITE)
             val d = stock ?: g.getService(NUS)?.getCharacteristic(NUS_NOTIFY)
             if (w == null || d == null) {
-                ready?.completeExceptionally(RadioError(if (g.getService(KISS) != null) "The radio is on its APRS or PACKET screen. Leave it to read channels"
+                ready?.completeExceptionally(RadioError(if (g.getService(KISS) != null) "The radio is on its APRS or PACKET screen. Press EXIT on the radio to leave it, then try again"
                     else "This device doesn't look like a UV-5R Mini (no serial link)", NO_RETRY)); return
             }
             data = w; notifyId = d.uuid

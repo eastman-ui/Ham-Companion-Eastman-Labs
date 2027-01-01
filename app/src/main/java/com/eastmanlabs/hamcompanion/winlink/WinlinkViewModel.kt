@@ -38,12 +38,13 @@ class WinlinkPrompts(private val hasPassword: () -> Boolean) {
         }
     }
 
-    /** What Connect will do to the UV-Pro's channel. */
-    fun tuneText(plan: TunePlan, gatewayMhz: Double): String = when (plan) {
+    /** What Connect will do to the radio's channel or frequency. */
+    fun tuneText(plan: TunePlan, gatewayMhz: Double, byHand: Boolean = true): String = when (plan) {
         is TunePlan.OnIt -> "Radio is on the gateway's frequency."
         is TunePlan.Use -> "The app switches the radio to ${tuneLabel(plan)} for this session and puts it back after."
         is TunePlan.Add -> "No saved channel has ${mhz(gatewayMhz)}. The app adds it as channel ${plan.slot + 1} in group ${plan.group + 1}, which stays on the radio, and goes back to your channel after."
-        is TunePlan.Cannot -> "${plan.why} Put the radio on ${mhz(gatewayMhz)} yourself first."
+        is TunePlan.Set -> "The app sets the radio to ${tuneLabel(plan)} for this session and puts it back after."
+        is TunePlan.Cannot -> plan.why + if (byHand) " Put the radio on ${mhz(gatewayMhz)} yourself first." else ""
     }
 }
 

@@ -4,18 +4,13 @@ import android.os.SystemClock
 import com.eastmanlabs.hamcompanion.radio.LinkState
 import com.eastmanlabs.hamcompanion.radio.RadioLink
 import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
-import com.eastmanlabs.hamcompanion.radio.RadioSpot
 import com.eastmanlabs.hamcompanion.radio.TunePlan
-import com.eastmanlabs.hamcompanion.radio.applyTune
 import com.eastmanlabs.hamcompanion.radio.startPacketReceive
-import com.eastmanlabs.hamcompanion.radio.planTune
-import com.eastmanlabs.hamcompanion.radio.restoreSpot
 import com.eastmanlabs.hamcompanion.radio.tuneLabel
 import com.eastmanlabs.hamcompanion.winlink.RadioTransport
 import com.eastmanlabs.hamcompanion.winlink.SessionLog
 import com.eastmanlabs.hamcompanion.winlink.core.Ax25Frame
 import com.eastmanlabs.hamcompanion.winlink.core.Ax25Link
-import com.eastmanlabs.hamcompanion.winlink.currentRxMhz
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -23,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -73,6 +69,8 @@ class PacketTerminal(
     private val saved: () -> RadioSnapshot? = { null },
     /** Takes a group as just seen, to keep that read current. */
     private val learned: (Int, List<com.eastmanlabs.hamcompanion.radio.RfChannel>) -> Unit = { _, _ -> },
+    /** Told when the radio couldn't be put back: the terminal's page is usually closed by then. */
+    private val notBack: (String) -> Unit = {},
 ) {
     private val _status = MutableStateFlow(PacketStatus())
     val status: StateFlow<PacketStatus> = _status.asStateFlow()
@@ -85,7 +83,7 @@ class PacketTerminal(
     private val _partial = MutableStateFlow("")
     val partial: StateFlow<String> = _partial.asStateFlow()
     private val _mhz = MutableStateFlow<Double?>(null)
-    /** The radio's receive frequency when last read; null if it couldn't be read. */
+    /** The radio's frequency when last read, or as the app set it; null if unknown. */
     val mhz: StateFlow<Double?> = _mhz.asStateFlow()
 
     private val _tuning = MutableStateFlow(false)
@@ -96,18 +94,26 @@ class PacketTerminal(
     private val _askAdd = MutableStateFlow<TunePlan.Add?>(null)
     /** No saved channel has the frequency: waiting for a yes to add one. */
     val askAdd: StateFlow<TunePlan.Add?> = _askAdd.asStateFlow()
-    /** Where the radio was before the terminal first moved it. */
-    @Volatile private var spot: RadioSpot? = null
-    private var tuner: Job? = null
+    private val tuner = link.tuner()
+    /** True for a radio that can be tuned before it's connected. */
+    val tunesFirst get() = tuner.beforeLink
+    /** What tuning does to this radio, in words. */
+    val howItTunes get() = tuner.how
+    private var tuneJob: Job? = null
+    /** The link is closed on purpose while the radio is tuned another way. */
+    private val moving = MutableStateFlow(false)
+    @Volatile private var moved = false
+    private var lastAddress: String? = null
 
     private var listening: Job? = null
     private var session: Job? = null
     private var leaving: Job? = null
     @Volatile private var transport: RadioTransport? = null
 
-    /** Takes the radio and listens. Never transmits. */
-    @Synchronized fun open(address: String?) {
+    /** Takes the radio and listens, on [startMhz] if given ([tunesFirst] only). Never transmits. */
+    @Synchronized fun open(address: String?, startMhz: Double? = null) {
         leaving?.cancel()
+        lastAddress = address
         if (listening?.isActive == true) return
         if (address == null) { _status.value = PacketStatus(note = "Choose your radio first: turn on Radio in Messages → APRS once."); return }
         if (!busy.compareAndSet(null, PACKET_BUSY)) {
@@ -117,23 +123,32 @@ class PacketTerminal(
         listening = scope.launch {
             var why: String? = null
             try {
+                if (startMhz != null) {
+                    _tuning.value = true
+                    try { moveTo(planFor(startMhz)) } finally { _tuning.value = false; moving.value = false }
+                }
                 if (link.connectionState.value != LinkState.Connected) link.connect(address)
                 val frames = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { link.frames.collect(::onFrame) }
                 link.startPacketReceive()
                 _status.value = PacketStatus(Phase.Listening)
                 refreshFrequency()
-                link.connectionState.first { it == LinkState.Off }
-                why = "Bluetooth connection lost"
+                combine(link.connectionState, moving) { s, m -> s == LinkState.Off && !m }.first { it }
+                why = _tuneNote.value ?: "Bluetooth connection lost" // tuning that failed has closed it
                 frames.cancel()
             } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { why = "Radio error: ${e.message}"
+            } catch (e: Exception) { why = when {
+                    startMhz != null -> e.message ?: "Radio error"
+                    tunesFirst -> "${e.message} Or tap Tune, and the app opens that screen."
+                    else -> "Radio error: ${e.message}"
+                }
             } finally {
                 withContext(NonCancellable) {
-                    tuner?.join()
+                    tuneJob?.join()
                     _askAdd.value = null; _tuneNote.value = null
                     session?.join() // it sees the lost link too, and says how it ended
-                    spot?.let { s -> link.restoreSpot(s)?.let { why = listOfNotNull(why, it).joinToString(". ") } }
-                    spot = null
+                    if (moved && tuner.beforeLink) link.close()
+                    tuner.back()?.let { notBack(it); why = listOfNotNull(why?.removeSuffix("."), it).joinToString(". ") }
+                    moved = false; _mhz.value = null
                     _status.value = PacketStatus(note = why)
                     saveFrames()
                     if (!keepLinkOpen()) link.close()
@@ -155,39 +170,51 @@ class PacketTerminal(
     private fun saveFrames() { framesFile?.let { f -> runCatching { f.parentFile?.mkdirs(); f.writeText(_frames.value.joinToString("\n\n")) } } }
 
     suspend fun refreshFrequency() {
-        _mhz.value = try { link.currentRxMhz() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        _mhz.value = try { tuner.mhz() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     }
 
-    /** Puts the radio on [mhz] by picking a saved channel, or asks through [askAdd] if there is none. Never transmits. */
-    fun tune(mhz: Double) = tuneJob {
-        when (val p = link.planTune(Math.round(mhz * 1e6), saved())) {
-            is TunePlan.Add -> _askAdd.value = p
-            else -> moveTo(p)
+    /** Puts the radio on [mhz], or asks through [askAdd] if that takes a new channel. Never transmits. */
+    fun tune(mhz: Double) {
+        if (tunesFirst && _status.value.phase == Phase.Off) return open(lastAddress, mhz)
+        startTuning {
+            when (val p = planFor(mhz)) {
+                is TunePlan.Add -> _askAdd.value = p
+                else -> moveTo(p)
+            }
         }
     }
+    private suspend fun planFor(mhz: Double) = tuner.plan(Math.round(mhz * 1e6), saved())
 
     /** The answer to [askAdd]. */
     fun answerAdd(yes: Boolean) {
         val p = _askAdd.value ?: return
         _askAdd.value = null
-        if (yes) tuneJob { moveTo(p) }
+        if (yes) startTuning { moveTo(p) }
     }
 
     private suspend fun moveTo(p: TunePlan) = withContext(NonCancellable) {
-        val steps = mutableListOf<String>()
-        val was = try { link.applyTune(p, learned) { steps += it } } finally {
+        if (p is TunePlan.Cannot) throw com.eastmanlabs.hamcompanion.radio.RadioError(p.why)
+        val steps = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val at = try {
+            if (tuner.beforeLink) { moving.value = true; link.close() }
+            tuner.go(p, learned) { steps += it }
+        } finally {
             if (steps.isNotEmpty()) { _frames.update { (it + "${clockTime()} * Tuning: ${tuneLabel(p)}\n${steps.joinToString("\n")}").takeLast(MAX_FRAMES) }; saveFrames() }
-        } ?: return@withContext
-        spot = spot?.movedTo(was) ?: was // closing goes back to the first place, not the last
-        _heard.value = emptyList() // those were on the other frequency
+        }
+        if (at != null) { moved = true; _heard.value = emptyList() } // those were on the other frequency
+        if (tuner.beforeLink) lastAddress?.let { a ->
+            // The radio takes a moment to offer its packet link.
+            try { link.connect(a) } catch (e: CancellationException) { throw e } catch (e: Exception) { delay(1_000); link.connect(a) }
+            link.startPacketReceive()
+        }
     }
 
-    @Synchronized private fun tuneJob(block: suspend () -> Unit) {
+    @Synchronized private fun startTuning(block: suspend () -> Unit) {
         if (_status.value.phase != Phase.Listening || session?.isActive == true || _tuning.value) return
         _tuning.value = true; _tuneNote.value = null
-        tuner = scope.launch {
+        tuneJob = scope.launch {
             try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { _tuneNote.value = e.message ?: "Radio error" }
-            finally { withContext(NonCancellable) { refreshFrequency() }; _tuning.value = false }
+            finally { withContext(NonCancellable) { refreshFrequency() }; _tuning.value = false; moving.value = false }
         }
     }
 
@@ -195,6 +222,7 @@ class PacketTerminal(
     @Synchronized fun connect(myCall: String, to: String, via: String, set: PacketSettings = PacketSettings()): String? {
         if (_status.value.phase != Phase.Listening || session?.isActive == true) return "The radio isn't ready yet."
         if (_tuning.value) return "Wait until the radio is tuned."
+        if (_tuneNote.value != null && _mhz.value == null) return "The app couldn't confirm the radio's frequency. Tune it again first."
         val target = packetCall(to) ?: return "Enter a callsign or node name, like KE6ONV-2."
         val digis = packetVia(via) ?: return "Via must be callsigns separated by commas, like N6BFG-1."
         val me = packetCall(if (set.ssid == 0) myCall else "$myCall-${set.ssid}") ?: return "Set your callsign in Settings first."

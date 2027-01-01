@@ -277,4 +277,46 @@ class PacketTerminalTest {
     }
 
     @Test fun frequencyIsRead() = runTest { assertEquals(145.05, bench().t.mhz.value!!, 1e-6) }
+
+    /** Tuned over another link, which must be closed while this one is open (the UV-5R Mini). */
+    private class Elsewhere(val radio: FakeRadio, val at: MutableList<String> = mutableListOf()) : com.eastmanlabs.hamcompanion.radio.RadioLink by radio {
+        var fails = false; var hz = 0L
+        private val t = object : com.eastmanlabs.hamcompanion.radio.Tuner {
+            override val beforeLink = true
+            override val how = ""
+            override suspend fun mhz() = hz.takeIf { it > 0 }?.div(1e6)
+            override suspend fun plan(hz: Long, saved: com.eastmanlabs.hamcompanion.radio.RadioSnapshot?) = com.eastmanlabs.hamcompanion.radio.TunePlan.Set(hz)
+            override suspend fun go(plan: com.eastmanlabs.hamcompanion.radio.TunePlan, learned: (Int, List<com.eastmanlabs.hamcompanion.radio.RfChannel>) -> Unit, trace: (String) -> Unit): String {
+                assertEquals(LinkState.Off, connectionState.value); delay(5_000)
+                if (fails) throw com.eastmanlabs.hamcompanion.radio.RadioError("It didn't tune.")
+                hz = (plan as com.eastmanlabs.hamcompanion.radio.TunePlan.Set).hz; at += "go"; return "there"
+            }
+            override suspend fun back(): String? { if (hz > 0) { assertEquals(LinkState.Off, connectionState.value); at += "back" }; hz = 0; return null }
+        }
+        override fun tuner() = t
+    }
+    private fun TestScope.elsewhere(): Pair<Elsewhere, PacketTerminal> {
+        val l = Elsewhere(FakeRadio(listOf(listOf(ch(0, "PKT", 145_050_000)))).apply { kissOn = true })
+        return l to PacketTerminal(l, MutableStateFlow(null), SessionLog(File.createTempFile("packet", ".json")) { testScheduler.currentTime }, backgroundScope, { true },
+            { testScheduler.currentTime }, { testScheduler.currentTime })
+    }
+
+    @Test fun radioTunedOverAnotherLinkComesBack() = runTest {
+        val (l, t) = elsewhere()
+        t.open("AA:BB"); advanceTimeBy(1_000); assertEquals(Phase.Listening, t.status.value.phase); assertNull(t.mhz.value)
+        t.tune(145.05); advanceTimeBy(2_000); assertEquals("not lost, only tuning", Phase.Listening, t.status.value.phase); assertTrue(t.tuning.value)
+        advanceTimeBy(8_000); assertEquals(145.05, t.mhz.value!!, 1e-6); assertEquals(LinkState.Connected, l.connectionState.value); assertFalse(t.tuning.value)
+        t.close(); advanceTimeBy(8_000); assertEquals(listOf("go", "back"), l.at); assertEquals(Phase.Off, t.status.value.phase)
+        // and tuned before it's connected at all
+        t.tune(145.09); advanceTimeBy(1_000); assertTrue(t.tuning.value); advanceTimeBy(8_000)
+        assertEquals(Phase.Listening, t.status.value.phase); assertEquals(145.09, t.mhz.value!!, 1e-6)
+    }
+
+    @Test fun failedTuningEndsListeningAndSaysWhy() = runTest {
+        val (l, t) = elsewhere(); t.open("AA:BB"); advanceTimeBy(1_000)
+        l.fails = true; t.tune(145.05); advanceTimeBy(10_000)
+        assertEquals(Phase.Off, t.status.value.phase); assertEquals("It didn't tune.", t.status.value.note); assertNotNullConnect(t)
+        t.tune(145.05); advanceTimeBy(10_000); assertEquals("It didn't tune.", t.status.value.note)
+    }
+    private fun assertNotNullConnect(t: PacketTerminal) = assertTrue("sending stays off", t.connect("N0CALL", "KE6ONV-2", "") != null)
 }

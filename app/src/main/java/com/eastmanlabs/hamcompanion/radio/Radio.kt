@@ -30,7 +30,11 @@ object Radio {
         hrlTnc ?: run {
             val app = context.applicationContext
             com.eastmanlabs.hamcompanion.radio.uv5rmini.HrlTncLink({ com.eastmanlabs.hamcompanion.radio.uv5rmini.HrlTncPort(app) }, busy,
-                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
+                remote = {
+                    val a = com.eastmanlabs.hamcompanion.aprs.ListenPrefs(app).miniAddress ?: throw RadioError(com.eastmanlabs.hamcompanion.radio.uv5rmini.HRL_NOT_READ)
+                    com.eastmanlabs.hamcompanion.radio.uv5rmini.MiniLink(app, a).also { it.connect() }
+                })
         }.also { hrlTnc = it }
     }
 

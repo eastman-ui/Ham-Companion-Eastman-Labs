@@ -29,19 +29,19 @@ the factory firmware, what needs open or community firmware, and what has really
 | Restore a backup | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | 🟡 | ❌ |
 | Add and rename zones | ❌ | ❌ | 🟡 | 🟡 | ❌ | ❌ | ❌ | ❌ |
 | DMR channels and talkgroups | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ ⁴ | Read only 🟡 |
-| Tune the radio from the app | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Tune the radio from the app | ✅ | ❌ | ✅ | ✅ | ❌ | 🟡 ³ | ❌ | ❌ |
 | APRS by radio: receive | ✅ | ❌ | 🟡 | ✅ ¹ | ❌ | ✅ | ❌ | ❌ |
 | APRS by radio: send | ✅ | ❌ | 🟡 | ✅ ¹ | ❌ | 🟡 | ❌ | ❌ |
 | Automatic position beacon by radio | 🟡 | ❌ | 🟡 | 🟡 ¹ | ❌ | ❌ ² | ❌ | ❌ |
 | Winlink email by radio | 🟡 | ❌ | 🟡 | 🟡 ¹ | ❌ | 🟡 ³ | ❌ | ❌ |
-| Packet terminal (nodes and BBSes) | 🟡 | ❌ | ❌ | ❌ | ❌ | 🟡 ³ | ❌ | ❌ |
+| Packet terminal (nodes and BBSes) | 🟡 | ❌ | 🟡 | 🟡 ¹ | ❌ | 🟡 ³ | ❌ | ❌ |
 | JS8 (HF text) | ❌ | ❌ | ❌ | 🟡 | ❌ | ❌ | ❌ | ❌ |
 | Airband channels (AM, receive only) | ❌ | ❌ | 🟡 | 🟡 | 🟡 | 🟡 | ❌ | ❌ |
 | Shortwave time signals (WWV) | ❌ | ❌ | 🟡 | 🟡 | ❌ | ❌ | ❌ | ❌ |
 
 ¹ Only on a Hiram build that includes APRS. Older Hiram builds left it out. See [Hiram](#hiram).<br>
 ² The app can't read the Mini's frequency, so it won't send on its own.<br>
-³ You set the frequency on the radio yourself.<br>
+³ The app sets the frequency for the packet terminal and Winlink, or you set it on the radio yourself. See [HRL firmware](#hrl-firmware).<br>
 ⁴ Adding, editing and deleting were tried on a real radio, a DMR call on an added channel was not.
 
 A **(tr)uSDX** can also send JS8 and Winlink on HF over one USB cable. That's experimental: see [JS8](features.md#js8) and
@@ -117,7 +117,8 @@ APRS and Winlink by radio, and receive-only airband and shortwave channels.
 
 - **Unplug the programming cable to receive.** With it plugged in, the test radio heard nothing at all. Packets came in as
   soon as it was unplugged.
-- For Winlink, the app moves the radio's APRS frequency to the gateway's, then puts it back.
+- For Winlink and the packet terminal, the app moves the radio's APRS frequency to the one you call on, then puts it back. That's the
+  only frequency the radio sends packets on, and it goes in 5 kHz steps. The packet terminal hasn't been tried on a real RT-950 yet.
 - Automatic beacons go out only while the radio's APRS frequency is 144.390 MHz.
 
 ### Hiram
@@ -171,14 +172,19 @@ Baofeng's firmware.
 | --- | --- |
 | Read or write channels | The main screen, with Bluetooth on |
 | APRS | Its **APRS** screen, showing 144.390 (US) |
-| Packet or Winlink | Its **PACKET** screen, on the right frequency |
+| Packet or Winlink | The main screen with Bluetooth on, and let the app tune it. Or open its **PACKET** screen on the right frequency yourself |
 
 - Set your callsign on the radio, and squelch to 1 or more.
 - For APRS and packet there's nothing to pair: the app finds the radio by name. For channels, pair once with the 6-digit
   code the radio shows.
 - Close PocketPacket first.
 - Writing sends only the channels that changed, so a few channels take much less time than on factory firmware.
-- The app can't change or read the Mini's frequency. You set it on the radio.
+- **Tune** in the packet terminal, and **Connect** to a Winlink gateway, set the radio's VFO, check it, and open the radio's PACKET
+  screen. Your saved channels don't change. Read the radio once on the **Radio** tab first. Setting the frequency and going back to the
+  channel were seen working on a real radio. The whole sequence from the app wasn't tried yet, so it's experimental.
+- If the app can't confirm the frequency, it doesn't send, and says why.
+- Afterwards the app puts the radio back. If it says it couldn't, press **EXIT** on the radio until the main screen shows, then **V/M**.
+- The app can't see a frequency you change on the radio by hand.
 
 ## Baofeng DM-32UV and other radios
 

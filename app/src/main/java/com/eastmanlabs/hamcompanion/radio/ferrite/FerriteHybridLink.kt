@@ -1,8 +1,15 @@
 package com.eastmanlabs.hamcompanion.radio.ferrite
 
+import com.eastmanlabs.hamcompanion.packet.PACKET_BUSY
 import com.eastmanlabs.hamcompanion.radio.LinkState
 import com.eastmanlabs.hamcompanion.radio.RadioError
 import com.eastmanlabs.hamcompanion.radio.RadioLink
+import com.eastmanlabs.hamcompanion.radio.RadioSnapshot
+import com.eastmanlabs.hamcompanion.radio.RfChannel
+import com.eastmanlabs.hamcompanion.radio.TunePlan
+import com.eastmanlabs.hamcompanion.radio.Tuner
+import com.eastmanlabs.hamcompanion.radio.packetBandProblem
+import com.eastmanlabs.hamcompanion.radio.tuneLabel
 import com.eastmanlabs.hamcompanion.radio.rt950.Rt950Health
 import com.eastmanlabs.hamcompanion.radio.rt950.Rt950Port
 import kotlinx.coroutines.CancellationException
@@ -37,7 +44,7 @@ private const val KISS_ON = "The radio is in KISS mode, so the app can't use APR
 private const val NO_HELLO = "The RT-950 connected but didn't answer. On the radio, check that APRS mode (MENU 0 5 3) isn't on KISS, " +
     "and that it runs Ferrite."
 /** Radio.busy labels that use this link rather than taking the radio away from it. */
-private val SHARES_LINK = setOf("transmitting", "winlink")
+private val SHARES_LINK = setOf("transmitting", "winlink", PACKET_BUSY)
 
 /**
  * The RT-950 Pro on Ferrite as an APRS radio: a held Bluetooth connection in Hybrid mode. The app's own APRS and
@@ -62,6 +69,7 @@ class FerriteHybridLink(
     private val _frames = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64)
     override val frames: SharedFlow<ByteArray> = _frames
     @Volatile private var session: FerriteSession? = null
+    @Volatile private var lastAddress: String? = null
     @Volatile private var open: Rt950Port? = null
     private val jobs = java.util.Collections.synchronizedList(mutableListOf<Job>())
     private val connectLock = kotlinx.coroutines.sync.Mutex()
@@ -102,7 +110,7 @@ class FerriteHybridLink(
             (p as? AutoCloseable)?.close(); state.value = LinkState.Off // [open] isn't set yet, so close() couldn't
             throw e
         } catch (e: Exception) { p.log("APRS frequency: ${e.message}") }
-        open = p; session = s; connectedAddress = address
+        open = p; session = s; connectedAddress = address; lastAddress = address
         state.value = LinkState.Connected
         jobs += scope.launch { s.frames.collect { _frames.emit(it) } }
         jobs += scope.launch {
@@ -125,10 +133,31 @@ class FerriteHybridLink(
     suspend fun useFrequency(hz: Long) {
         val s = session ?: throw RadioError("The RT-950 isn't connected.")
         val address = connectedAddress ?: throw RadioError("The RT-950 isn't connected.")
-        if (hz % 5_000 != 0L) throw RadioError("That gateway isn't on a 5 kHz step, so the RT-950 can't use it for Winlink.")
+        if (hz % 5_000 != 0L) throw RadioError("That isn't on a 5 kHz step, so the RT-950 can't use it for packets.")
         val base = s.readAprs()
         if (restore.get(address) == null) restore.set(address, base) // keep the original if an earlier swap is still pending
+        aprsMhz = null // until the radio says so
         aprsMhz = aprsHz(s.setAprsHz(base, hz))?.div(1e6)
+    }
+
+    override fun tuner() = object : Tuner {
+        override val how get() = "Moves the radio's APRS frequency here, because that's the one it sends packets on. Closing the terminal puts it back."
+        override suspend fun mhz() = aprsMhz
+        override suspend fun plan(hz: Long, saved: RadioSnapshot?): TunePlan = packetBandProblem(hz, 5_000, "RT-950")?.let { TunePlan.Cannot(it) }
+            ?: TunePlan.Set(hz)
+        override suspend fun go(plan: TunePlan, learned: (Int, List<RfChannel>) -> Unit, trace: (String) -> Unit): String? {
+            val hz = when (plan) { is TunePlan.Set -> plan.hz; is TunePlan.Cannot -> throw RadioError(plan.why); else -> throw RadioError("That isn't a plan for the RT-950.") }
+            useFrequency(hz)
+            if (aprsMhz?.let { Math.round(it * 1e6) } != hz) throw RadioError("The RT-950 didn't change frequency.")
+            return tuneLabel(plan)
+        }
+        /** Connecting puts it back by itself, so a lost link is only opened again. */
+        override suspend fun back(): String? {
+            val address = connectedAddress ?: lastAddress ?: return null
+            if (!restorePending(address)) return null
+            return try { if (state.value != LinkState.Connected) connect(address) else restoreFrequency(); null } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                .let { if (restorePending(address)) "The RT-950's APRS frequency couldn't be put back yet. The app tries again the next time it connects." else null }
+        }
     }
 
     /** True while a frequency [useFrequency] changed on [address] still has to be put back. */
@@ -166,8 +195,8 @@ class FerriteHybridLink(
     override suspend fun transmitFrame(frame: ByteArray): String? {
         val s = session ?: return "The RT-950 isn't connected."
         // Outside a Winlink session the APRS frequency must be back first, or this would go out on the gateway's.
-        if (busy.value != "winlink" && connectedAddress?.let { restore.get(it) } != null)
-            return "The RT-950's APRS frequency is still on the Winlink gateway's; the app is putting it back. Try again in a moment."
+        if (busy.value != "winlink" && busy.value != PACKET_BUSY && connectedAddress?.let { restore.get(it) } != null)
+            return "The RT-950's APRS frequency is still where the last Winlink or packet session put it, not on APRS. The app is putting it back. Try again in a moment."
         return try { s.sendFrame(frame); null } catch (e: RadioError) { e.message ?: "The RT-950 didn't send it." }
     }
 
