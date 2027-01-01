@@ -141,7 +141,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     var cableAnswer by remember { mutableStateOf<String?>(null) }
     var stopAsking by remember { mutableStateOf({}) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { stopAsking() } }
-    var chosenId by remember { mutableStateOf<String?>(null) }
+    var chosenId by remember { mutableStateOf(wlPrefs.gateway) }
     var reading by remember { mutableStateOf<WlMail?>(null) }
     val compose by OpenDraft.current
     var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -159,7 +159,11 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     val myCall = remember { listen.callsign }
     // Past recipients and senders, then base calls of stations heard on APRS (Winlink addresses a callsign without SSID).
     val candidates = (sent + outbox).map { it.to } + inbox.map { it.from } + heard.map { it.call.substringBefore('-') }
-    val chosen = gateways.firstOrNull { it.station.id == chosenId } ?: gateways.firstOrNull()
+    var typed by remember { mutableStateOf(wlPrefs.typed) }
+    var typing by remember { mutableStateOf(false) }
+    val picks = gateways.map { it.station } + typed
+    val chosen = picks.firstOrNull { it.id == chosenId } ?: picks.firstOrNull()
+    fun use(s: Station) { chosenId = s.id; wlPrefs.gateway = s.id; pickedVia = "radio"; wlPrefs.connectVia = "radio" }
     fun showLog() = leave { page = Page.Log; reading = null }
     fun home() = leave { page = Page.Home; reading = null }
     androidx.activity.compose.BackHandler(page != Page.Home || compose != null || reading != null) {
@@ -267,14 +271,15 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 Spacer(Modifier.height(8.dp))
                 if (via == "radio") Group {
                     if (chosen == null) GroupRow(if (here == null) "Open the Map tab once to get your location" else "No gateways within about 100 mi", first = true)
-                    else GroupRow("${chosen.station.callsign ?: "?"} · ${freqLabel(chosen.station.outputMhz)}",
-                        sub = "%.1f mi · 1200 baud · %s".format(chosen.miles, com.eastmanlabs.hamcompanion.radio.SavedRadios(ctx).currentName), first = true)
+                    else GroupRow("${chosen.callsign ?: "?"} · ${freqLabel(chosen.outputMhz)}",
+                        sub = listOf(gateways.firstOrNull { it.station == chosen }?.let { "%.1f mi".format(it.miles) } ?: "typed in", "1200 baud", com.eastmanlabs.hamcompanion.radio.SavedRadios(ctx).currentName).joinToString(" · "), first = true)
+                    if (!hiram) GroupRow("Type a station", onClick = { typing = true })
                 }
                 Spacer(Modifier.height(8.dp))
                 if (via == "hf") HfSetup(hf?.first, here != null, useBuiltIn, XaraModem.available) { builtIn = it; wlPrefs.hfBuiltIn = it; cableAnswer = null }
                 if (via == "hf" && useBuiltIn) cableAnswer?.let { AlertCard(it) }
-                PrimaryButton(when (via) { "radio" -> "Connect to ${chosen?.station?.callsign ?: "a gateway"}"; "hf" -> "Connect to ${hf?.first?.call ?: "an HF gateway"}"; else -> "Connect · Internet (CMS)" },
-                    enabled = !running && myCall.isNotBlank() && (via != "radio" || chosen?.station?.callsign != null) && (via != "hf" || hf != null),
+                PrimaryButton(when (via) { "radio" -> "Connect to ${chosen?.callsign ?: "a gateway"}"; "hf" -> "Connect to ${hf?.first?.call ?: "an HF gateway"}"; else -> "Connect · Internet (CMS)" },
+                    enabled = !running && myCall.isNotBlank() && (via != "radio" || chosen?.callsign != null) && (via != "hf" || hf != null),
                     onClick = {
                         cableAnswer = null
                         if (via == "hf" && useBuiltIn) {
@@ -285,7 +290,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                             else stopAsking = com.eastmanlabs.hamcompanion.sdr.askForUsb(ctx, radio) { yes ->
                                 if (yes) confirm = ConnectTarget.Hf(g, builtIn = true) else cableAnswer = "Android didn't let the app use the radio's USB cable. Tap Connect and allow it."
                             }
-                        } else confirm = when (via) { "radio" -> ConnectTarget.Gateway(chosen!!.station); "hf" -> ConnectTarget.Hf(hf!!.first); else -> ConnectTarget.Internet }
+                        } else confirm = when (via) { "radio" -> ConnectTarget.Gateway(chosen!!); "hf" -> ConnectTarget.Hf(hf!!.first); else -> ConnectTarget.Internet }
                     })
                 if (outbox.isNotEmpty()) Text("${outbox.size} waiting to send", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp))
                 GroupLabel("More")
@@ -311,16 +316,26 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 } else if (!hiram) GroupLabel("Gateways nearby") { InfoButton("Gateways", "Winlink gateways aren't APRS iGates: you connect directly on the gateway's " +
                     "own packet frequency (on 2 m usually 145.010–145.090), simplex, no tone. Nearest first. Heard means it's on the air near you.\n\n" +
                     "Possible gateways mention Winlink, RMS or WL2K in their APRS comment but aren't in the official list: check the comment for a frequency.") }
+                if (!hiram && via != "hf" && typed.isNotEmpty()) {
+                    Group { typed.forEachIndexed { i, s ->
+                        GroupRow(s.callsign ?: "?", sub = "${freqLabel(s.outputMhz)} · typed in", first = i == 0,
+                            leading = { Icon(Icons.Filled.Check, null, tint = if (s == chosen && via == "radio") HamColors.Accent else androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.size(18.dp)) },
+                            onClick = { use(s) },
+                            trailing = { MoreMenu(listOf("Use this gateway" to { use(s) }, "Add to radio channels" to { onAddToRadio(s) },
+                                "Remove" to { typed = typed - s; wlPrefs.typed = typed })) })
+                    } }
+                    Spacer(Modifier.height(8.dp))
+                }
                 if (!hiram && via != "hf") Group {
                     if (gateways.isEmpty() && possible.isEmpty()) GroupRow(if (here == null) "Open the Map tab once to get your location" else "None within about 100 mi", first = true)
                     gateways.forEachIndexed { i, g ->
                         GroupRow(g.station.callsign ?: "?",
                             sub = listOfNotNull(freqLabel(g.station.outputMhz), "%.1f mi".format(g.miles), "heard".takeIf { g.heardOnAprs }, g.station.city).joinToString(" · "),
                             first = i == 0,
-                            leading = { Icon(Icons.Filled.Check, null, tint = if (g == chosen && via == "radio") HamColors.Accent else androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.size(18.dp)) },
-                            onClick = { chosenId = g.station.id; pickedVia = "radio"; wlPrefs.connectVia = "radio" },
+                            leading = { Icon(Icons.Filled.Check, null, tint = if (g.station == chosen && via == "radio") HamColors.Accent else androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.size(18.dp)) },
+                            onClick = { use(g.station) },
                             trailing = { MoreMenu(listOf(
-                                "Use this gateway" to { chosenId = g.station.id; pickedVia = "radio"; wlPrefs.connectVia = "radio" },
+                                "Use this gateway" to { use(g.station) },
                                 "Add to radio channels" to { onAddToRadio(g.station) },
                                 "Show on map" to { onShowOnMap(g.station) })) })
                     }
@@ -333,6 +348,14 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
         }
     }
 
+    if (typing) GatewayDialog(find = { q -> queries.search(q, setOf(StationKind.WinlinkGateway), here?.first ?: 0.0, here?.second ?: 0.0, 20).stations.filter { it.callsign.orEmpty().startsWith(q, ignoreCase = true) } },
+        onDismiss = { typing = false }) { s ->
+        typing = false
+        // Already in the list nearby: no second row for it.
+        val near = gateways.firstOrNull { it.station.callsign == s.callsign && kotlin.math.abs(it.station.outputMhz - s.outputMhz) < 0.0005 }?.station
+        if (near == null) { typed = (listOf(s) + typed.filter { it.id != s.id }).take(10); wlPrefs.typed = typed }
+        use(near ?: s)
+    }
     leaving?.let { then ->
         AlertDialog(
             onDismissRequest = { leaving = null },
