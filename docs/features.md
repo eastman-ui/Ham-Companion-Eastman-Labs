@@ -40,7 +40,8 @@ the others under **Also at this spot**: tap one to switch to it.
   directory has them (many entries don't). **Repeater modes** in the filters shows only the ones your radio can use. DMR has its own station type.
 - **DMR repeaters:** shows the color code and talkgroups. **Check status and talkgroups** asks [BrandMeister](https://brandmeister.network/) whether the repeater is
   linked now and which talkgroups are always on. Refreshing station data also adds BrandMeister repeaters the main list is missing.
-- **Search:** by callsign, town or frequency. The count and arrows in the search box step through the matches.
+- **Search:** by callsign, town or frequency. The count and arrows in the search box step through the matches, and the ✕ in it clears the search. Fold the box away with the ⌃ arrow: a small card keeps the arrows in reach.
+- **Stations close together:** icons that would cover each other are moved a little apart, so each can be seen and tapped. Distances still use the true place.
 - **Nearby:** pull up the bottom sheet for a list, closest first.
 - **Weather radar:** animated US radar from Iowa State University. Needs internet.
 - **Aircraft:** planes in the air from [adsb.lol](https://www.adsb.lol/), within about 290 miles of the middle of the map. Tap one for its altitude,
@@ -146,7 +147,7 @@ Save the [topo map](#map) for the area too, so you can see where you are.
   <img src="images/aprs.jpg" width="230" alt="Stations heard on APRS, with buttons for a message, weather and a beacon">
   <img src="images/weather.jpg" width="230" alt="Asking for a forecast by APRS">
   <img src="images/airport-report.jpg" width="230" alt="The newest weather report from Denver International in plain words">
-  <img src="images/aprs-send.jpg" width="230" alt="Sending an APRS message, with quick fills">
+  <img src="images/aprs-send.jpg" width="230" alt="Sending waiting Winlink email by APRS, with buttons for the Winlink commands">
   <img src="images/aprs-settings.jpg" width="230" alt="APRS settings: callsign, SSID and listening area">
 </p>
 
@@ -157,7 +158,10 @@ Save the [topo map](#map) for the area too, so you can see where you are.
 - **Airport weather:** tap **Weather**, then **Airport report**, then pick one of the nearest or type a code, such as KLAX or EGLL. You get the airport's newest report (METAR) in plain
   words, over the internet. It works worldwide, needs no callsign and transmits nothing. An airport on the map has a **Weather** button too. A METAR
   that arrives as an APRS message, such as from MPAD, is also spelled out. **View original** shows it as sent. Not for flight planning.
-- **Quick fills** for texting a phone and for Winlink by APRS.
+- **One page for everything you send:** pick **Message**, **Text** (to a phone), **Winlink** or **Position** at the top.
+- **Winlink email by APRS:** email in your Winlink outbox, or still being written, shows under **Winlink**. Tap **Send**, check what goes out, and the
+  app sends it line by line, waiting for Winlink to confirm each one. If Winlink asks for a login, the app asks you first. It needs Radio or Internet
+  listening on, and can't carry attachments or long email. Not yet tried with the real Winlink server.
 - **SSID:** give each phone or radio its own number in **Settings → APRS**.
 
 **With an RTL-SDR receiver:** tap **SDR** to hear APRS on 144.390 MHz without tying up a radio. The button shows when a receiver is

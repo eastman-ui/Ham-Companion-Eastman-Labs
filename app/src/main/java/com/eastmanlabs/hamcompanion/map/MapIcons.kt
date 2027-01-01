@@ -160,12 +160,3 @@ fun <T> onePerAirport(items: List<T>, station: (T) -> Station): List<T> {
     val seen = HashSet<String?>()
     return items.mapNotNull { val s = station(it); if (s.kind != StationKind.Airport) it else if (seen.add(s.callsign)) best[s.callsign] else null }
 }
-
-/** How far right and up a station's icon is drawn from its true place when it would cover the "you are here" dot. */
-internal const val ASIDE_DP = 22f
-private const val BESIDE_ME_MILES = 0.1
-
-/** Ids of the stations at your own location. Only their icons move; the saved places, and distances from them, stay true. */
-internal fun besideMe(stations: List<Station>, me: Pair<Double, Double>?): Set<String> =
-    if (me == null) emptySet()
-    else stations.filter { com.eastmanlabs.hamcompanion.geo.distanceMiles(me.first, me.second, it.lat, it.lon) < BESIDE_ME_MILES }.map { it.id }.toSet()
