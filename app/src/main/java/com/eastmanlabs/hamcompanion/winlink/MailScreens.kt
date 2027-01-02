@@ -111,7 +111,7 @@ fun ReadMail(m: WlMail, here: Pair<Double, Double>? = null, onBack: () -> Unit, 
         if (reply == null || original) Text(if (m.from == "SERVICE" || "saildocs.com" in m.from) withoutFooter(m.body) else m.body, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         val files = remember(m.mid, m.folder) { attachmentsOf(m) }
         files.forEach { f ->
-            val picture = if (isImage(f.name)) remember(f) { android.graphics.BitmapFactory.decodeByteArray(f.data, 0, f.data.size) } else null
+            val picture = if (isImage(f.name)) remember(f) { openPicture(f.data, (reply as? WeatherPicture)?.turn ?: 0) } else null
             if (picture != null) MarkedPicture(picture, f.name, reply as? WeatherPicture, here)
             if (reply == null || original || picture == null) Text("Attachment · ${f.name} · ${f.data.size / 1024} KB", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             TextButton(onClick = { pendingFile = f.data; saveFile.launch(f.name) }) { Text("Save attachment") }

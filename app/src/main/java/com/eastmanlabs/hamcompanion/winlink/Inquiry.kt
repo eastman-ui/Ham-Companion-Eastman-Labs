@@ -6,7 +6,7 @@ import com.eastmanlabs.hamcompanion.winlink.core.WlMessage
 fun attachmentsOf(m: WlMail): List<WlMessage.Attachment> =
     m.raw?.let { runCatching { WlMessage.parse(it).files.toList() }.getOrNull() }.orEmpty()
 
-fun isImage(name: String) = name.substringAfterLast('.').lowercase() in setOf("jpg", "jpeg", "gif", "png")
+fun isImage(name: String) = name.substringAfterLast('.').lowercase() in setOf("jpg", "jpeg", "gif", "png", "tif", "tiff")
 
 /** Winlink's TEST service returns the message to the sender for a round-trip check. */
 fun echoTestRequest(from: String, at: Long = System.currentTimeMillis()): WlMail =

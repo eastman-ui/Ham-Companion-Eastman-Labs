@@ -46,8 +46,8 @@ class SpotForecast(override val place: String, val rows: List<SpotRow>) : Weathe
     val days: List<Pair<LocalDate, List<SpotRow>>> = rows.groupBy { it.at.toLocalDate() }.toList()
 }
 
-/** A picture. [spot] gives where a place is on it, as parts of its width and height, or null when it isn't on it. [located]: the app knows what part of the earth it shows. */
-class WeatherPicture(override val title: String, override val place: String, private val width: Int, private val height: Int, private val located: Boolean = true, private val where: (Double, Double) -> Pair<Double, Double>?) : WeatherReply {
+/** A picture, upright after [turn] quarter turns to the right. [spot] gives where a place is on it, as parts of its width and height, or null when it isn't on it. [located]: the app knows what part of the earth it shows. */
+class WeatherPicture(override val title: String, override val place: String, private val width: Int, private val height: Int, private val located: Boolean = true, val turn: Int = 0, private val where: (Double, Double) -> Pair<Double, Double>?) : WeatherReply {
     /** False for a picture of another shape than expected: places would be marked wrong. */
     fun known(imageWidth: Int, imageHeight: Int) = located && imageHeight > 0 && Math.abs(imageWidth.toDouble() / imageHeight - width.toDouble() / height) < 0.02
     fun spot(lat: Double, lon: Double): Pair<Double, Double>? = where(lat, lon)
@@ -125,20 +125,20 @@ internal fun radarSite(subject: String): RadarSite? = RADAR_URL.find(subject)?.g
 private fun weatherPicture(subject: String): WeatherPicture? {
     radarSite(subject)?.let { s -> return WeatherPicture("Radar", s.name, 600, 550) { lat, lon -> radarSpot(s, lat, lon) } }
     if (RADAR_URL.find(subject)?.groupValues?.get(1) == "CONUS") return WeatherPicture("US radar", "The whole country", 600, 392, where = ::usRadarSpot)
+    moreWeatherPicture(subject)?.let { return it }
     GOES_URL.find(subject)?.destructured?.let { (satellite, sector, w, h) ->
         val name = if (sector == "CONUS") "US satellite picture" to "The whole country" else "Satellite picture" to (SECTORS[satellite to sector]?.name ?: SECTORS["GOES16" to sector]?.name ?: "")
         return WeatherPicture(name.first, name.second, w.toInt(), h.toInt()) { lat, lon -> satelliteSpot(satellite, sector, lat, lon) }
     }
     if ("/fax/PYAA20." in subject) return WeatherPicture("Surface chart", "Fronts, highs and lows", 896, 796, where = ::chartSpot)
-    if ("accuweather.com" in subject) return WeatherPicture("US radar", "The whole country", 400, 334, located = false) { _, _ -> null }
     return null
 }
 
 // Where a place is on each kind of picture. Measured on received pictures against towns, state lines and coasts.
 
-private fun mercator(lat: Double) = Math.toDegrees(ln(tan(PI / 4 + Math.toRadians(lat.coerceIn(-80.0, 80.0)) / 2)))
+internal fun mercator(lat: Double) = Math.toDegrees(ln(tan(PI / 4 + Math.toRadians(lat.coerceIn(-80.0, 80.0)) / 2)))
 /** Inside the map part of the picture, which the titles and the color key don't cover. */
-private fun inside(x: Double, y: Double, xs: ClosedRange<Double>, ys: ClosedRange<Double>, w: Double, h: Double) = if (x in xs && y in ys) x / w to y / h else null
+internal fun inside(x: Double, y: Double, xs: ClosedRange<Double>, ys: ClosedRange<Double>, w: Double, h: Double) = if (x in xs && y in ys) x / w to y / h else null
 
 /** Centered on the radar, the same number of degrees across everywhere. Right to about 2 miles. */
 internal fun radarSpot(s: RadarSite, lat: Double, lon: Double): Pair<Double, Double>? =
@@ -168,7 +168,7 @@ internal fun satelliteSpot(satellite: String, sector: String, lat: Double, lon: 
 }
 
 /** The direction a GOES satellite above [above] looks in to see a place, in radians (GOES-R product guide, fixed grid). Null behind the horizon. */
-private fun scanAngle(lat: Double, lon: Double, above: Double): Pair<Double, Double>? {
+internal fun scanAngle(lat: Double, lon: Double, above: Double): Pair<Double, Double>? {
     val h = 42_164_160.0; val a = 6_378_137.0; val b = 6_356_752.31414
     val p = atan(b * b / (a * a) * tan(Math.toRadians(lat))); val d = Math.toRadians(lon - above)
     val r = b / sqrt(1 - (1 - b * b / (a * a)) * cos(p) * cos(p))

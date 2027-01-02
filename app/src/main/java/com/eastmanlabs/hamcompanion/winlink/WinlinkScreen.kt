@@ -46,6 +46,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,8 +127,8 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     val possible = remember(here, heard, gateways) {
         here?.let { (lat, lon) -> possibleGateways(heard, gateways.map { it.station.callsign.orEmpty().uppercase().substringBefore('-') }.toSet(), lat, lon) }.orEmpty()
     }
-    var page by remember { mutableStateOf(Page.Home) }
-    var box by remember { mutableStateOf(0) }
+    var page by rememberSaveable { mutableStateOf(Page.Home) }
+    var box by rememberSaveable { mutableStateOf(0) }
     var pickedVia by remember { mutableStateOf(wlPrefs.connectVia) }
     val hiram = com.eastmanlabs.hamcompanion.radio.ferrite.rememberHiramSelected() // no packet on Hiram: internet only, the saved choice is kept
     val via = if (hiram && pickedVia == "radio") "internet" else pickedVia
@@ -143,13 +144,15 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     var stopAsking by remember { mutableStateOf({}) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { stopAsking() } }
     var chosenId by remember { mutableStateOf(wlPrefs.gateway) }
-    var reading by remember { mutableStateOf<WlMail?>(null) }
+    // Folder and ID, so the same message is still open after the phone is turned. One that just left the outbox is in Sent.
+    var readingKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val reading = readingKey?.let { k -> val all = inbox + outbox + sent; all.find { "${it.folder}/${it.mid}" == k } ?: all.find { it.mid == k.substringAfter('/') } }
     val compose by OpenDraft.current
     var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
     /** Does [then], which closes the message being written; asks first if that would lose something. */
     fun leave(then: () -> Unit) { if (OpenDraft.changed) leaving = then else { OpenDraft.close(); then() } }
     val quick by com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.collectAsState()
-    LaunchedEffect(quick) { quick?.let { call -> com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.value = null; leave { OpenDraft.open(Compose(to = com.eastmanlabs.hamcompanion.ui.winlinkAddress(call))); reading = null } } }
+    LaunchedEffect(quick) { quick?.let { call -> com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.value = null; leave { OpenDraft.open(Compose(to = com.eastmanlabs.hamcompanion.ui.winlinkAddress(call))); readingKey = null } } }
     var confirm by remember { mutableStateOf<ConnectTarget?>(null) }
     var deleting by remember { mutableStateOf<WlMail?>(null) }
     var checkInbox by remember { mutableStateOf(false) }
@@ -166,10 +169,10 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     val picks = gateways.map { it.station } + typed
     val chosen = picks.firstOrNull { it.id == chosenId } ?: picks.firstOrNull()
     fun use(s: Station) { chosenId = s.id; wlPrefs.gateway = s.id; pickedVia = "radio"; wlPrefs.connectVia = "radio" }
-    fun showLog() = leave { page = Page.Log; reading = null }
-    fun home() = leave { page = Page.Home; reading = null }
+    fun showLog() = leave { page = Page.Log; readingKey = null }
+    fun home() = leave { page = Page.Home; readingKey = null }
     androidx.activity.compose.BackHandler(page != Page.Home || compose != null || reading != null) {
-        if (compose == null && reading != null) reading = null else home() // from a message, back to its list
+        if (compose == null && reading != null) readingKey = null else home() // from a message, back to its list
     }
 
     LaunchedEffect(Unit) { migrateDrafts(DraftStore(File(ctx.filesDir, "winlink/drafts.json")), mail, myCall) }
@@ -211,7 +214,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                     TextButton(onClick = ::home) { Text("Done") }
                 else {
                     IconButton(onClick = ::showLog) { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = "Session log", tint = HamColors.Accent) }
-                    IconButton(onClick = { reading = null; OpenDraft.open(Compose()) }) { Icon(Icons.Filled.Edit, contentDescription = "New message", tint = HamColors.Accent) }
+                    IconButton(onClick = { readingKey = null; OpenDraft.open(Compose()) }) { Icon(Icons.Filled.Edit, contentDescription = "New message", tint = HamColors.Accent) }
                 }
             }
             if (myCall.isBlank()) AlertCard(com.eastmanlabs.hamcompanion.aprs.NO_CALLSIGN)
@@ -234,11 +237,11 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                     OpenDraft.close(); box = 1
                 }
             }
-            r != null -> item {
-                ReadMail(r, here, onBack = { reading = null },
-                    onDelete = when { r.folder == "outbox" && !running -> ({ scope.launch { mail.delete(r.mid, "outbox") }; reading = null }); r.folder == "inbox" -> ({ deleting = r }); else -> null },
+            r != null -> item(key = "reading") {
+                ReadMail(r, here, onBack = { readingKey = null },
+                    onDelete = when { r.folder == "outbox" && !running -> ({ scope.launch { mail.delete(r.mid, "outbox") }; readingKey = null }); r.folder == "inbox" -> ({ deleting = r }); else -> null },
                     onAprs = onAprs,
-                ) { reading = null; OpenDraft.open(replyTo(r)) }
+                ) { readingKey = null; OpenDraft.open(replyTo(r)) }
             }
             page == Page.Log -> item { WinlinkLog(log) }
             page == Page.Weather -> item { WeatherPage(here, queries, inbox) { weather = it } }
@@ -246,7 +249,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 val list = lists[box]
                 if (list.isEmpty()) item { Text(emptyText(box), color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp)) }
                 items(list, key = { it.mid }) { m ->
-                    MailRow(m, onOpen = { reading = m; if (!m.read) scope.launch { mail.markRead(m.mid) } },
+                    MailRow(m, onOpen = { readingKey = "${m.folder}/${m.mid}"; if (!m.read) scope.launch { mail.markRead(m.mid) } },
                         onEdit = if (box == 1 && !running) ({ OpenDraft.open(Compose(m.to, m.subject, m.body, m.mid)) }) else null,
                         onDelete = if (box == 1 && !running) ({ scope.launch { mail.delete(m.mid, "outbox") } }) else null)
                 }
@@ -266,7 +269,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                             trailing = if (m.folder == "outbox" && !running) ({ MoreMenu(listOf(
                                 "Edit" to { OpenDraft.open(Compose(m.to, m.subject, m.body, m.mid)) },
                                 "Delete" to { scope.launch { mail.delete(m.mid, "outbox") } })) }) else null,
-                            onClick = { reading = m; if (!m.read) scope.launch { mail.markRead(m.mid) } })
+                            onClick = { readingKey = "${m.folder}/${m.mid}"; if (!m.read) scope.launch { mail.markRead(m.mid) } })
                     }
                     if (list.size > 3) GroupRow("Show all ${list.size}", onClick = { page = Page.List })
                 }
@@ -385,7 +388,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
         onDismissRequest = { deleting = null },
         title = { Text("Delete this message?") },
         text = { Text("It's removed from this phone. Winlink doesn't keep a copy, so you can't get it back.") },
-        confirmButton = { TextButton(onClick = { scope.launch { mail.delete(m.mid, "inbox") }; deleting = null; reading = null }) { Text("Delete") } },
+        confirmButton = { TextButton(onClick = { scope.launch { mail.delete(m.mid, "inbox") }; deleting = null; readingKey = null }) { Text("Delete") } },
         dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
     ) }
     if (echoTest) AlertDialog(
@@ -402,7 +405,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     if (checkInbox) AlertDialog(onDismissRequest = { checkInbox = false }, title = { Text("Check Winlink inbox") },
         text = { Text("Connect to the CMS and receive waiting mail. Outbox messages will stay queued.") },
         confirmButton = { Button(onClick = {
-            checkInbox = false; Winlink.checkInbox(ctx); page = Page.Log; reading = null
+            checkInbox = false; Winlink.checkInbox(ctx); page = Page.Log; readingKey = null
         }) { Text("Check inbox") } },
         dismissButton = { TextButton(onClick = { checkInbox = false }) { Text("Cancel") } })
     confirm?.let { target ->
@@ -427,7 +430,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 Button(enabled = p.canConnect && !running && (target !is ConnectTarget.Gateway || setByHand || tuneDone &&
                     // Only the UV-Pro's own channel may be trusted when the app can't tune it.
                     (tune !is com.eastmanlabs.hamcompanion.radio.TunePlan.Cannot || listen.radioModel == com.eastmanlabs.hamcompanion.radio.RadioModel.UvPro)), onClick = {
-                    val plan = tune.takeUnless { setByHand }; confirm = null; Winlink.connect(ctx, target, plan); page = Page.Log; reading = null
+                    val plan = tune.takeUnless { setByHand }; confirm = null; Winlink.connect(ctx, target, plan); page = Page.Log; readingKey = null
                 }) { Text(if (target == ConnectTarget.Internet) "Connect" else "Key up and connect") }
             },
             dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } })
