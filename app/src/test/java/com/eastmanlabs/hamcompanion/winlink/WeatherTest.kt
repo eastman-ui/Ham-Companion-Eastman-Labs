@@ -6,7 +6,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import com.eastmanlabs.hamcompanion.station.Station
 import com.eastmanlabs.hamcompanion.station.StationKind
 import com.eastmanlabs.hamcompanion.station.StationQueries
@@ -220,6 +223,22 @@ class WeatherTest {
         rule.onNodeWithText("Radar").performClick()
         rule.onNodeWithText("Add 2 requests to outbox").assertIsEnabled().performClick()
         assertEquals(listOf(WeatherKind.Forecast, WeatherKind.Radar), added.map { it.kind })
+    }
+
+    @Test fun listsEveryPictureNearestFirst() {
+        val r = radarChoices(DENVER_LAT, DENVER_LON); assertEquals(136, r.size); assertEquals("US.RAD.CCO", r[0].item.line); assertEquals("Denver radar, 24 mi", r[0].note); assertEquals("US.RAD.GUAM", r.last().item.line)
+        val s = satelliteChoices(DENVER_LAT, DENVER_LON); assertEquals(11, s.size); assertTrue(s[0].near); assertEquals("HISTATE.JPG", s.last { !it.near }.item.line)
+        assertNull(radarChoices(-33.87, 151.21).nearest()); assertNull(satelliteChoices(-33.87, 151.21).nearest())
+    }
+
+    @Test fun anotherRadarAndSatelliteCanBePicked() {
+        var picked = emptyList<WeatherItem>()
+        rule.setContent { WeatherPage(DENVER_LAT to DENVER_LON, queries, emptyList()) { picked = it } }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Radar").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Other radars").performClick(); rule.onNode(hasSetTextAction()).performTextInput("ohio")
+        rule.onNodeWithText("Western Ohio").assertExists(); rule.onNodeWithText("Northeast Ohio").performClick()
+        rule.onNodeWithContentDescription("Other satellite pictures").performClick(); rule.onNodeWithText("Northeast").performClick()
+        rule.waitForIdle(); assertEquals(listOf("US.RAD.NEOH", "NESTATE.JPG"), picked.filter { !it.saildocs }.map { it.line })
     }
 
     @Test fun showsTheForecastAsACardAndTheOriginalOnRequest() {

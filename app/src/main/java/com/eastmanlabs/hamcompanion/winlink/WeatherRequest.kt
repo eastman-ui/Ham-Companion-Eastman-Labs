@@ -39,9 +39,13 @@ fun radarPictures(inbox: List<WlMail> = emptyList()): List<RadarPicture> {
 
 private fun radarItem(p: RadarPicture) = WeatherItem(WeatherKind.Radar, "Radar", p.region, 20_000, p.id) // 13 KB on a dry day, 23 KB in widespread rain
 
-/** Radars close enough to show the place, nearest first. */
-fun radarsNear(lat: Double, lon: Double, pictures: List<RadarPicture> = RADAR_PICTURES): List<WeatherItem> =
-    pictures.map { it to distanceMiles(lat, lon, it.site.lat, it.site.lon) }.filter { it.second < 200 }.sortedBy { it.second }.take(4).map { radarItem(it.first) }
+/** A picture to choose, with a [note] about it. [near]: it shows the place. */
+class PictureChoice(val item: WeatherItem, val note: String, val near: Boolean)
+
+/** Every radar picture, nearest first. */
+fun radarChoices(lat: Double, lon: Double, pictures: List<RadarPicture> = RADAR_PICTURES): List<PictureChoice> =
+    pictures.map { it to distanceMiles(lat, lon, it.site.lat, it.site.lon) }.sortedBy { it.second }
+        .map { (p, miles) -> PictureChoice(radarItem(p), "${p.site.name} radar, ${String.format(Locale.US, "%,d", miles.roundToInt())} mi", miles < 200) }
 
 /** One of the satellite pictures in the catalog and the part of the earth it shows. */
 private class SatellitePicture(val id: String, val sector: String, val west: Boolean, val region: String, val bytes: Int)
@@ -53,11 +57,11 @@ private val SATELLITE = listOf(
     SatellitePicture("GUSTATE.JPG", "smv", false, "Gulf states", 15_000), SatellitePicture("SCSTATE.JPG", "sp", false, "Texas and southern plains", 6_000),
     SatellitePicture("HISTATE.JPG", "hi", true, "Hawaii", 12_000))
 
-/** The satellite picture that has the place nearest its middle, or null when none shows it well. */
-private fun satelliteNear(lat: Double, lon: Double): WeatherItem? = SATELLITE.mapNotNull { p ->
-    val (x, y) = satelliteSpot(if (p.west) "GOES18" else "GOES16", p.sector, lat, lon) ?: return@mapNotNull null
-    p to hypot(x - 0.5, y - 0.5)
-}.filter { it.second < 0.5 }.minByOrNull { it.second }?.first?.let { WeatherItem(WeatherKind.Satellite, "Satellite picture", it.region, it.bytes, it.id) }
+/** Every regional satellite picture. Those that show the place come first, starting with the one that has it nearest the middle. */
+fun satelliteChoices(lat: Double, lon: Double): List<PictureChoice> = SATELLITE.map { p ->
+    val off = satelliteSpot(if (p.west) "GOES18" else "GOES16", p.sector, lat, lon)?.let { (x, y) -> hypot(x - 0.5, y - 0.5) }
+    off to PictureChoice(WeatherItem(WeatherKind.Satellite, "Satellite picture", p.region, p.bytes, p.id), if (off == null) sizeText(p.bytes) else "${sizeText(p.bytes)}, shows this place", off != null && off < 0.5)
+}.sortedBy { it.first ?: 9.0 }.map { it.second }
 
 /** The map pictures of the whole country show this place. */
 private fun inMainland(lat: Double, lon: Double) = lat in 24.0..50.0 && lon in -126.0..-66.0
@@ -68,8 +72,12 @@ fun forecastPoint(lat: Double, lon: Double, airport: Pair<Double, Double>?): Pai
     airport?.takeIf { distanceMiles(lat, lon, it.first, it.second) < 10 } ?: ((lat * 10).roundToInt() / 10.0 to (lon * 10).roundToInt() / 10.0)
 
 /** What can be asked for at a place, the most useful first. [usa]: the US weather service covers it. [at]: where the forecasts are for. */
-fun weatherItems(lat: Double, lon: Double, usa: Boolean, at: Pair<Double, Double> = forecastPoint(lat, lon, null), radar: WeatherItem? = radarsNear(lat, lon).firstOrNull()): List<WeatherItem> = listOfNotNull(
-    if (usa) forecast(at.first, at.second) else null, table(at.first, at.second), radar, satelliteNear(lat, lon))
+fun weatherItems(lat: Double, lon: Double, usa: Boolean, at: Pair<Double, Double> = forecastPoint(lat, lon, null), 
+                 radar: WeatherItem? = radarChoices(lat, lon).nearest(), satellite: WeatherItem? = satelliteChoices(lat, lon).nearest()): List<WeatherItem> = listOfNotNull(
+    if (usa) forecast(at.first, at.second) else null, table(at.first, at.second), radar, satellite)
+
+/** The best picture for the place, or null when none shows it well. */
+fun List<PictureChoice>.nearest(): WeatherItem? = firstOrNull { it.near }?.item
 
 /** Pictures of the whole mainland US, for a place in or near it. */
 fun nationalItems(lat: Double, lon: Double): List<WeatherItem> = if (!inMainland(lat, lon)) emptyList() else listOf(

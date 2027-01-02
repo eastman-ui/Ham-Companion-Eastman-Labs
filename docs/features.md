@@ -190,14 +190,15 @@ Tap **Request weather** on the Winlink page. It starts with where you are:
 - **Radar** and **satellite picture** for your area, plus pictures of the whole US and the surface chart.
 
 <p>
-  <img src="images/winlink-weather-request.jpg" width="230" alt="Request weather page near Denver, with the forecast and radar picked">
+  <img src="images/winlink-weather-request.jpg" width="230" alt="Request weather page near Denver, with the forecast picked">
   <img src="images/winlink-weather-forecast.jpg" width="230" alt="A 7-day forecast received by Winlink, shown day by day">
   <img src="images/winlink-weather-radar.jpg" width="230" alt="A radar picture received by Winlink, with a red dot on Denver">
 </p>
 
 Each one shows how long it takes to receive at 1200 baud. Add what you want to the outbox, connect to send it, then wait a minute or two
 and connect again. Forecasts open as a day-by-day card, and a red dot marks where you are on the pictures. The dot is right to about
-2 miles on a radar picture. Tap **Change** to ask for another town or a grid square.
+2 miles on a radar picture. Tap **Change** to ask for another town or a grid square,
+or the three dots on a row to pick any of the 136 radars or 11 satellite regions.
 
 Forecasts come through [Saildocs](http://www.saildocs.com), a free service with its own [terms](http://www.saildocs.com/terms). It gets
 your callsign and the nearest airport, or your place to about 7 miles. Pictures come from Winlink's catalog. Tried over the internet, not yet over a radio.

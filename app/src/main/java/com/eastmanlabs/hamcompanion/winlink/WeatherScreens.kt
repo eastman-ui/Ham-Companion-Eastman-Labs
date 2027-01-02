@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Air
@@ -22,6 +25,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Radar
@@ -35,6 +39,7 @@ import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,7 +76,6 @@ import com.eastmanlabs.hamcompanion.ui.GroupLabel
 import com.eastmanlabs.hamcompanion.ui.GroupRow
 import com.eastmanlabs.hamcompanion.ui.HamCard
 import com.eastmanlabs.hamcompanion.ui.InfoButton
-import com.eastmanlabs.hamcompanion.ui.MoreMenu
 import com.eastmanlabs.hamcompanion.ui.PrimaryButton
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import com.eastmanlabs.hamcompanion.ui.theme.HamColors
@@ -100,12 +104,15 @@ fun WeatherPage(here: Pair<Double, Double>?, queries: StationQueries, inbox: Lis
             .map { it to distanceMiles(lat, lon, it.lat, it.lon) }.sortedBy { it.second }
         value = near.any { it.second < 60 } to near.firstOrNull()?.takeIf { it.second < 30 }?.first
     }
-    val radars = remember(spot, inbox) { spot?.let { (lat, lon) -> radarsNear(lat, lon, radarPictures(inbox)) }.orEmpty() }
-    var radar by remember(radars) { mutableStateOf(radars.firstOrNull()) }
+    val radars = remember(spot, inbox) { spot?.let { (lat, lon) -> radarChoices(lat, lon, radarPictures(inbox)) }.orEmpty() }
+    val satellites = remember(spot) { spot?.let { (lat, lon) -> satelliteChoices(lat, lon) }.orEmpty() }
+    var radar by remember(spot) { mutableStateOf(radars.nearest()) }
+    var satellite by remember(spot) { mutableStateOf(satellites.nearest()) }
+    var choosing by remember { mutableStateOf<WeatherKind?>(null) }
     val found = airport
     val local = if (spot == null || found == null) emptyList() else weatherItems(spot.first, spot.second, found.first,
         // A picked place gives nothing away, so its forecast is for right there.
-        if (other != null) spot else forecastPoint(spot.first, spot.second, found.second?.let { it.lat to it.lon }), radar)
+        if (other != null) spot else forecastPoint(spot.first, spot.second, found.second?.let { it.lat to it.lon }), radar, satellite)
     val national = if (spot == null || found == null) emptyList() else nationalItems(spot.first, spot.second)
     // By title, so picking another radar or place keeps the choice.
     var chosen by remember { mutableStateOf<Set<String>?>(null) }
@@ -120,7 +127,9 @@ fun WeatherPage(here: Pair<Double, Double>?, queries: StationQueries, inbox: Lis
             leading = { Icon(item.kind.icon, null, tint = if (selected) HamColors.Accent else HamColors.Secondary, modifier = Modifier.size(22.dp)) },
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (item.kind == WeatherKind.Radar && item == radar && radars.size > 1) MoreMenu(radars.map { r -> r.sub to { radar = r; chosen = on + r.title } }, "Other radars")
+                    if (item == radar || item == satellite) IconButton(onClick = { choosing = item.kind }) {
+                        Icon(Icons.Filled.MoreHoriz, if (item == radar) "Other radars" else "Other satellite pictures", tint = HamColors.Secondary)
+                    }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(radioTime(item.bytes), color = HamColors.Text, fontSize = 13.sp)
                         Text(sizeText(item.bytes), color = HamColors.Secondary, fontSize = 11.sp)
@@ -152,6 +161,13 @@ fun WeatherPage(here: Pair<Double, Double>?, queries: StationQueries, inbox: Lis
         }
         Spacer(Modifier.height(12.dp))
     }
+    choosing?.let { kind ->
+        val radarList = kind == WeatherKind.Radar
+        PictureDialog(if (radarList) "Radar" else "Satellite picture", if (radarList) radars else satellites, if (radarList) radar else satellite, search = radarList, onDismiss = { choosing = null }) {
+            if (radarList) radar = it else satellite = it
+            chosen = on + it.title; choosing = null
+        }
+    }
     if (asking) PlaceDialog(queries, here, onDismiss = { asking = false }, onHere = { other = null; asking = false }) { name, at -> other = name to at; asking = false }
 }
 
@@ -161,6 +177,23 @@ fun WeatherFooter(picked: List<WeatherItem>, canAdd: Boolean, onAdd: () -> Unit)
     Text(if (picked.isEmpty()) "Pick at least one" else "About ${radioTime(picked.sumOf { it.bytes })} by radio. Nothing is sent until you connect.",
         color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
     PrimaryButton(if (picked.size > 1) "Add ${picked.size} requests to outbox" else "Add to outbox", onAdd, enabled = canAdd && picked.isNotEmpty())
+}
+
+/** Lists every picture of one kind. [search] adds a box to narrow a long list by region or city. */
+@Composable
+private fun PictureDialog(title: String, all: List<PictureChoice>, current: WeatherItem?, search: Boolean, onDismiss: () -> Unit, onUse: (WeatherItem) -> Unit) {
+    var typed by remember { mutableStateOf("") }
+    val shown = all.filter { c -> typed.isBlank() || "${c.item.sub} ${c.note}".contains(typed.trim(), ignoreCase = true) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) },
+        text = { Column {
+            if (search) OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().padding(bottom = 8.dp), label = { Text("State or city") }, singleLine = true)
+            if (shown.isEmpty()) Text("No radar with that name.", color = HamColors.Secondary, fontSize = 12.sp)
+            LazyColumn(Modifier.heightIn(max = 420.dp)) { itemsIndexed(shown, key = { _, c -> c.item.line }) { i, c ->
+                GroupRow(c.item.sub, sub = c.note, first = i == 0, onClick = { onUse(c.item) },
+                    trailing = { if (c.item.line == current?.line) Icon(Icons.Filled.CheckCircle, "Selected", tint = HamColors.Accent, modifier = Modifier.size(22.dp)) })
+            } }
+        } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 /** Asks for a town or grid square. Looks towns up in the saved stations, so it works offline. */
