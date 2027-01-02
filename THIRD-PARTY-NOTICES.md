@@ -108,7 +108,7 @@ isn't connected with either app.
   [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry), MIT License: [RadioFoundry-MIT.txt](docs/third-party/RadioFoundry-MIT.txt).
 - The questions [WaveX](https://github.com/uv32-wavex/wavex-dm32) answers over the cable were worked out from its published source, GPL-3.0.
   The app has its own code and includes none of WaveX's.
-- The setup of FTDI cables follows usb-serial-for-android, credited above.
+- The setup of FTDI and Silicon Labs CP210x cables follows usb-serial-for-android, credited above.
 
 ### Hiking routes
 The app includes [BRouter](https://github.com/abrensch/brouter), which finds hiking routes on the phone, with its hiking profile, unchanged.

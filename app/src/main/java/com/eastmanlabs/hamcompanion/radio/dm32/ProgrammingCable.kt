@@ -17,7 +17,9 @@ private val FTDI_CHIPS = setOf(0x6001, 0x6010, 0x6011, 0x6014, 0x6015)
 
 /** The programming cable plugged into this phone, if its chip is one the app knows. */
 fun pluggedCable(ctx: Context): UsbDevice? = pluggedCh340(ctx)
-    ?: ctx.getSystemService(UsbManager::class.java)?.deviceList?.values?.firstOrNull { it.vendorId == FTDI && it.productId in FTDI_CHIPS }
+    ?: ctx.getSystemService(UsbManager::class.java)?.deviceList?.values?.firstOrNull(::isFtdi)
+
+internal fun isFtdi(d: UsbDevice) = d.vendorId == FTDI && d.productId in FTDI_CHIPS
 
 /** What to tell someone when [pluggedCable] finds nothing. */
 fun noCable(ctx: Context): String {
@@ -29,22 +31,28 @@ fun noCable(ctx: Context): String {
 /** Opens the cable the way the DM-32UV needs it: RTS on, DTR off. */
 fun openCable(ctx: Context): RadioCable {
     val device = pluggedCable(ctx) ?: throw IOException(noCable(ctx))
-    if (device.vendorId != FTDI) return Ch340Cable(ctx, device, dtr = false, rts = true)
+    return if (isFtdi(device)) openFtdi(ctx, device, 115_200, rts = true) else Ch340Cable(ctx, device, dtr = false, rts = true)
+}
+
+/** Opens an FTDI chip with DTR off. */
+internal fun openFtdi(ctx: Context, device: UsbDevice, speed: Int, rts: Boolean): RadioCable {
     val face = device.getInterface(0)
     val packet = face.getEndpoint(0).maxPacketSize
     return UsbSerialCable(ctx, device, face, { line ->
         val version = line.rawDescriptors?.getOrNull(13)?.toInt() ?: 0
-        setUpFtdi(withPort = version in 7..9 || device.interfaceCount > 1, line::send)
+        setUpFtdi(withPort = version in 7..9 || device.interfaceCount > 1, speed, rts, line::send)
     }) { b, n -> dropStatus(b, n, packet) }
 }
 
-/** Sets an FTDI chip to 115200 8N1 with RTS on and DTR off. [withPort]: chips that want the port number with the speed. [out] sends a request, value and index. */
-internal fun setUpFtdi(withPort: Boolean, out: (Int, Int, Int) -> Boolean) {
+/** Sets an FTDI chip to [speed] 8N1 with DTR off. [withPort]: chips that want the port number with the speed. [out] sends a request, value and index. */
+internal fun setUpFtdi(withPort: Boolean, speed: Int = 115_200, rts: Boolean = true, out: (Int, Int, Int) -> Boolean) {
+    val eighths = (24_000_000 + speed / 2) / speed // of the divisor that makes the speed from 3 MHz
+    val part = when (eighths % 8) { 0 -> 0; 1 -> 3; 2 -> 2; 4 -> 1; else -> error("no exact divisor for $speed") }
     listOf(
         Triple(0, 0, 1),                          // reset
-        Triple(1, 0x0302, 1),                     // RTS on, DTR off
+        Triple(1, if (rts) 0x0302 else 0x0300, 1), // DTR off
         Triple(2, 0, 1),                          // no flow control
-        Triple(3, 26, if (withPort) 1 else 0),    // 3 MHz / 26 = 115385
+        Triple(3, eighths / 8 or (part shl 14), if (withPort) 1 else 0),
         Triple(4, 8, 1),                          // 8N1
         Triple(9, 4, 1),                          // hand over what it has every 4 ms, not 16
     ).forEach { (r, v, i) -> if (!out(r, v, i)) throw IOException("the cable didn't answer. Unplug it, plug it back in and try again") }

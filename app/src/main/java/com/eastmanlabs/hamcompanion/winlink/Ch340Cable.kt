@@ -20,21 +20,26 @@ private const val GONE = "the USB cable came unplugged"
 
 /** The (tr)uSDX's USB serial chip, if one is plugged in. Other radios and gadgets use the same chip. */
 fun pluggedCh340(ctx: Context): UsbDevice? =
-    ctx.getSystemService(UsbManager::class.java)?.deviceList?.values?.firstOrNull { it.vendorId == 0x1a86 && (it.productId == 0x7523 || it.productId == 0x5523) }
+    ctx.getSystemService(UsbManager::class.java)?.deviceList?.values?.firstOrNull(::isCh340)
 
-/** Sets a CH340 to 115200 8N1, with [dtr] and [rts] on or off. [out] sends a request, value and index; [ask] reads two bytes. Each is false when refused. */
-internal fun setUpCh340(dtr: Boolean, rts: Boolean, out: (Int, Int, Int) -> Boolean, ask: (Int, Int) -> Boolean) {
+internal fun isCh340(d: UsbDevice) = d.vendorId == 0x1a86 && (d.productId == 0x7523 || d.productId == 0x5523)
+
+/** Sets a CH340 to [speed] 8N1, with [dtr] and [rts] on or off. [out] sends a request, value and index; [ask] reads two bytes. Each is false when refused. */
+internal fun setUpCh340(dtr: Boolean, rts: Boolean, out: (Int, Int, Int) -> Boolean, ask: (Int, Int) -> Boolean, speed: Int = 115_200) {
     fun need(ok: Boolean) { if (!ok) throw IOException("the radio's USB port didn't answer. Unplug it, plug it back in and try again") }
-    fun speed() { need(out(0x9a, 0x1312, 0xcc83)); need(out(0x9a, 0x0f2c, 0x08)) }
-    need(ask(0x5f, 0)); need(out(0xa1, 0, 0)); speed()
+    var factor = 1_532_620_800 / speed; var divisor = 3
+    while (factor > 0xfff0 && divisor > 0) { factor = factor shr 3; divisor-- }
+    factor = 0x10000 - factor
+    fun setSpeed() { need(out(0x9a, 0x1312, (factor and 0xff00) or 0x80 or divisor)); need(out(0x9a, 0x0f2c, factor and 0xff)) }
+    need(ask(0x5f, 0)); need(out(0xa1, 0, 0)); setSpeed()
     need(ask(0x95, 0x2518)); need(out(0x9a, 0x2518, 0xc3)); need(ask(0x95, 0x0706))
-    need(out(0xa1, 0x501f, 0xd90a)); speed()
+    need(out(0xa1, 0x501f, 0xd90a)); setSpeed()
     need(out(0xa4, ((if (dtr) 0x20 else 0) or (if (rts) 0x40 else 0)).inv() and 0xffff, 0)); need(ask(0x95, 0x0706))
 }
 
 /** A CH340 cable or radio. The (tr)uSDX wants DTR on and RTS off. */
-class Ch340Cable(ctx: Context, device: UsbDevice, dtr: Boolean = true, rts: Boolean = false) : UsbSerialCable(ctx, device, device.getInterface(device.interfaceCount - 1), { line ->
-    setUpCh340(dtr, rts, line::send) { r, v -> line.controlTransfer(0xc0, r, v, 0, ByteArray(2), 2, 1_000) == 2 }
+class Ch340Cable(ctx: Context, device: UsbDevice, dtr: Boolean = true, rts: Boolean = false, speed: Int = 115_200) : UsbSerialCable(ctx, device, device.getInterface(device.interfaceCount - 1), { line ->
+    setUpCh340(dtr, rts, line::send, { r, v -> line.controlTransfer(0xc0, r, v, 0, ByteArray(2), 2, 1_000) == 2 }, speed)
 })
 
 /** A setup request with no data. False when the chip refused it. */

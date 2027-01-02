@@ -462,13 +462,14 @@ internal fun HfSetup(gateway: HfGateway?, located: Boolean, builtIn: Boolean, ca
     }
     Group {
         GroupRow(gateway?.let { "${it.call} · ${it.dialMhz} MHz" } ?: if (located) "No gateways listed on this band" else "Open the Map tab once to get your location",
-            sub = gateway?.let { if (builtIn) "The app sets this on the radio, upper sideband (USB)" else "Set this on the radio yourself, upper sideband (USB)" }, first = true)
+            sub = gateway?.let { if (builtIn) "The app sets this on the radio, upper sideband (USB)" else "Set the radio to this, upper sideband (USB)" }, first = true)
         if (builtIn) GroupRow(if (plugged) "Radio plugged in" else "No (tr)uSDX plugged in",
             sub = if (plugged) "Its frequency is checked before anything is sent" else "Use a USB data cable, and turn the radio on")
         else GroupRow(if (xara != null) "Open the XARA modem" else "Get the XARA modem",
             sub = if (xara != null) "Pick your radio there and press Start, then come back" else "A separate free app that runs the radio. It isn't installed",
             onClick = { runCatching { ctx.startActivity(xara ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(XARA_URL))) } })
     }
+    if (!builtIn) HfRigControl(gateway)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Experimental: not tried with a real radio yet", color = HamColors.Amber, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
         InfoButton("Winlink with a (tr)uSDX", if (builtIn) "1. Connect an antenna made for the band.\n\n" +
@@ -481,9 +482,52 @@ internal fun HfSetup(gateway: HfGateway?, located: Boolean, builtIn: Boolean, ca
         else "1. Install XARA. It's a modem compatible with VARA HF.\n\n" +
             "2. Plug the (tr)uSDX into the phone with a USB data cable.\n\n" +
             "3. In XARA, enter your callsign, set Connection to (tr)uSDX and an HF mode, then press Start.\n\n" +
-            "4. Set the radio to the gateway's frequency, in upper sideband (USB).\n\n" +
+            "4. Set the radio to the gateway's frequency, in upper sideband (USB). The app can do this for an FT-891 or a G90.\n\n" +
             "5. Come back here and connect.\n\n" +
             "Other radios work too, through a USB sound card such as a Digirig. In the US, sending data on these bands takes a General license or higher.")
+    }
+}
+
+/** Reads and sets an HF radio's frequency over its own cable. It never makes the radio transmit. */
+@Composable
+internal fun HfRigControl(gateway: HfGateway?, plugged: (android.content.Context, HfRig) -> android.hardware.usb.UsbDevice? = ::pluggedRig) {
+    val ctx = LocalContext.current
+    val prefs = remember { WinlinkPrefs(ctx) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var rig by remember { mutableStateOf(prefs.hfRig) }
+    var busy by remember { mutableStateOf(false) }
+    var heard by remember { mutableStateOf<String?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var stopAsking by remember { mutableStateOf({}) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { stopAsking() } }
+    fun run(r: HfRig, work: ((Int) -> RadioCable) -> RigState) {
+        problem = null; stopAsking()
+        val device = plugged(ctx, r) ?: run { heard = null; problem = "No ${r.label} found. Turn it on and plug its control cable into the phone."; return }
+        stopAsking = com.eastmanlabs.hamcompanion.sdr.askForUsb(ctx, device) { yes ->
+            if (!yes) problem = "Android didn't let the app use the radio's USB cable. Try again and allow it."
+            else if (!busy) {
+                busy = true; heard = null
+                scope.launch {
+                    try { heard = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { work { speed -> openRigCable(ctx, device, speed) } }.text }
+                    catch (e: java.io.IOException) { problem = e.message?.replaceFirstChar(Char::uppercase) }
+                    finally { busy = false }
+                }
+            }
+        }
+    }
+    GroupLabel("Set the frequency") { InfoButton("Radio control", "The app reads the radio's frequency and sets the gateway's, in upper sideband, over the radio's control cable. It never makes the radio transmit.\n\n" +
+        "FT-891: plug the radio's own USB port into the phone. Set menu 05-08 CAT RTS to DISABLE. The app finds the speed in 05-06 by itself, and sets the mode to DATA-USB.\n\n" +
+        "G90: use its USB control cable, or an interface such as a Digirig, in the COM socket. Turn split off. The app sets USB.\n\n" +
+        "Set the frequency before you press Start in XARA, since only one app can use the cable at a time.") }
+    Segmented(listOf("By hand") + HfRig.entries.map { it.label }, rig?.let { it.ordinal + 1 } ?: 0,
+        { rig = HfRig.entries.getOrNull(it - 1); prefs.hfRig = rig; heard = null; problem = null }, enabled = !busy)
+    Spacer(Modifier.height(8.dp))
+    rig?.let { r ->
+        Group {
+            GroupRow("Read the ${r.label}", sub = if (busy) "Asking the radio…" else heard ?: "Shows its frequency and mode", first = true, onClick = { if (!busy) run(r) { readRig(r, it) } })
+            gateway?.let { g -> GroupRow("Set it to ${g.dialMhz} MHz", sub = "${g.call} · changes the radio's frequency and mode", onClick = { if (!busy) run(r) { tuneRig(r, g.dialHz, it) } }) }
+        }
+        problem?.let { AlertCard(it) }
     }
 }
 

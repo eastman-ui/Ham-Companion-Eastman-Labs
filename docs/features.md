@@ -231,6 +231,16 @@ Install XARA from its [releases page](https://github.com/NR5P/xara/releases) (th
 enter your callsign and pick your radio and an HF mode there, and press **Start**. Set the radio's frequency yourself, in upper
 sideband (USB), then connect from Ham Companion.
 
+**Yaesu FT-891 and Xiegu G90:** under **XARA app**, the app can read the radio's frequency and set the gateway's for you. It hasn't
+been tried with real radios yet. It never makes the radio transmit, and it can't carry these radios' sound: that takes a USB
+sound interface and XARA.
+
+- **FT-891:** plug the radio's own USB port into the phone and set menu **05-08 CAT RTS** to **DISABLE**. The app finds the speed
+  by itself, turns split off and sets the mode to DATA-USB.
+- **G90:** use its USB control cable, or an interface such as a Digirig, in the COM socket. Turn split off yourself.
+
+Set the frequency before you press **Start** in XARA, since only one app can use the cable at a time.
+
 In the US, sending data on these bands takes a General license or higher. Mail on HF is slow, so keep messages short.
 
 ## Packet terminal

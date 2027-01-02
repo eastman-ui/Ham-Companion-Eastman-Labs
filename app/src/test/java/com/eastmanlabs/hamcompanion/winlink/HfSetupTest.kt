@@ -27,9 +27,20 @@ class HfSetupTest {
         compose.onNodeWithText("XARA app").performClick()
         assertFalse(builtIn)
         compose.onNodeWithText("Get the XARA modem").assertIsDisplayed()
-        compose.onNodeWithText("Set this on the radio yourself, upper sideband (USB)").assertIsDisplayed()
+        compose.onNodeWithText("Set the radio to this, upper sideband (USB)").assertIsDisplayed()
         compose.onNodeWithText("Built-in modem").performClick()
         assertTrue(builtIn)
+    }
+
+    @Test fun anHfRadioCanBeChosenAndAMissingOneIsReported() {
+        compose.setContent { androidx.compose.foundation.layout.Column { HfRigControl(gateway) { _, _ -> null } } }
+        compose.onNodeWithText("Read the FT-891").assertDoesNotExist()
+        compose.onNodeWithText("FT-891").performClick()
+        compose.onNodeWithText("Set it to ${gateway.dialMhz} MHz").assertIsDisplayed()
+        compose.onNodeWithText("Read the FT-891").performClick()
+        compose.onNodeWithText("No FT-891 found. Turn it on and plug its control cable into the phone.").assertIsDisplayed()
+        compose.onNodeWithText("By hand").performClick()
+        compose.onNodeWithText("Read the FT-891").assertDoesNotExist()
     }
 
     @Test fun offersNoChoiceWithoutTheBuiltInModem() {
