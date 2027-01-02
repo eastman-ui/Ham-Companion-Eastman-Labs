@@ -183,6 +183,8 @@ Sending by internet needs an APRS-IS passcode for your callsign. You enter it on
 Inbox, outbox and sent mail, with secure login. Connect by internet, or by radio through a 1200-baud gateway. The gateway
 list is sorted closest first. To use one that isn't listed, tap **Radio**, then **Type a station**, and enter its callsign and frequency. The app remembers it. You need a Winlink account and your password, saved in **Settings → Winlink**.
 
+An orange dot marks mail you haven't opened. To delete several messages, tap **Show all**, then **Select**, or press and hold any message.
+
 ### Weather by Winlink
 
 Tap **Request weather** on the Winlink page. It starts with where you are:

@@ -171,8 +171,17 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     fun use(s: Station) { chosenId = s.id; wlPrefs.gateway = s.id; pickedVia = "radio"; wlPrefs.connectVia = "radio" }
     fun showLog() = leave { page = Page.Log; readingKey = null }
     fun home() = leave { page = Page.Home; readingKey = null }
+    // The IDs picked in the open list, or null when nothing is being selected. Mail that is being sent can't be picked.
+    var pickedIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var deletingPicked by remember { mutableStateOf(false) }
+    val canPick = box != 1 || !running
+    val shownList = when (box) { 0 -> inbox; 1 -> outbox; else -> sent }
+    val picked = pickedIds?.takeIf { page == Page.List && compose == null && reading == null && canPick && shownList.isNotEmpty() }?.let { ids -> shownList.map { it.mid }.filter { it in ids } }
+    fun toggle(mid: String) { val now = picked.orEmpty(); pickedIds = if (mid in now) now - mid else now + mid }
+    LaunchedEffect(canPick) { if (!canPick) pickedIds = null }
+    LaunchedEffect(picked.isNullOrEmpty()) { if (picked.isNullOrEmpty()) deletingPicked = false }
     androidx.activity.compose.BackHandler(page != Page.Home || compose != null || reading != null) {
-        if (compose == null && reading != null) readingKey = null else home() // from a message, back to its list
+        if (picked != null) pickedIds = null else if (compose == null && reading != null) readingKey = null else home() // from a message, back to its list
     }
 
     LaunchedEffect(Unit) { migrateDrafts(DraftStore(File(ctx.filesDir, "winlink/drafts.json")), mail, myCall) }
@@ -209,9 +218,12 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 else -> {}
             }
             LargeTitle(if (page == Page.Home || compose != null || reading != null) "Winlink" else when (page) {
-                Page.List -> BOXES[box].replaceFirstChar { it.uppercase() }; Page.Log -> "Session log"; Page.Weather -> "Request weather"; else -> "Winlink" }) {
-                if (page != Page.Home || compose != null || reading != null)
+                Page.List -> picked?.let { "${it.size} selected" } ?: BOXES[box].replaceFirstChar { it.uppercase() }; Page.Log -> "Session log"; Page.Weather -> "Request weather"; else -> "Winlink" }) {
+                if (picked != null) TextButton(onClick = { pickedIds = null }) { Text("Cancel") }
+                else if (page != Page.Home || compose != null || reading != null) {
+                    if (page == Page.List && compose == null && reading == null && canPick && shownList.isNotEmpty()) TextButton(onClick = { pickedIds = emptyList() }) { Text("Select") }
                     TextButton(onClick = ::home) { Text("Done") }
+                }
                 else {
                     IconButton(onClick = ::showLog) { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = "Session log", tint = HamColors.Accent) }
                     IconButton(onClick = { readingKey = null; OpenDraft.open(Compose()) }) { Icon(Icons.Filled.Edit, contentDescription = "New message", tint = HamColors.Accent) }
@@ -249,9 +261,10 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 val list = lists[box]
                 if (list.isEmpty()) item { Text(emptyText(box), color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp)) }
                 items(list, key = { it.mid }) { m ->
-                    MailRow(m, onOpen = { readingKey = "${m.folder}/${m.mid}"; if (!m.read) scope.launch { mail.markRead(m.mid) } },
-                        onEdit = if (box == 1 && !running) ({ OpenDraft.open(Compose(m.to, m.subject, m.body, m.mid)) }) else null,
-                        onDelete = if (box == 1 && !running) ({ scope.launch { mail.delete(m.mid, "outbox") } }) else null)
+                    MailRow(m, onOpen = { if (picked != null) toggle(m.mid) else { readingKey = "${m.folder}/${m.mid}"; if (!m.read) scope.launch { mail.markRead(m.mid) } } },
+                        picked = picked?.let { m.mid in it }, onLongClick = if (canPick) ({ toggle(m.mid) }) else null,
+                        onEdit = if (picked == null && box == 1 && !running) ({ OpenDraft.open(Compose(m.to, m.subject, m.body, m.mid)) }) else null,
+                        onDelete = if (picked == null && box == 1 && !running) ({ scope.launch { mail.delete(m.mid, "outbox") } }) else null)
                 }
             }
             else -> item {
@@ -261,17 +274,18 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 Group {
                     if (list.isEmpty()) GroupRow(emptyText(box), first = true)
                     list.take(3).forEachIndexed { i, m ->
-                        val files = remember(m.mid) { attachmentsOf(m) }
-                        val (title, sub) = remember(m.mid) { mailHeading(m) }
+                        val files = remember(m.mid, m.folder) { attachmentsOf(m) }
+                        val (title, sub) = remember(m.mid, m.folder) { mailHeading(m) }
                         GroupRow(title, sub = listOfNotNull(sub, files.firstOrNull()?.takeIf { weatherReply(m) == null }?.let { "Attachment · ${it.name}" }).joinToString(" · "),
                             first = i == 0,
-                            leading = if (m.folder == "inbox" && !m.read) ({ Box(Modifier.size(8.dp).clip(CircleShape).background(HamColors.Accent)) }) else null,
+                            leading = if (m.folder == "inbox" && !m.read) ({ UnreadDot() }) else null,
                             trailing = if (m.folder == "outbox" && !running) ({ MoreMenu(listOf(
                                 "Edit" to { OpenDraft.open(Compose(m.to, m.subject, m.body, m.mid)) },
                                 "Delete" to { scope.launch { mail.delete(m.mid, "outbox") } })) }) else null,
+                            onLongClick = if (canPick) ({ pickedIds = listOf(m.mid); page = Page.List }) else null,
                             onClick = { readingKey = "${m.folder}/${m.mid}"; if (!m.read) scope.launch { mail.markRead(m.mid) } })
                     }
-                    if (list.size > 3) GroupRow("Show all ${list.size}", onClick = { page = Page.List })
+                    if (list.size > 3) GroupRow("Show all ${list.size}", onClick = { pickedIds = null; page = Page.List })
                 }
                 Spacer(Modifier.height(8.dp))
                 Group { GroupRow("Request weather", sub = "Forecast, radar and satellite for where you are", first = true, onClick = { page = Page.Weather },
@@ -359,6 +373,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
             }
         }
     }
+    picked?.let { ids -> SelectFooter(ids.size, shownList.size, onAll = { pickedIds = if (ids.size == shownList.size) emptyList() else shownList.map { it.mid } }) { deletingPicked = true } }
     if (page == Page.Weather && compose == null && reading == null) WeatherFooter(weather, canAdd = myCall.isNotBlank()) {
         val items = weather
         scope.launch { weatherRequests(items, myCall).forEach { mail.insert(it) } }
@@ -384,6 +399,17 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
             dismissButton = { TextButton(onClick = { leaving = null }) { Text("Keep writing") } },
         )
     }
+    if (deletingPicked && !picked.isNullOrEmpty()) AlertDialog(
+        onDismissRequest = { deletingPicked = false },
+        title = { Text(if (picked.size == 1) "Delete this message?" else "Delete ${picked.size} messages?") },
+        text = { Text(when (box) {
+            0 -> "Deleted from this phone for good. Winlink doesn't keep a copy."
+            1 -> "Mail in the outbox hasn't been sent. If you delete it, it won't be."
+            else -> "This only deletes the copy on this phone. The mail was already sent."
+        }) },
+        confirmButton = { TextButton(onClick = { val ids = picked; val folder = BOXES[box]; scope.launch { mail.deleteAll(ids, folder) }; deletingPicked = false; pickedIds = null }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = { deletingPicked = false }) { Text("Cancel") } },
+    )
     deleting?.let { m -> AlertDialog(
         onDismissRequest = { deleting = null },
         title = { Text("Delete this message?") },

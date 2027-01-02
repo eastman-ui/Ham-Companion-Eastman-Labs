@@ -1,15 +1,24 @@
 package com.eastmanlabs.hamcompanion.winlink
 
+import com.eastmanlabs.hamcompanion.ui.PrimaryButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,6 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,14 +68,21 @@ fun replyTo(m: WlMail) = Compose(m.from, if (m.subject.startsWith("Re:", true)) 
 /** Who a message is from and what it's about, for the lists. Weather replies get words instead of a web address. */
 internal fun mailHeading(m: WlMail): Pair<String, String> = weatherReply(m)?.let { it.title to it.place } ?: ((if (m.folder == "inbox") m.from else "To ${m.to}") to m.subject.ifEmpty { "(no subject)" })
 
-/** One mail row. Unread inbox mail is bold. [onEdit]/[onDelete] only for the outbox. */
+/** Marks mail that hasn't been opened, in every list. */
 @Composable
-fun MailRow(m: WlMail, onOpen: () -> Unit, onEdit: (() -> Unit)? = null, onDelete: (() -> Unit)? = null) {
-    val bold = if (m.folder == "inbox" && !m.read) FontWeight.Bold else FontWeight.Normal
+internal fun UnreadDot() = Box(Modifier.size(8.dp).clip(CircleShape).background(HamColors.Accent).semantics { contentDescription = "Unread" })
+
+/** One mail row. Unread inbox mail has a dot and is bold. [onEdit]/[onDelete] only for the outbox. [picked] is null unless messages are being selected. */
+@Composable
+fun MailRow(m: WlMail, onOpen: () -> Unit, picked: Boolean? = null, onLongClick: (() -> Unit)? = null, onEdit: (() -> Unit)? = null, onDelete: (() -> Unit)? = null) {
+    val unread = m.folder == "inbox" && !m.read
+    val bold = if (unread) FontWeight.Bold else FontWeight.Normal
     val (title, sub) = remember(m.mid, m.folder) { mailHeading(m) }
     val weather = remember(m.mid, m.folder) { weatherReply(m) != null }
-    HamCard(onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    HamCard(onClick = onOpen, onLongClick = onLongClick, selected = picked == true) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            picked?.let { Icon(if (it) Icons.Filled.CheckCircle else Icons.Outlined.Circle, if (it) "Selected" else "Not selected", tint = if (it) HamColors.Accent else HamColors.Secondary, modifier = Modifier.size(22.dp)) }
+            if (unread) UnreadDot()
             Column(Modifier.weight(1f)) {
                 Text(title, fontWeight = bold, fontSize = 14.sp)
                 Text(sub, fontWeight = bold, fontSize = 13.sp)
@@ -137,3 +156,11 @@ fun ComposeMail(c: Compose, onChange: (Compose) -> Unit, candidates: List<String
     }
     Text("Mail in the outbox is sent the next time you connect.", color = HamColors.Secondary, fontSize = 12.sp)
 }
+
+/** Stays at the bottom while messages are being selected. */
+@Composable
+internal fun SelectFooter(picked: Int, all: Int, onAll: () -> Unit, onDelete: () -> Unit) =
+    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = onAll, shape = RoundedCornerShape(10.dp)) { Text(if (picked == all) "Select none" else "Select all") }
+        PrimaryButton(if (picked > 0) "Delete $picked" else "Delete", onDelete, Modifier.weight(1f), enabled = picked > 0)
+    }

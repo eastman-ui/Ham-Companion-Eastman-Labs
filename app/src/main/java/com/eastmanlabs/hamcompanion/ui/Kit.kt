@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,14 +33,14 @@ private val CardShape = RoundedCornerShape(12.dp)
 /** Rounded grouped panel; a border only when selected. */
 @Composable
 fun HamCard(
-    modifier: Modifier = Modifier, selected: Boolean = false, onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier, selected: Boolean = false, onClick: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier.fillMaxWidth().padding(vertical = 3.dp)
             .background(if (selected) HamColors.Raised else HamColors.Panel, CardShape)
             .let { if (selected) it.border(BorderStroke(1.dp, HamColors.Green), CardShape) else it }
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .let { if (onClick != null) it.combinedClickable(onLongClick = onLongClick, onClick = onClick) else it }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         content = content,
     )

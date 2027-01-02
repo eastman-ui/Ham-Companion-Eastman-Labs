@@ -31,6 +31,7 @@ interface WinlinkDao {
     @Query("UPDATE wl_message SET folder = 'sent' WHERE mid = :mid AND folder = 'outbox'") suspend fun markSent(mid: String)
     @Query("SELECT EXISTS(SELECT 1 FROM wl_message WHERE mid = :mid AND folder = 'inbox')") suspend fun inInbox(mid: String): Boolean
     @Query("DELETE FROM wl_message WHERE mid = :mid AND folder = :folder") suspend fun delete(mid: String, folder: String)
+    @Query("DELETE FROM wl_message WHERE mid IN (:mids) AND folder = :folder") suspend fun deleteAll(mids: List<String>, folder: String)
     @Query("UPDATE wl_message SET read = 1 WHERE mid = :mid AND folder = 'inbox'") suspend fun markRead(mid: String)
 }
 
