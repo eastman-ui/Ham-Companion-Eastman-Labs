@@ -200,6 +200,16 @@ and connect again. Forecasts open as a day-by-day card, and a red dot marks wher
 2 miles on a radar picture. Tap **Change** to ask for another town or a grid square,
 or the three dots on a row to pick any of the 136 radars or 11 satellite regions.
 
+**Other pictures** has 70 more, listed by area with the nearest sea first:
+
+- **Satellite:** US West and East Coasts, Alaska, Central America, the Pacific, East Asia and Australia, some in infrared for use at night.
+- **Sea charts:** fronts, wind and waves, time between waves, and upper air, from now to 96 hours ahead. They cover the North Pacific,
+  the tropical Pacific, Hawaii and the Pacific islands, the Caribbean and the North Atlantic.
+- **Hurricane danger areas,** from mid-May to November. Outside the season they say so.
+
+Tap a received picture to fill the screen, then pinch to zoom. Every picture was requested and checked on January 1, 2027. The sea charts come from
+the US National Weather Service, East Asia's satellite picture from the Japan Meteorological Agency, and the small US radar from AccuWeather.
+
 Forecasts come through [Saildocs](http://www.saildocs.com), a free service with its own [terms](http://www.saildocs.com/terms). It gets
 your callsign and the nearest airport, or your place to about 7 miles. Pictures come from Winlink's catalog. Tried over the internet, not yet over a radio.
 

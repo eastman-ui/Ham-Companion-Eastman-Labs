@@ -34,7 +34,7 @@
 ### Messages
 
 - **APRS:** stations heard, messages, beacons and weather requests, by radio or internet.
-- **Weather by Winlink:** forecast, radar and satellite pictures for where you are, with your position marked on the pictures. Made for radio, tried over the internet so far.
+- **Weather by Winlink:** forecast, radar and satellite pictures for where you are, and sea and hurricane charts, with your position marked on the pictures. Made for radio, tried over the internet so far.
 - **Winlink email:** by radio through a nearby gateway, or by internet. On HF with a (tr)uSDX on one USB cable, with the modem built in (experimental).
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8 (experimental):** with the phone's microphone, a radio's USB sound, or a (tr)uSDX on one USB cable. No interface box needed. It also runs Hiram's JS8 screen from the phone.

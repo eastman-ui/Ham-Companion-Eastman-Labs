@@ -2,32 +2,43 @@ package com.eastmanlabs.hamcompanion.winlink
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.SatelliteAlt
 import androidx.compose.material.icons.filled.TableRows
@@ -56,13 +67,18 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.eastmanlabs.hamcompanion.geo.compassOf
 import com.eastmanlabs.hamcompanion.geo.distanceMiles
 import com.eastmanlabs.hamcompanion.geo.gridCenter
@@ -114,10 +130,13 @@ fun WeatherPage(here: Pair<Double, Double>?, queries: StationQueries, inbox: Lis
         // A picked place gives nothing away, so its forecast is for right there.
         if (other != null) spot else forecastPoint(spot.first, spot.second, found.second?.let { it.lat to it.lon }), radar, satellite)
     val national = if (spot == null || found == null) emptyList() else nationalItems(spot.first, spot.second)
+    val more = remember(spot) { morePictures(spot) }
+    var extra by remember { mutableStateOf<List<WeatherItem>>(emptyList()) }
+    var browsing by remember { mutableStateOf(false) }
     // By title, so picking another radar or place keeps the choice.
     var chosen by remember { mutableStateOf<Set<String>?>(null) }
     val on = chosen ?: setOfNotNull(local.firstOrNull()?.title)
-    val picked = (local + national).filter { it.title in on }
+    val picked = (local + national).filter { it.title in on } + extra
     LaunchedEffect(picked) { onPicked(picked) }
 
     @Composable
@@ -159,8 +178,16 @@ fun WeatherPage(here: Pair<Double, Double>?, queries: StationQueries, inbox: Lis
             GroupLabel("The whole US")
             Group { national.forEachIndexed { i, item -> row(item, i == 0) } }
         }
+        GroupLabel("Other pictures")
+        Group {
+            extra.forEachIndexed { i, item -> MoreRow(item, more.firstOrNull { a -> a.items.any { it.line == item.line } }?.area ?: Area.Satellite, true, i == 0) { extra = extra - item } }
+            GroupRow("Add from the full list", sub = "Satellite, radar, sea and hurricane charts", first = extra.isEmpty(), onClick = { browsing = true },
+                leading = { Icon(Icons.Filled.Public, null, tint = HamColors.Secondary, modifier = Modifier.size(22.dp)) },
+                trailing = { Icon(Icons.Filled.ChevronRight, null, tint = HamColors.Secondary) })
+        }
         Spacer(Modifier.height(12.dp))
     }
+    if (browsing) MoreDialog(more, extra, onDismiss = { browsing = false }) { extra = it }
     choosing?.let { kind ->
         val radarList = kind == WeatherKind.Radar
         PictureDialog(if (radarList) "Radar" else "Satellite picture", if (radarList) radars else satellites, if (radarList) radar else satellite, search = radarList, onDismiss = { choosing = null }) {
@@ -194,6 +221,43 @@ private fun PictureDialog(title: String, all: List<PictureChoice>, current: Weat
             } }
         } },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
+
+@Composable
+private fun MoreRow(item: WeatherItem, area: Area?, selected: Boolean, first: Boolean, onClick: () -> Unit) =
+    GroupRow(item.title, sub = listOfNotNull(area?.title?.takeIf { area != Area.Satellite && area != Area.Hurricanes }, item.sub.ifEmpty { null }).joinToString(" · ").ifEmpty { null }, first = first, onClick = onClick,
+        leading = if (area == null) null else ({ Icon(item.kind.icon, null, tint = HamColors.Accent, modifier = Modifier.size(22.dp)) }),
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(radioTime(item.bytes), color = HamColors.Secondary, fontSize = 13.sp)
+                Icon(if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle, if (selected) "Selected" else "Not selected",
+                    tint = if (selected) HamColors.Accent else HamColors.Secondary, modifier = Modifier.size(22.dp))
+            }
+        })
+
+/** Every other picture, with one area open at a time. */
+@Composable
+private fun MoreDialog(all: List<AreaPictures>, picked: List<WeatherItem>, onDismiss: () -> Unit, onPick: (List<WeatherItem>) -> Unit) {
+    var open by remember { mutableStateOf<Area?>(all.first().area) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Other pictures") },
+        text = { LazyColumn(Modifier.heightIn(max = 520.dp)) {
+            all.forEach { a ->
+                item(key = a.area) {
+                    val chosen = a.items.count { i -> picked.any { it.line == i.line } }
+                    Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (open == a.area) "Close" else "Open") { open = if (open == a.area) null else a.area }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(a.area.title, color = HamColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Text(if (chosen > 0) "$chosen of ${a.items.size}" else "${a.items.size}", color = if (chosen > 0) HamColors.Accent else HamColors.Secondary, fontSize = 13.sp)
+                        Icon(if (open == a.area) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = HamColors.Secondary)
+                    }
+                }
+                if (open == a.area) itemsIndexed(a.items, key = { _, i -> i.line }) { n, i ->
+                    val on = picked.any { it.line == i.line }
+                    MoreRow(i, null, on, n == 0) { onPick(if (on) picked.filter { it.line != i.line } else picked + i) }
+                }
+            }
+            item { Text("Times are by 1200 baud radio. Sea and weather charts come from the US National Weather Service.", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp)) }
+        } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } })
 }
 
 /** Asks for a town or grid square. Looks towns up in the saved stations, so it works offline. */
@@ -313,13 +377,51 @@ private fun SpotForecastView(f: SpotForecast) {
         color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
 }
 
+/** Opens a received picture, upright after [turn] quarter turns to the right. Null when it isn't one. */
+fun openPicture(data: ByteArray, turn: Int): android.graphics.Bitmap? {
+    android.graphics.BitmapFactory.decodeByteArray(data, 0, data.size)?.let { return it }
+    val fax = faxPicture(data)?.let { when (turn) { 1 -> it.turned(true); 3 -> it.turned(false); else -> it } } ?: return null
+    val colors = IntArray(fax.dark.size) { if (fax.dark[it]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+    return android.graphics.Bitmap.createBitmap(colors, fax.width, fax.height, android.graphics.Bitmap.Config.RGB_565)
+}
+
 /** A received picture with the user's place marked on it, when the app knows how to. */
 @Composable
 fun MarkedPicture(bitmap: android.graphics.Bitmap, name: String, picture: WeatherPicture?, here: Pair<Double, Double>?) {
     val known = picture?.known(bitmap.width, bitmap.height) == true
     val spot = if (known && here != null) picture?.spot(here.first, here.second) else null
+    var large by remember { mutableStateOf(false) }
+    Box(Modifier.clickable(onClickLabel = "Enlarge") { large = true }) { PictureWithSpot(bitmap, picture?.title ?: name, spot) }
+    if (large) Dialog(onDismissRequest = { large = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) { ZoomPicture(bitmap, picture?.title ?: name, spot) { large = false } }
+    val words = when { !known -> null; spot != null -> "The red dot is you."; here == null -> "Open the Map tab once to see yourself on it."; else -> "You aren't on this picture." }
+    Text(listOfNotNull(words, "Tap to enlarge.").joinToString(" "), color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+}
+
+/** Fills the screen. Pinch to zoom, drag to move, double tap to zoom in or back out. */
+@Composable
+private fun ZoomPicture(bitmap: android.graphics.Bitmap, name: String, spot: Pair<Double, Double>?, onClose: () -> Unit) {
+    var zoom by remember { mutableStateOf(1f) }
+    var shift by remember { mutableStateOf(Offset.Zero) }
+    var room by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    fun move(to: Offset, z: Float) {
+        // The middle of the screen always stays on the picture.
+        val w = room.width * z / 2; val h = room.width * z * bitmap.height / bitmap.width / 2
+        zoom = z; shift = if (z == 1f) Offset.Zero else Offset(to.x.coerceIn(-w, w), to.y.coerceIn(-h, h))
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { room = it }
+        .pointerInput(Unit) { detectTransformGestures { _, pan, by, _ -> val z = (zoom * by).coerceIn(1f, 8f); move(shift * (z / zoom) + pan, z) } }
+        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { at ->
+            if (zoom > 1f) move(Offset.Zero, 1f) else move((Offset(room.width / 2f, room.height / 2f) - at) * 3f, 3f)
+        }) }, contentAlignment = Alignment.Center) {
+        Box(Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = shift.x; translationY = shift.y }) { PictureWithSpot(bitmap, name, spot) }
+        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp).background(Color(0xAA000000), CircleShape)) { Icon(Icons.Filled.Close, "Close", tint = Color.White) }
+    }
+}
+
+@Composable
+private fun PictureWithSpot(bitmap: android.graphics.Bitmap, name: String, spot: Pair<Double, Double>?) {
     Box {
-        Image(bitmap.asImageBitmap(), picture?.title ?: name, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+        Image(bitmap.asImageBitmap(), name, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
         spot?.let { (x, y) -> Canvas(Modifier.matchParentSize()) {
             val c = Offset((x * size.width).toFloat(), (y * size.height).toFloat())
             // Dark and light rings, so it shows on any picture.
@@ -327,6 +429,4 @@ fun MarkedPicture(bitmap: android.graphics.Bitmap, name: String, picture: Weathe
             drawCircle(Color.Black, 4.dp.toPx(), c); drawCircle(Color(0xFFFF2D2D), 3.dp.toPx(), c)
         } }
     }
-    val words = when { !known -> null; spot != null -> "The red dot is you."; here == null -> "Open the Map tab once to see yourself on it."; else -> "You aren't on this picture." }
-    words?.let { Text(it, color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
 }

@@ -241,6 +241,17 @@ class WeatherTest {
         rule.waitForIdle(); assertEquals(listOf("US.RAD.NEOH", "NESTATE.JPG"), picked.filter { !it.saildocs }.map { it.line })
     }
 
+    @Test fun otherPicturesAreAddedFromTheFullList() {
+        var picked = emptyList<WeatherItem>()
+        rule.setContent { WeatherPage(37.8 to -122.4, queries, emptyList()) { picked = it } }
+        rule.onNodeWithText("Add from the full list").performClick(); rule.onNodeWithText("US West Coast, infrared").performClick()
+        rule.onNodeWithText("Satellite and radar").performClick(); rule.onNodeWithText("North Pacific").performClick(); rule.onNodeWithText("Wind and waves, in 24 hours").performClick()
+        rule.onNodeWithText("1 of 14").assertExists(); rule.onNodeWithText("Done").performClick()
+        rule.waitForIdle(); assertEquals(listOf("WCIR.JPG", "PWBE10.TIF"), picked.filter { !it.saildocs }.map { it.line })
+        rule.onNodeWithText("US West Coast, infrared").performClick() // and taken off again
+        rule.waitForIdle(); assertEquals(listOf("PWBE10.TIF"), picked.filter { !it.saildocs }.map { it.line })
+    }
+
     @Test fun showsTheForecastAsACardAndTheOriginalOnRequest() {
         rule.setContent { androidx.compose.foundation.layout.Column { ReadMail(mail("query-reply@saildocs.com", "https://forecast.weather...", us), onBack = {}) {} } }
         rule.onNodeWithText("3 Miles W Glendale CO").assertExists(); rule.onNodeWithText("60°").assertExists(); rule.onNodeWithText("−5°").assertExists(); rule.onNodeWithText("30%").assertExists(); rule.onNodeWithText("At night 90% chance", substring = true).assertExists(); rule.onNodeWithText("Winter Storm Warning").assertExists()
