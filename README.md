@@ -34,6 +34,7 @@
 ### Messages
 
 - **APRS:** stations heard, messages, beacons and weather requests, by radio or internet.
+- **Weather by Winlink:** forecast, radar and satellite pictures for where you are, with your position marked on the pictures. Made for radio, tried over the internet so far.
 - **Winlink email:** by radio through a nearby gateway, or by internet. On HF with a (tr)uSDX on one USB cable, with the modem built in (experimental).
 - **Packet terminal:** connect to nodes and BBSes.
 - **JS8 (experimental):** with the phone's microphone, a radio's USB sound, or a (tr)uSDX on one USB cable. No interface box needed. It also runs Hiram's JS8 screen from the phone.
@@ -146,6 +147,7 @@ The app has no account, ads or analytics, and no server of its own. It contacts 
 | Trails and public land | US Geological Survey | The area you're viewing while a layer is on, or saving |
 | Weather radar | Iowa State University (IEM) | The area you're viewing |
 | Airport weather | US National Weather Service (aviationweather.gov) | The airport you ask about, and your area to about 7 miles when it lists the nearest |
+| Weather by Winlink | Winlink, and Saildocs for forecasts | Your callsign, and the nearest airport or your place to about 7 miles, when you ask |
 | Weather alerts | US National Weather Service | The area you're viewing, to about 35 miles, and the alert you read, while the layer is on |
 | Parks on the air | pota.app | That you downloaded the list, while the layer is on or the list is open |
 | Aircraft | adsb.lol | The area you're viewing, while the layer is on |

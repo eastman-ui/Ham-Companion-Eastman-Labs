@@ -28,6 +28,7 @@ import com.eastmanlabs.hamcompanion.ui.LargeTitle
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -83,7 +84,7 @@ class DraftStore(private val file: File) {
     }
 }
 
-private enum class Page { Home, List, Log }
+private enum class Page { Home, List, Log, Weather }
 private val BOXES = listOf("inbox", "outbox", "sent")
 
 @Composable
@@ -150,6 +151,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
     val quick by com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.collectAsState()
     LaunchedEffect(quick) { quick?.let { call -> com.eastmanlabs.hamcompanion.ui.QuickMessage.winlink.value = null; leave { OpenDraft.open(Compose(to = com.eastmanlabs.hamcompanion.ui.winlinkAddress(call))); reading = null } } }
     var confirm by remember { mutableStateOf<ConnectTarget?>(null) }
+    var deleting by remember { mutableStateOf<WlMail?>(null) }
     var checkInbox by remember { mutableStateOf(false) }
     var echoTest by remember { mutableStateOf(false) }
     var tune by remember { mutableStateOf<com.eastmanlabs.hamcompanion.radio.TunePlan?>(null) }
@@ -185,7 +187,9 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
         tune = Winlink.planTune(ctx, g.station.outputMhz); tuneDone = true
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+    var weather by remember { mutableStateOf<List<WeatherItem>>(emptyList()) }
+    Column(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
         item {
             when (val st = state) {
                 is SessionState.Running -> HamCard {
@@ -202,7 +206,7 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 else -> {}
             }
             LargeTitle(if (page == Page.Home || compose != null || reading != null) "Winlink" else when (page) {
-                Page.List -> BOXES[box].replaceFirstChar { it.uppercase() }; Page.Log -> "Session log"; else -> "Winlink" }) {
+                Page.List -> BOXES[box].replaceFirstChar { it.uppercase() }; Page.Log -> "Session log"; Page.Weather -> "Request weather"; else -> "Winlink" }) {
                 if (page != Page.Home || compose != null || reading != null)
                     TextButton(onClick = ::home) { Text("Done") }
                 else {
@@ -231,12 +235,13 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                 }
             }
             r != null -> item {
-                ReadMail(r, onBack = { reading = null },
-                    onDelete = if (r.folder == "outbox" && !running) ({ scope.launch { mail.delete(r.mid, "outbox") }; reading = null }) else null,
+                ReadMail(r, here, onBack = { reading = null },
+                    onDelete = when { r.folder == "outbox" && !running -> ({ scope.launch { mail.delete(r.mid, "outbox") }; reading = null }); r.folder == "inbox" -> ({ deleting = r }); else -> null },
                     onAprs = onAprs,
                 ) { reading = null; OpenDraft.open(replyTo(r)) }
             }
             page == Page.Log -> item { WinlinkLog(log) }
+            page == Page.Weather -> item { WeatherPage(here, queries, inbox) { weather = it } }
             page == Page.List -> {
                 val list = lists[box]
                 if (list.isEmpty()) item { Text(emptyText(box), color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp)) }
@@ -254,8 +259,8 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                     if (list.isEmpty()) GroupRow(emptyText(box), first = true)
                     list.take(3).forEachIndexed { i, m ->
                         val files = remember(m.mid) { attachmentsOf(m) }
-                        GroupRow(if (m.folder == "inbox") m.from else "To ${m.to}",
-                            sub = listOfNotNull(m.subject.ifEmpty { "(no subject)" }, files.firstOrNull()?.let { "Attachment · ${it.name}" }).joinToString(" · "),
+                        val (title, sub) = remember(m.mid) { mailHeading(m) }
+                        GroupRow(title, sub = listOfNotNull(sub, files.firstOrNull()?.takeIf { weatherReply(m) == null }?.let { "Attachment · ${it.name}" }).joinToString(" · "),
                             first = i == 0,
                             leading = if (m.folder == "inbox" && !m.read) ({ Box(Modifier.size(8.dp).clip(CircleShape).background(HamColors.Accent)) }) else null,
                             trailing = if (m.folder == "outbox" && !running) ({ MoreMenu(listOf(
@@ -265,6 +270,10 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
                     }
                     if (list.size > 3) GroupRow("Show all ${list.size}", onClick = { page = Page.List })
                 }
+                Spacer(Modifier.height(8.dp))
+                Group { GroupRow("Request weather", sub = "Forecast, radar and satellite for where you are", first = true, onClick = { page = Page.Weather },
+                    leading = { Icon(Icons.Filled.WbSunny, null, tint = HamColors.Amber, modifier = Modifier.size(22.dp)) }) }
+                if (remember(sent, inbox, state) { repliesMissing(sent, inbox, System.currentTimeMillis()) }) AlertCard(REPLIES_MISSING)
                 if (hiram) AlertCard(com.eastmanlabs.hamcompanion.radio.ferrite.HIRAM_WINLINK_TEXT)
                 GroupLabel("Connect via")
                 Segmented(ways.map { it.second }, ways.indexOfFirst { it.first == via }.coerceAtLeast(0), { pickedVia = ways[it].first; wlPrefs.connectVia = pickedVia })
@@ -347,6 +356,13 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
             }
         }
     }
+    if (page == Page.Weather && compose == null && reading == null) WeatherFooter(weather, canAdd = myCall.isNotBlank()) {
+        val items = weather
+        scope.launch { weatherRequests(items, myCall).forEach { mail.insert(it) } }
+        page = Page.Home; box = 1
+        android.widget.Toast.makeText(ctx, "Added to Outbox. Connect to send.", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    }
 
     if (typing) GatewayDialog(find = { q -> queries.search(q, setOf(StationKind.WinlinkGateway), here?.first ?: 0.0, here?.second ?: 0.0, 20).stations.filter { it.callsign.orEmpty().startsWith(q, ignoreCase = true) } },
         onDismiss = { typing = false }) { s ->
@@ -365,6 +381,13 @@ fun WinlinkScreen(queries: StationQueries, dao: AprsDao, onShowOnMap: (Station) 
             dismissButton = { TextButton(onClick = { leaving = null }) { Text("Keep writing") } },
         )
     }
+    deleting?.let { m -> AlertDialog(
+        onDismissRequest = { deleting = null },
+        title = { Text("Delete this message?") },
+        text = { Text("It's removed from this phone. Winlink doesn't keep a copy, so you can't get it back.") },
+        confirmButton = { TextButton(onClick = { scope.launch { mail.delete(m.mid, "inbox") }; deleting = null; reading = null }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+    ) }
     if (echoTest) AlertDialog(
         onDismissRequest = { echoTest = false },
         title = { Text("Winlink echo test") },

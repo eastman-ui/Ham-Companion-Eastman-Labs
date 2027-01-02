@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,16 +53,21 @@ object OpenDraft {
 fun replyTo(m: WlMail) = Compose(m.from, if (m.subject.startsWith("Re:", true)) m.subject else "Re: ${m.subject}",
     "\n\n--- ${m.from} wrote:\n" + m.body.lines().joinToString("\n") { "> $it" })
 
+/** Who a message is from and what it's about, for the lists. Weather replies get words instead of a web address. */
+internal fun mailHeading(m: WlMail): Pair<String, String> = weatherReply(m)?.let { it.title to it.place } ?: ((if (m.folder == "inbox") m.from else "To ${m.to}") to m.subject.ifEmpty { "(no subject)" })
+
 /** One mail row. Unread inbox mail is bold. [onEdit]/[onDelete] only for the outbox. */
 @Composable
 fun MailRow(m: WlMail, onOpen: () -> Unit, onEdit: (() -> Unit)? = null, onDelete: (() -> Unit)? = null) {
     val bold = if (m.folder == "inbox" && !m.read) FontWeight.Bold else FontWeight.Normal
+    val (title, sub) = remember(m.mid, m.folder) { mailHeading(m) }
+    val weather = remember(m.mid, m.folder) { weatherReply(m) != null }
     HamCard(onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (m.folder == "inbox") m.from else "To ${m.to}", fontWeight = bold, fontSize = 14.sp)
-                Text(m.subject.ifEmpty { "(no subject)" }, fontWeight = bold, fontSize = 13.sp)
-                Text("${WHEN.format(Date(m.date))} · ${m.body.take(60).replace('\n', ' ')}", color = HamColors.Secondary, fontSize = 12.sp, maxLines = 1)
+                Text(title, fontWeight = bold, fontSize = 14.sp)
+                Text(sub, fontWeight = bold, fontSize = 13.sp)
+                Text(WHEN.format(Date(m.date)) + if (weather) "" else " · ${m.body.take(60).replace('\n', ' ')}", color = HamColors.Secondary, fontSize = 12.sp, maxLines = 1)
             }
             onEdit?.let { IconButton(onClick = it) { Icon(Icons.Filled.Edit, "Edit", tint = HamColors.Secondary) } }
             onDelete?.let { IconButton(onClick = it) { Icon(Icons.Filled.Close, "Delete", tint = HamColors.Secondary) } }
@@ -72,10 +76,12 @@ fun MailRow(m: WlMail, onOpen: () -> Unit, onEdit: (() -> Unit)? = null, onDelet
 }
 
 @Composable
-fun ReadMail(m: WlMail, onBack: () -> Unit, onDelete: (() -> Unit)? = null, onAprs: ((String) -> Unit)? = null, onReply: () -> Unit) {
+fun ReadMail(m: WlMail, here: Pair<Double, Double>? = null, onBack: () -> Unit, onDelete: (() -> Unit)? = null, onAprs: ((String) -> Unit)? = null, onReply: () -> Unit) {
+    val reply = remember(m.mid, m.folder) { weatherReply(m) }
+    var original by remember(m.mid) { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = onBack) { Text("Back") }
-        if (m.folder == "inbox") Button(onClick = onReply) { Text("Reply") }
+        if (m.folder == "inbox" && reply == null) Button(onClick = onReply) { Text("Reply") }
         onDelete?.let { OutlinedButton(onClick = it) { Text("Delete") } }
         if (m.folder == "inbox") com.eastmanlabs.hamcompanion.ui.callsignSender(m.from)?.let { call ->
             onAprs?.let { OutlinedButton(onClick = { it(call) }) { Text("APRS message") } }
@@ -91,23 +97,30 @@ fun ReadMail(m: WlMail, onBack: () -> Unit, onDelete: (() -> Unit)? = null, onAp
         }
         pendingFile = null
     }
-    HamCard {
-        Text(m.subject.ifEmpty { "(no subject)" }, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        Text("From ${m.from} · To ${m.to}", color = HamColors.Secondary, fontSize = 12.sp)
-        Text(WHEN.format(Date(m.date)), color = HamColors.Secondary, fontSize = 12.sp)
-        Text(m.body, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+    if (reply != null) {
+        Text(reply.place.ifEmpty { reply.title }, color = HamColors.Text, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(start = 6.dp, top = 8.dp))
+        Text("${reply.title} · received ${WHEN.format(Date(m.date))}", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+        WeatherReplyView(reply)
+    }
+    if (reply == null || reply is WeatherPicture || original) HamCard {
+        if (reply == null) {
+            Text(m.subject.ifEmpty { "(no subject)" }, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("From ${m.from} · To ${m.to}", color = HamColors.Secondary, fontSize = 12.sp)
+            Text(WHEN.format(Date(m.date)), color = HamColors.Secondary, fontSize = 12.sp)
+        }
+        if (reply == null || original) Text(if (m.from == "SERVICE" || "saildocs.com" in m.from) withoutFooter(m.body) else m.body, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         val files = remember(m.mid, m.folder) { attachmentsOf(m) }
         files.forEach { f ->
-            Text("Attachment · ${f.name} · ${f.data.size / 1024} KB", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            val picture = if (isImage(f.name)) remember(f) { android.graphics.BitmapFactory.decodeByteArray(f.data, 0, f.data.size) } else null
+            if (picture != null) MarkedPicture(picture, f.name, reply as? WeatherPicture, here)
+            if (reply == null || original || picture == null) Text("Attachment · ${f.name} · ${f.data.size / 1024} KB", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             TextButton(onClick = { pendingFile = f.data; saveFile.launch(f.name) }) { Text("Save attachment") }
             if (f.name.substringAfterLast('.', "").lowercase() == "txt") {
                 Text(String(f.data, Charsets.ISO_8859_1).take(100_000), fontSize = 12.sp)
             }
-            if (isImage(f.name)) remember(f) { android.graphics.BitmapFactory.decodeByteArray(f.data, 0, f.data.size) }?.let { bmp ->
-                androidx.compose.foundation.Image(bmp.asImageBitmap(), f.name, Modifier.fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
-            }
         }
     }
+    if (reply != null) TextButton(onClick = { original = !original }) { Text(if (original) "Hide original" else "View original") }
 }
 
 /** Compose form; [onSave] puts it in the outbox (sent at the next connect). */
