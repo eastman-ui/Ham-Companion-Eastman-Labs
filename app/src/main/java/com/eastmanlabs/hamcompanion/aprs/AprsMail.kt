@@ -15,13 +15,16 @@ private val COMMAND_LINE = Regex("^(P|SP(\\s.*)?|/EX.*)$", RegexOption.IGNORE_CA
 data class AprsMail(val lines: List<String>, val problem: String? = null)
 
 /** "SP address subject", the text in lines of at most 67 characters, then "/EX". Blank lines are left out: APRS can't carry an empty message. */
-fun aprsMail(to: String, subject: String, body: String, attachments: Boolean = false): AprsMail {
+fun aprsMail(to: String, subject: String, body: String, attachments: Boolean = false, from: String = ""): AprsMail {
     val addr = to.trim()
     val start = "SP $addr "
     return when {
         addr.isEmpty() -> AprsMail(emptyList(), "It has no address.")
         addr.any { it.isWhitespace() || it in ",;" } -> AprsMail(emptyList(), "APRS can only send to one address at a time.")
         start.length > LINE - 5 -> AprsMail(emptyList(), "The address is too long for APRS.")
+        sameStation(addr, from) -> AprsMail(emptyList(), "Winlink doesn't take email to yourself by APRS.")
+        // Winlink adds a space after each line, and the catalog then doesn't know the item's name.
+        addr.substringBefore('@').equals("INQUIRY", true) && onWinlink(addr) -> AprsMail(emptyList(), "Winlink's catalog can't read requests sent by APRS. Connect on the Winlink page instead.")
         attachments -> AprsMail(emptyList(), "APRS can't send attachments.")
         else -> {
             val lines = listOf(start + aprsText(subject).replace('\n', ' ').trim().ifEmpty { "(no subject)" }.take(LINE - start.length).trim()) +
@@ -34,6 +37,10 @@ fun aprsMail(to: String, subject: String, body: String, attachments: Boolean = f
         }
     }
 }
+
+private fun onWinlink(address: String) = '@' !in address || address.endsWith("@winlink.org", true)
+private fun sameStation(address: String, from: String) =
+    from.isNotBlank() && onWinlink(address) && address.substringBefore('@').substringBefore('-').equals(from.trim().substringBefore('-'), true)
 
 /** Plain characters in place of accents and the three signs APRS messages can't hold. */
 private fun aprsText(s: String) = Normalizer.normalize(plainAprs(s), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
@@ -52,6 +59,11 @@ private fun wrapLine(line: String): List<String> {
 
 /** The server's question before it takes commands, such as "Login [527]:". */
 fun isLoginQuestion(text: String) = text.contains("login", ignoreCase = true) && Regex("""\[\d{3}]""").containsMatchIn(text)
+
+/** "New message to: …": the server is taking an email's lines and hasn't decided about it yet. */
+private fun isStarted(text: String) = text.startsWith("New message to", ignoreCase = true)
+/** "Message sent to: …": the server took the whole email. Anything else it says after "/EX" is a refusal. */
+private fun isAccepted(text: String) = text.startsWith("Message sent", ignoreCase = true)
 
 /** How long after the operator last sent something to Winlink the app keeps confirming its messages. */
 const val WINLINK_ACK_MS = 10 * 60_000L
@@ -124,8 +136,13 @@ class AprsMailSender(
             question()?.let { return MailResult.Login(it) }
         }
         // Said of the whole email, so only messages since "/EX" count.
-        val reply = waitFor(ANSWER_MS) { replies(last).lastOrNull() }
-        return if (reply == null) MailResult.NoAnswer else if (isLoginQuestion(reply)) MailResult.Login(reply) else MailResult.Sent(reply)
+        val reply = waitFor(ANSWER_MS) { replies(last).lastOrNull { !isStarted(it) } }
+        return when {
+            reply == null -> MailResult.NoAnswer
+            isLoginQuestion(reply) -> MailResult.Login(reply)
+            isAccepted(reply) -> MailResult.Sent(reply)
+            else -> MailResult.Failed("Winlink answered: ${reply.trim().trimEnd('.')}.")
+        }
     }
 
     companion object {

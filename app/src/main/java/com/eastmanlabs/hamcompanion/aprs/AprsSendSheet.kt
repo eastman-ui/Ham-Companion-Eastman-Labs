@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import com.eastmanlabs.hamcompanion.ui.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -269,10 +270,17 @@ fun AprsSendSheet(dao: AprsDao, prefs: ListenPrefs, replyTo: String?) {
         status?.takeIf { mode != SendTo.Winlink || mailJob?.isActive != true }?.let { Text(it, color = HamColors.Amber, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
 
         if (mode == SendTo.Winlink) {
-            val answers = inbox.filter { it.from.trim().equals(APRS_LINK, true) }.sortedByDescending { it.at }.take(8)
+            val answers = inbox.filter { it.from.trim().equals(APRS_LINK, true) }.sortedByDescending { it.at }.take(30)
             if (answers.isNotEmpty()) {
                 SectionLabel("Winlink's answers")
-                Group { answers.forEachIndexed { i, m -> GroupRow(m.text.trim(), sub = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(m.at)), first = i == 0) } }
+                Group { answers.forEachIndexed { i, m ->
+                    if (i > 0) HorizontalDivider(color = HamColors.Border, thickness = 0.5.dp, modifier = Modifier.padding(start = 12.dp))
+                    // In full: these are whole sentences, or lines of an email.
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)) {
+                        Text(m.text.trim(), fontSize = 15.sp, color = HamColors.Text)
+                        Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(m.at)), fontSize = 12.sp, color = HamColors.Secondary)
+                    }
+                } }
             }
         }
 
@@ -311,11 +319,11 @@ private fun WinlinkByAprs(prefs: ListenPrefs, ready: Boolean, busy: Boolean, pro
     val waiting = remember(outbox, open) {
         val writing = open?.takeIf { it.to.isNotBlank() && (it.subject.isNotBlank() || it.body.isNotBlank()) }
         // Made ready to send the way the Winlink page saves it, so both send the same thing.
-        listOfNotNull(writing?.let { d -> WaitingMail("open", d.to.trim(), d.subject, "Not saved yet", aprsMail(d.to, d.subject, d.body)) {
+        listOfNotNull(writing?.let { d -> WaitingMail("open", d.to.trim(), d.subject, "Not saved yet", aprsMail(d.to, d.subject, d.body, from = prefs.callsign)) {
             val m = composeOutbox(prefs.callsign, d.to.trim(), d.subject.trim(), d.body)
             db.insert(m); d.replaces?.let { db.delete(it, "outbox") }; if (OpenDraft.current.value == d) OpenDraft.close()
             m.mid
-        } }) + outbox.filter { it.mid != writing?.replaces }.map { m -> WaitingMail(m.mid, m.to, m.subject, null, aprsMail(m.to, m.subject, m.body, attachmentsOf(m).isNotEmpty())) { m.mid } }
+        } }) + outbox.filter { it.mid != writing?.replaces }.map { m -> WaitingMail(m.mid, m.to, m.subject, null, aprsMail(m.to, m.subject, m.body, attachmentsOf(m).isNotEmpty(), prefs.callsign)) { m.mid } }
     }
     // Winlink's answers arrive through listening; without them there's no telling when to send the next line.
     val listening = prefs.internetOn || prefs.radioOn
