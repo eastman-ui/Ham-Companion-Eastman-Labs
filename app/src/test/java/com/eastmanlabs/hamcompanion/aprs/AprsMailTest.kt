@@ -56,7 +56,20 @@ class AprsMailTest {
 
     @Test fun aLostLineIsSentAgainBeforeTheNext() = runTest {
         val s = Server(this, hears = { t, k -> t != "one" || k == 3 })
-        assertEquals(MailResult.Sent(null), s.sender.send(mail) {}); assertEquals(mail, s.got)
+        assertEquals(MailResult.NoAnswer, s.sender.send(mail) {}); assertEquals(mail, s.got)
+    }
+
+    @Test fun loginAskedAgainIsARefusal() = runTest {
+        assertNotNull(Server(this, says = { "Login [314]:" }).sender.login("abc123"))
+        assertNull(Server(this, says = { "Welcome" }).sender.login("abc123"))
+        assertNull(Server(this).sender.login("abc123"))
+        assertNotNull(Server(this, hears = { _, _ -> false }).sender.login("abc123"))
+    }
+
+    @Test fun onlyWinlinksNumberedMessagesToThisCallAreConfirmed() {
+        fun ack(from: String, to: String, id: String?) = winlinkAck(Aprs.MessageTo(from, to, "Login [527]:", id), "N0CALL-7")
+        assertEquals(":WLNK-1   :ack33", ack("WLNK-1", "N0CALL-7", "33"))
+        assertNull(ack("WLNK-1", "N0CALL-7", null)); assertNull(ack("WLNK-1", "N0CALL-9", "33")); assertNull(ack("W1AW", "N0CALL-7", "33"))
     }
 
     @Test fun stopsWhenNothingAnswers() = runTest {

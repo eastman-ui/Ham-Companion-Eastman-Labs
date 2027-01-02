@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import com.eastmanlabs.hamcompanion.ui.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +53,9 @@ import com.eastmanlabs.hamcompanion.winlink.WinlinkPrefs
 import com.eastmanlabs.hamcompanion.winlink.attachmentsOf
 import com.eastmanlabs.hamcompanion.winlink.composeOutbox
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -75,6 +78,9 @@ class SentLog(ctx: Context) {
 
 /** What the send page is for; each keeps its own text. */
 private enum class SendTo(val label: String, val address: String?) { Station("Message", null), Phone("Text", "SMS"), Winlink("Winlink", APRS_LINK), Position("Position", null) }
+
+/** Talking with Winlink, started by the operator: until [until] its messages are confirmed the way they were asked for. */
+private class WinlinkTalk(val internet: Boolean, val until: Long)
 
 private class AskSend(val packets: String, val go: () -> Unit)
 
@@ -111,11 +117,26 @@ fun AprsSendSheet(dao: AprsDao, prefs: ListenPrefs, replyTo: String?) {
         else "$call>APZHC0,WIDE1-1,WIDE2-1:$info"
 
     /** Sends one packet; returns what went wrong, or null. */
-    suspend fun transmit(info: String): String? = if (viaInternet) {
+    suspend fun transmit(info: String, internet: Boolean = viaInternet): String? = if (internet) {
         val code = internetPrefs.passcode()
         if (code == null) "Set your APRS-IS passcode first."
         else AprsInternetSender().send(call, code, info)
     } else sendNow(Radio.aprsLink(ctx), Radio.aprsAddress(ctx), aprsFrame(call, info), keepOpen = prefs.radioOn)
+
+    var talk by remember { mutableStateOf<WinlinkTalk?>(null) }
+    fun startTalk() { talk = WinlinkTalk(viaInternet, System.currentTimeMillis() + WINLINK_ACK_MS) }
+    // Only after the operator sent Winlink something from this page, and only while it's open.
+    LaunchedEffect(talk) {
+        val t = talk ?: return@LaunchedEffect
+        withTimeoutOrNull((t.until - System.currentTimeMillis()).coerceAtLeast(0)) {
+            AprsRepository.of(ctx).toMe.collect { m ->
+                val ack = winlinkAck(m, call) ?: return@collect
+                // The radio may be busy with the app's own next line. If it stays busy, Winlink repeats the message.
+                for (i in 1..5) if (transmit(ack, t.internet) == null) break else delay(2_000)
+            }
+        }
+        talk = null
+    }
 
     fun send(info: String, after: () -> Unit) {
         if (!prefs.hasCallsign) { status = NO_CALLSIGN; return }
@@ -145,7 +166,7 @@ fun AprsSendSheet(dao: AprsDao, prefs: ListenPrefs, replyTo: String?) {
             val digi = here?.let { (lat, lon) -> nearestRfDigi(heard, lat, lon) }
             InfoButton(if (viaInternet) "Sending over the internet" else "Sending by radio", (if (viaInternet) "APRS-IS sends over the internet. An iGate near the other station may put it on the air."
                 else "Tune the radio to 144.390 MHz, the APRS frequency in the US.\n\n" + (digi?.let { (d, mi) -> "Nearest digipeater your radio has heard: ${d.call}, %.1f mi.".format(mi) }
-                    ?: "No digipeater heard on the radio yet. Turn on Radio listening for a few minutes to check coverage.")) + "\n\nThe app always asks before it sends.")
+                    ?: "No digipeater heard on the radio yet. Turn on Radio listening for a few minutes to check coverage.")) + "\n\nThe app always asks before it sends. After you send something to Winlink, it also confirms Winlink's answers for 10 minutes while this page is open.")
         }
         if (viaInternet) {
             TextButton(onClick = { setup = !setup }) { Text(if (configured) "Manage APRS-IS passcode" else "Set APRS-IS passcode") }
@@ -187,17 +208,19 @@ fun AprsSendSheet(dao: AprsDao, prefs: ListenPrefs, replyTo: String?) {
                         acked = { id, since -> dao.acks().firstOrNull { it.station == APRS_LINK && it.id == id && it.at >= since }?.let { !it.rejected } },
                         replies = { since -> dao.inbox().filter { it.from.uppercase() == APRS_LINK && it.at >= since }.sortedBy { it.at }.map { it.text } })
                     fun run(login: String?) {
-                        sending = true; status = "Sending…"
+                        sending = true; status = "Sending…"; startTalk()
                         mailJob = scope.launch {
                             try {
-                                val refused = login?.let { status = "Logging in…"; sender.sendLine(it) }
+                                val refused = login?.let { status = "Logging in…"; sender.login(it) }
                                 val id = w.save()
                                 val result = refused?.let { MailResult.Failed(it) } ?: sender.send(w.mail.lines) { status = "Sending ${it + 1} of ${w.mail.lines.size}…" }
                                 when (result) {
                                     is MailResult.Sent -> {
                                         WinlinkDb.get(ctx).mail().markSent(id)
-                                        status = result.reply?.let { "Sent. Winlink answered: $it" } ?: "Winlink got every line, but its answer wasn't heard. The email is in Sent on the Winlink page."
+                                        status = "Sent. Winlink answered: ${result.reply}"
                                     }
+                                    MailResult.NoAnswer -> status = "Winlink got every line but hasn't said it accepted the email, so it's still in the outbox. Tap Check mail or look for its answer below before you send it again."
+
                                     is MailResult.Failed -> status = "Not sent. ${result.why} The email is still in the outbox."
                                     is MailResult.Login -> {
                                         val answer = WinlinkPrefs(ctx).password?.let { aprsLinkAnswer(result.question, it) }
@@ -210,7 +233,7 @@ fun AprsSendSheet(dao: AprsDao, prefs: ListenPrefs, replyTo: String?) {
                             } finally { sending = false }
                         }
                     }
-                    confirm = AskSend("${w.mail.lines.size} messages to $APRS_LINK, one after another as Winlink confirms them. Keep this page open.\n\n$text") { run(null) }
+                    confirm = AskSend("${w.mail.lines.size} messages to $APRS_LINK, one after another as Winlink confirms them. The app also confirms Winlink's answers for 10 minutes. Keep this page open.\n\n$text") { run(null) }
                 }
                 GroupLabel("Commands") {
                     InfoButton("Winlink by APRS", "Send a position first, so an iGate knows where you are. Winlink then asks you to log in: tap Log in to answer. A login lasts about 2 hours. " +
@@ -235,7 +258,8 @@ fun AprsSendSheet(dao: AprsDao, prefs: ListenPrefs, replyTo: String?) {
             Button(enabled = problem == null && routeReady && !sending, modifier = Modifier.fillMaxWidth(), onClick = {
                 val id = log.nextId(); val from = mode
                 val info = messageInfo(to, text, id)
-                confirm = AskSend(preview(info)) {
+                confirm = AskSend(preview(info) + if (from == SendTo.Winlink) "\n\nThe app also confirms Winlink's answers for 10 minutes while this page is open." else "") {
+                    if (from == SendTo.Winlink) startTalk()
                     send(info) { log.add(SentMessage(to, text, id, System.currentTimeMillis())); sent = log.list(); texts.remove(from) }
                 }
             }) { Text(problem?.takeIf { text.isNotEmpty() || mode == SendTo.Station && to.isNotEmpty() } ?: if (mode == SendTo.Winlink) "Send command" else "Send message") }
@@ -243,6 +267,14 @@ fun AprsSendSheet(dao: AprsDao, prefs: ListenPrefs, replyTo: String?) {
 
         // While an email is going out, its own card says how far it is.
         status?.takeIf { mode != SendTo.Winlink || mailJob?.isActive != true }?.let { Text(it, color = HamColors.Amber, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+
+        if (mode == SendTo.Winlink) {
+            val answers = inbox.filter { it.from.trim().equals(APRS_LINK, true) }.sortedByDescending { it.at }.take(8)
+            if (answers.isNotEmpty()) {
+                SectionLabel("Winlink's answers")
+                Group { answers.forEachIndexed { i, m -> GroupRow(m.text.trim(), sub = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(m.at)), first = i == 0) } }
+            }
+        }
 
         val shown = when (mode) { SendTo.Position -> emptyList(); SendTo.Station -> sent.filter { it.to != "SMS" && it.to != APRS_LINK }; else -> sent.filter { it.to == mode.address } }
         if (shown.isNotEmpty()) SectionLabel("Sent")

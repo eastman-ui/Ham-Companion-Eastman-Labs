@@ -53,10 +53,22 @@ private fun wrapLine(line: String): List<String> {
 /** The server's question before it takes commands, such as "Login [527]:". */
 fun isLoginQuestion(text: String) = text.contains("login", ignoreCase = true) && Regex("""\[\d{3}]""").containsMatchIn(text)
 
+/** How long after the operator last sent something to Winlink the app keeps confirming its messages. */
+const val WINLINK_ACK_MS = 10 * 60_000L
+
+/**
+ * The confirmation to send for a message from the Winlink server, or null if it needs none. The server repeats a message and
+ * holds back the next one until the last is confirmed. [myCall] has the SSID: another of the operator's radios answers for itself.
+ */
+fun winlinkAck(m: Aprs.MessageTo, myCall: String): String? =
+    m.id?.takeIf { m.station.trim().equals(APRS_LINK, true) && m.addressee.trim().equals(myCall.trim(), true) }?.let { ":${APRS_LINK.padEnd(9)}:ack$it" }
+
 /** How sending an email by APRS went. */
 sealed class MailResult {
-    /** [reply]: what the server answered, or null if that wasn't heard. */
-    data class Sent(val reply: String?) : MailResult()
+    /** [reply]: what the server answered to the whole email. */
+    data class Sent(val reply: String) : MailResult()
+    /** Every line was confirmed, but no answer to the email came, so it may or may not have been accepted. */
+    data object NoAnswer : MailResult()
     /** The server wants a login first; [question] is its message. */
     data class Login(val question: String) : MailResult()
     data class Failed(val why: String) : MailResult()
@@ -90,6 +102,15 @@ class AprsMailSender(
         return "No answer from Winlink. Check that an iGate can hear you, or send over the internet."
     }
 
+    /** Answers the login question, then waits for what the server makes of it. Returns what went wrong, or null. */
+    suspend fun login(answer: String): String? {
+        val since = now()
+        sendLine(answer)?.let { return it }
+        // No reply isn't a refusal: if the login wasn't accepted, the email's first line brings the question back.
+        val reply = waitFor(REPLY_MS) { replies(since).lastOrNull() }
+        return if (reply != null && isLoginQuestion(reply)) "Winlink didn't accept the login. Check your password in Settings → Winlink." else null
+    }
+
     suspend fun send(lines: List<String>, onLine: (Int) -> Unit): MailResult {
         val began = now()
         suspend fun question() = replies(began).lastOrNull(::isLoginQuestion)
@@ -103,14 +124,15 @@ class AprsMailSender(
             question()?.let { return MailResult.Login(it) }
         }
         // Said of the whole email, so only messages since "/EX" count.
-        val reply = waitFor(REPLY_MS) { replies(last).lastOrNull() }
-        return if (reply != null && isLoginQuestion(reply)) MailResult.Login(reply) else MailResult.Sent(reply)
+        val reply = waitFor(ANSWER_MS) { replies(last).lastOrNull() }
+        return if (reply == null) MailResult.NoAnswer else if (isLoginQuestion(reply)) MailResult.Login(reply) else MailResult.Sent(reply)
     }
 
     companion object {
         private const val POLL_MS = 1_000L
         private const val ACK_MS = 30_000L
         private const val REPLY_MS = 20_000L
+        private const val ANSWER_MS = 60_000L
         private const val TRIES = 3
     }
 }
