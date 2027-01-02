@@ -252,6 +252,16 @@ class WeatherTest {
         rule.waitForIdle(); assertEquals(listOf("PWBE10.TIF"), picked.filter { !it.saildocs }.map { it.line })
     }
 
+    @Test fun widePicturesOpenSidewaysAndFillTheScreen() {
+        val wide = android.graphics.Bitmap.createBitmap(200, 100, android.graphics.Bitmap.Config.ARGB_8888)
+        rule.setContent { MarkedPicture(wide, "chart", null, null) }
+        fun shown() = rule.onAllNodesWithContentDescription("chart", useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot
+        rule.onNodeWithText("Tap to enlarge.").assertExists(); rule.onNodeWithContentDescription("chart").performClick()
+        rule.waitForIdle(); assertTrue("${shown()}", shown().height > shown().width)
+        rule.onNodeWithContentDescription("Turn").performClick(); rule.waitForIdle(); assertTrue("${shown()}", shown().width > shown().height)
+        rule.onNodeWithContentDescription("Close").performClick(); rule.onNodeWithContentDescription("Turn").assertDoesNotExist()
+    }
+
     @Test fun showsTheForecastAsACardAndTheOriginalOnRequest() {
         rule.setContent { androidx.compose.foundation.layout.Column { ReadMail(mail("query-reply@saildocs.com", "https://forecast.weather...", us), onBack = {}) {} } }
         rule.onNodeWithText("3 Miles W Glendale CO").assertExists(); rule.onNodeWithText("60°").assertExists(); rule.onNodeWithText("−5°").assertExists(); rule.onNodeWithText("30%").assertExists(); rule.onNodeWithText("At night 90% chance", substring = true).assertExists(); rule.onNodeWithText("Winter Storm Warning").assertExists()

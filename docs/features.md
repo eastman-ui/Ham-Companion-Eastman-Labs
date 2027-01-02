@@ -207,7 +207,7 @@ or the three dots on a row to pick any of the 136 radars or 11 satellite regions
   the tropical Pacific, Hawaii and the Pacific islands, the Caribbean and the North Atlantic.
 - **Hurricane danger areas,** from mid-May to November. Outside the season they say so.
 
-Tap a received picture to fill the screen, then pinch to zoom. Every picture was requested and checked on January 1, 2027. The sea charts come from
+Tap a received picture to fill the screen, then pinch to zoom. Wide ones open sideways, and a button turns them. Every picture was requested and checked on January 1, 2027. The sea charts come from
 the US National Weather Service, East Asia's satellite picture from the Japan Meteorological Agency, and the small US radar from AccuWeather.
 
 Forecasts come through [Saildocs](http://www.saildocs.com), a free service with its own [terms](http://www.saildocs.com/terms). It gets

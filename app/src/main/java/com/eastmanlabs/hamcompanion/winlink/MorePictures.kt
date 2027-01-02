@@ -61,7 +61,7 @@ private class MorePicture(val id: String, val area: Area, val title: String, val
 private val MORE = listOf(
     MorePicture("WCIR.JPG", Area.Satellite, "US West Coast, infrared", "Works at night", 13_000, "/SECTOR/wus/13/", WEST),
     MorePicture("WCVS.JPG", Area.Satellite, "US West Coast, daylight", "Black at night", 20_000, "/SECTOR/wus/02/", WEST),
-    MorePicture("NWATIR4.JPG", Area.Satellite, "US East Coast and Atlantic", "", 16_000, "/SECTOR/eus/GEOCOLOR/", EAST),
+    MorePicture("NWATIR4.JPG", Area.Satellite, "US East Coast", "", 16_000, "/SECTOR/eus/GEOCOLOR/", EAST),
     MorePicture("AKSTATE.JPG", Area.Satellite, "Alaska", "", 24_000, "/SECTOR/ak/GEOCOLOR/", ALASKA),
     MorePicture("ALIR.JPG", Area.Satellite, "Alaska, infrared", "Works at night", 16_000, "/SECTOR/ak/13/", ALASKA),
     MorePicture("ALVS.JPG", Area.Satellite, "Alaska, daylight", "Large. Black at night", 60_000, "/SECTOR/ak/02/", ALASKA),
@@ -127,8 +127,8 @@ private val MORE = listOf(
     MorePicture("PPAI10.TIF", Area.NorthAtlantic, "Upper air, in 48 hours", "", 37_000, "/PPAI10.", ATL_U),
     MorePicture("PHAK50.TIF", Area.NorthAtlantic, "Upper air, in 72 hours", "", 38_000, "/PHAK50.", ATL_U),
     MorePicture("PPAM50.TIF", Area.NorthAtlantic, "Upper air, in 96 hours", "", 37_000, "/PPAM50.", ATL_U),
-    MorePicture("PWEK11.TIF", Area.Hurricanes, "Hurricane danger, Atlantic", "Mid-May to November", 15_000, "/PWEK11.", STORM_A),
-    MorePicture("EPTCA.GIF", Area.Hurricanes, "Hurricane danger, east Pacific", "Mid-May to November", 67_000, "/danger_pac_", STORM_P),
+    MorePicture("PWEK11.TIF", Area.Hurricanes, "Atlantic hurricanes", "Mid-May to November", 15_000, "/PWEK11.", STORM_A),
+    MorePicture("EPTCA.GIF", Area.Hurricanes, "Pacific hurricanes", "Mid-May to November", 67_000, "/danger_pac_", STORM_P),
 )
 
 private const val ASIA_ID = "AUSIR"

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.SatelliteAlt
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.Thunderstorm
 import androidx.compose.material.icons.filled.WaterDrop
@@ -73,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -390,31 +393,48 @@ fun openPicture(data: ByteArray, turn: Int): android.graphics.Bitmap? {
 fun MarkedPicture(bitmap: android.graphics.Bitmap, name: String, picture: WeatherPicture?, here: Pair<Double, Double>?) {
     val known = picture?.known(bitmap.width, bitmap.height) == true
     val spot = if (known && here != null) picture?.spot(here.first, here.second) else null
-    var large by remember { mutableStateOf(false) }
+    var large by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.clickable(onClickLabel = "Enlarge") { large = true }) { PictureWithSpot(bitmap, picture?.title ?: name, spot) }
     if (large) Dialog(onDismissRequest = { large = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) { ZoomPicture(bitmap, picture?.title ?: name, spot) { large = false } }
     val words = when { !known -> null; spot != null -> "The red dot is you."; here == null -> "Open the Map tab once to see yourself on it."; else -> "You aren't on this picture." }
     Text(listOfNotNull(words, "Tap to enlarge.").joinToString(" "), color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
 }
 
-/** Fills the screen. Pinch to zoom, drag to move, double tap to zoom in or back out. */
+/** Fills the screen, sideways when that makes it larger, whether or not the phone turns its screen. Pinch to zoom, drag to move, double tap to zoom in or back out. */
 @Composable
 private fun ZoomPicture(bitmap: android.graphics.Bitmap, name: String, spot: Pair<Double, Double>?, onClose: () -> Unit) {
     var zoom by remember { mutableStateOf(1f) }
     var shift by remember { mutableStateOf(Offset.Zero) }
     var room by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    var turned by remember { mutableStateOf<Boolean?>(null) }
+    fun fits(across: Int, down: Int) = minOf(across.toFloat() / bitmap.width, down.toFloat() / bitmap.height)
+    // Nearly square ones gain too little to make the user turn the phone.
+    val sideways = turned ?: (fits(room.height, room.width) > 1.2f * fits(room.width, room.height))
+    // The picture's own width and height on the screen, before zooming.
+    val fit = if (sideways) fits(room.height, room.width) else fits(room.width, room.height)
+    val wide = bitmap.width * fit; val high = bitmap.height * fit
     fun move(to: Offset, z: Float) {
         // The middle of the screen always stays on the picture.
-        val w = room.width * z / 2; val h = room.width * z * bitmap.height / bitmap.width / 2
+        val w = (if (sideways) high else wide) * z / 2; val h = (if (sideways) wide else high) * z / 2
         zoom = z; shift = if (z == 1f) Offset.Zero else Offset(to.x.coerceIn(-w, w), to.y.coerceIn(-h, h))
     }
     Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { room = it }
-        .pointerInput(Unit) { detectTransformGestures { _, pan, by, _ -> val z = (zoom * by).coerceIn(1f, 8f); move(shift * (z / zoom) + pan, z) } }
-        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { at ->
+        .pointerInput(sideways, room) { detectTransformGestures { _, pan, by, _ -> val z = (zoom * by).coerceIn(1f, 8f); move(shift * (z / zoom) + pan, z) } }
+        .pointerInput(sideways, room) { detectTapGestures(onDoubleTap = { at ->
             if (zoom > 1f) move(Offset.Zero, 1f) else move((Offset(room.width / 2f, room.height / 2f) - at) * 3f, 3f)
         }) }, contentAlignment = Alignment.Center) {
-        Box(Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = shift.x; translationY = shift.y }) { PictureWithSpot(bitmap, name, spot) }
-        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp).background(Color(0xAA000000), CircleShape)) { Icon(Icons.Filled.Close, "Close", tint = Color.White) }
+        if (room.width > 0) with(LocalDensity.current) {
+            Box(Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = shift.x; translationY = shift.y; rotationZ = if (sideways) 90f else 0f }
+                .requiredSize(wide.toDp(), high.toDp())) { PictureWithSpot(bitmap, name, spot) }
+        }
+        // In the corner that is at the top right of the picture.
+        val corner = Modifier.align(if (sideways) Alignment.BottomEnd else Alignment.TopEnd).safeDrawingPadding().padding(8.dp)
+        @Composable fun buttons() {
+            val button = Modifier.padding(4.dp).background(Color(0xAA000000), CircleShape)
+            IconButton(onClick = { zoom = 1f; shift = Offset.Zero; turned = !sideways }, modifier = button) { Icon(Icons.Filled.ScreenRotation, "Turn", tint = Color.White) }
+            IconButton(onClick = onClose, modifier = button) { Icon(Icons.Filled.Close, "Close", tint = Color.White) }
+        }
+        if (sideways) Column(corner) { buttons() } else Row(corner) { buttons() }
     }
 }
 
