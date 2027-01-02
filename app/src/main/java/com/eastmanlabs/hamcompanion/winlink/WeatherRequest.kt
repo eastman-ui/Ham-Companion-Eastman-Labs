@@ -21,9 +21,9 @@ private const val RADIO_BYTES_PER_SECOND = 90
 fun radioTime(bytes: Int): String = (bytes / RADIO_BYTES_PER_SECOND).let { s -> if (s < 55) "${(s / 5 + 1) * 5} s" else "${(s / 60.0).roundToInt()} min" }
 fun sizeText(bytes: Int): String = if (bytes < 9_950) String.format(Locale.US, "%.1f KB", bytes / 1000.0) else "${(bytes / 1000.0).roundToInt()} KB"
 
-/** The US forecast for the place, in words. To a tenth of a degree, about 7 miles: near enough, and it doesn't give the exact place away. */
+/** The US forecast for the place, in words. */
 private fun forecast(lat: Double, lon: Double) = WeatherItem(WeatherKind.Forecast, "7-day forecast", "In plain words, with warnings", 1_600,
-    String.format(Locale.US, "send https://forecast.weather.gov/MapClick.php?lat=%.1f&lon=%.1f&TextType=1", lat, lon))
+    String.format(Locale.US, "send https://forecast.weather.gov/MapClick.php?lat=%.2f&lon=%.2f&TextType=1", lat, lon))
 
 private fun table(lat: Double, lon: Double) = WeatherItem(WeatherKind.Table, "5-day outlook", "Temperature, wind and rain", 2_700,
     String.format(Locale.US, "send spot:%.1f%s,%.1f%s|5,6|PRMSL,WIND,RAIN,AIRTMP,CLOUDS", Math.abs(lat), if (lat < 0) "S" else "N", Math.abs(lon), if (lon < 0) "W" else "E"))
@@ -37,7 +37,7 @@ fun radarPictures(inbox: List<WlMail> = emptyList()): List<RadarPicture> {
     return RADAR_PICTURES.map { p -> seen[p.id]?.let { RadarPicture(p.id, it, p.region) } ?: p }
 }
 
-private fun radarItem(p: RadarPicture) = WeatherItem(WeatherKind.Radar, "Radar", p.region, 11_000, p.id)
+private fun radarItem(p: RadarPicture) = WeatherItem(WeatherKind.Radar, "Radar", p.region, 20_000, p.id) // 13 KB on a dry day, 23 KB in widespread rain
 
 /** Radars close enough to show the place, nearest first. */
 fun radarsNear(lat: Double, lon: Double, pictures: List<RadarPicture> = RADAR_PICTURES): List<WeatherItem> =
@@ -62,9 +62,14 @@ private fun satelliteNear(lat: Double, lon: Double): WeatherItem? = SATELLITE.ma
 /** The map pictures of the whole country show this place. */
 private fun inMainland(lat: Double, lon: Double) = lat in 24.0..50.0 && lon in -126.0..-66.0
 
-/** What can be asked for at a place, the most useful first. [usa]: the US weather service covers it. */
-fun weatherItems(lat: Double, lon: Double, usa: Boolean, radar: WeatherItem? = radarsNear(lat, lon).firstOrNull()): List<WeatherItem> = listOfNotNull(
-    if (usa) forecast(lat, lon) else null, table(lat, lon), radar, satelliteNear(lat, lon))
+/** Where to ask a forecast for, without giving the user's exact place away: the nearest [airport] within 10 miles, or else the place to a tenth of
+ *  a degree, about 7 miles. Rounding alone can put someone near the coast in the sea, which gets them the marine forecast. */
+fun forecastPoint(lat: Double, lon: Double, airport: Pair<Double, Double>?): Pair<Double, Double> =
+    airport?.takeIf { distanceMiles(lat, lon, it.first, it.second) < 10 } ?: ((lat * 10).roundToInt() / 10.0 to (lon * 10).roundToInt() / 10.0)
+
+/** What can be asked for at a place, the most useful first. [usa]: the US weather service covers it. [at]: where the forecasts are for. */
+fun weatherItems(lat: Double, lon: Double, usa: Boolean, at: Pair<Double, Double> = forecastPoint(lat, lon, null), radar: WeatherItem? = radarsNear(lat, lon).firstOrNull()): List<WeatherItem> = listOfNotNull(
+    if (usa) forecast(at.first, at.second) else null, table(at.first, at.second), radar, satelliteNear(lat, lon))
 
 /** Pictures of the whole mainland US, for a place in or near it. */
 fun nationalItems(lat: Double, lon: Double): List<WeatherItem> = if (!inMainland(lat, lon)) emptyList() else listOf(

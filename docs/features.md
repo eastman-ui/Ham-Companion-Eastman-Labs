@@ -200,7 +200,7 @@ and connect again. Forecasts open as a day-by-day card, and a red dot marks wher
 2 miles on a radar picture. Tap **Change** to ask for another town or a grid square.
 
 Forecasts come through [Saildocs](http://www.saildocs.com), a free service with its own [terms](http://www.saildocs.com/terms). It gets
-your callsign and the place to about 7 miles. Pictures come from Winlink's catalog. Tried over the internet, not yet over a radio.
+your callsign and the nearest airport, or your place to about 7 miles. Pictures come from Winlink's catalog. Tried over the internet, not yet over a radio.
 
 If no reply ever arrives, sign in at [winlink.org](https://winlink.org), open **My Account** and make sure no forwarding email address is set.
 

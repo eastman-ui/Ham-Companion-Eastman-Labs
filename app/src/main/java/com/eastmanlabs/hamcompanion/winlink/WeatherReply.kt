@@ -26,7 +26,11 @@ class Period(val name: String, val words: String) {
     val night = name.endsWith("ight") // "Tonight", "Overnight" and "Monday Night"
     val degrees: Int? = temp?.groupValues?.get(1)?.toInt()
     /** The first sentence, without the temperature. */
-    val short: String = words.substringBefore(". ").trimEnd('.').substringBefore(", with a ").trim()
+    val short: String = words.split(". ").map { it.trim().trimEnd('.') }.let { s ->
+        // Forecasts at sea start with the wind and then say what the sky does.
+        val sky = if (KNOTS.containsMatchIn(s[0])) s.drop(1).firstOrNull { !KNOTS.containsMatchIn(it) && "swell" !in it && "Wind waves" !in it } else null
+        if (sky != null) "$sky, ${s[0]}" else s[0].substringBefore(", with a ").trim()
+    }
     val rain: Int? = CHANCE.find(words)?.let { m -> (m.groupValues[1] + m.groupValues[2]).toIntOrNull() }
 }
 
@@ -58,6 +62,7 @@ fun weatherReply(m: WlMail, zone: ZoneId = ZoneId.systemDefault()): WeatherReply
 }
 
 private val TEMPERATURE = Regex("""\b(?:high|low|temperature)\b[^.]*?\b(?:near|around|above|below|to|of)\s+(-?\d+)""", RegexOption.IGNORE_CASE)
+private val KNOTS = Regex("""\d kt\b""")
 private val CHANCE = Regex("""\b(\d+) percent chance|Chance of precipitation is (?:near )?(\d+)%""")
 private val PERIOD = Regex("""^([A-Z][A-Za-z.' ]{2,40}):\s+(\S.*)$""")
 
@@ -71,7 +76,7 @@ private fun usForecast(body: String): UsForecast? {
     fun close() { if (name.isNotEmpty()) periods += Period(name, words.toString().replace(Regex(" {2,}"), " ").trim()); name = "" }
     // The rest of the page follows the forecast: it starts by naming the place again.
     for (l in lines.drop(lines.indexOfFirst { it.startsWith("Last Update:") }.coerceAtLeast(start) + 1)) {
-        if (l == place || l.startsWith("Visit your local") || l.startsWith("=====")) break
+        if (l == place || l.startsWith("Marine Point Forecast") || l.startsWith("Visit your local") || l.startsWith("=====")) break
         val p = PERIOD.find(l)
         if (p != null) { close(); name = p.groupValues[1]; words = StringBuilder(p.groupValues[2]) }
         else if (l.isEmpty()) close()

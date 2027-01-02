@@ -72,6 +72,20 @@ class WeatherTest {
         Thanks for using Saildocs
     """.trimIndent()
 
+    private val marine = """
+        Marine Point Forecast 42.3°N 70.95°W (Text-Only)
+        NWS Forecast for: 7NM E Boston MA
+        Last Update:  5:21 pm EST Jan 1, 2027
+
+        Gale Warning
+
+        Tonight:  WSW wind 10 to 15 kt becoming NW after midnight. Winds could gust as high as 20 kt. Rain. Mixed swell...W 7 ft at 9 seconds. Wind waves around 4 ft.
+
+        Saturday:  WNW wind 15 to 25 kt, with gusts as high as 30 kt. Sunny. Mixed swell...W 8 ft at 9 seconds. Wind waves 4 to 5 ft.
+
+        Marine Point Forecast: 42.3°N 70.95°W Associated  Zone Forecast which includes this point
+    """.trimIndent()
+
     private val spot = """
         Data extracted from file gfs-20261231-18z.grb dated 2026/12/31 23:12:18z
         request code: spot:39.7N,105.0W|5,6|PRMSL,WIND,RAIN,AIRTMP,CLOUDS
@@ -100,6 +114,19 @@ class WeatherTest {
         assertEquals(60, sat.day!!.degrees); assertEquals(30, sat.day!!.rain); assertEquals("A 30 percent chance of snow, mainly before 10am", sat.day!!.short)
         assertEquals(-5, sat.night!!.degrees); assertEquals(90, sat.night!!.rain); assertEquals("Snow", sat.night!!.short)
         assertEquals(51, f.days[2].day!!.degrees)
+    }
+
+    @Test fun readsAForecastAtSea() {
+        val f = weatherReply(mail("query-reply@saildocs.com", "https://forecast.weather...", marine)) as UsForecast
+        assertEquals(listOf("Tonight", "Saturday"), f.days.map { it.name }); assertEquals(listOf("Gale Warning"), f.warnings)
+        assertEquals("Rain, WSW wind 10 to 15 kt becoming NW after midnight", f.days[0].night!!.short); assertEquals("Sunny, WNW wind 15 to 25 kt, with gusts as high as 30 kt", f.days[1].day!!.short)
+    }
+
+    /** Rounding a place on the coast to a tenth of a degree lands in the harbor and gets the marine forecast. */
+    @Test fun asksForTheNearestAirportNotTheSea() {
+        val logan = 42.3629 to -71.0064
+        assertEquals(logan, forecastPoint(42.3400, -70.9700, logan)); assertEquals(42.3 to -71.0, forecastPoint(42.3400, -70.9700, null))
+        assertEquals(39.7 to -105.0, forecastPoint(DENVER_LAT, DENVER_LON, 40.5 to -105.0))
     }
 
     @Test fun readsThePointForecastOverNewYear() {
@@ -151,7 +178,7 @@ class WeatherTest {
     @Test fun offersWhatIsNearest() {
         val l = weatherItems(DENVER_LAT, DENVER_LON, usa = true)
         assertEquals(listOf("7-day forecast", "5-day outlook", "Radar", "Satellite picture"), l.map { it.title })
-        assertEquals("send https://forecast.weather.gov/MapClick.php?lat=39.7&lon=-105.0&TextType=1", l[0].line)
+        assertEquals("send https://forecast.weather.gov/MapClick.php?lat=39.70&lon=-105.00&TextType=1", l[0].line)
         assertEquals("send spot:39.7N,105.0W|5,6|PRMSL,WIND,RAIN,AIRTMP,CLOUDS", l[1].line)
         assertEquals("US.RAD.CCO", l[2].line); assertEquals("SPLSTATE.JPG", l[3].line)
         assertEquals("HISTATE.JPG", weatherItems(20.8, -156.5, true).last().line)
@@ -197,7 +224,7 @@ class WeatherTest {
 
     @Test fun showsTheForecastAsACardAndTheOriginalOnRequest() {
         rule.setContent { androidx.compose.foundation.layout.Column { ReadMail(mail("query-reply@saildocs.com", "https://forecast.weather...", us), onBack = {}) {} } }
-        rule.onNodeWithText("3 Miles W Glendale CO").assertExists(); rule.onNodeWithText("60°").assertExists(); rule.onNodeWithText("−5°").assertExists(); rule.onNodeWithText("Winter Storm Warning").assertExists()
+        rule.onNodeWithText("3 Miles W Glendale CO").assertExists(); rule.onNodeWithText("60°").assertExists(); rule.onNodeWithText("−5°").assertExists(); rule.onNodeWithText("30%").assertExists(); rule.onNodeWithText("At night 90% chance", substring = true).assertExists(); rule.onNodeWithText("Winter Storm Warning").assertExists()
         rule.onAllNodesWithText("Saildocs", substring = true).assertCountEquals(0); rule.onAllNodesWithText("Reply").assertCountEquals(0)
         rule.onNodeWithText("Saturday").performClick(); rule.onNodeWithText("Breezy, with a south wind", substring = true).assertExists()
         rule.onNodeWithText("View original").performClick(); rule.onNodeWithText("News Headlines", substring = true).assertExists()

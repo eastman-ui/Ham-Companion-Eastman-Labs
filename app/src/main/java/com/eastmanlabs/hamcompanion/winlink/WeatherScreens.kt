@@ -93,17 +93,19 @@ fun WeatherPage(here: Pair<Double, Double>?, queries: StationQueries, inbox: Lis
     var asking by remember { mutableStateOf(false) }
     val spot = other?.second ?: here
     // The bundled airports are all in the US, so one nearby says the US weather service covers the place. Their towns name it too.
-    val airport by produceState<Pair<Boolean, String?>?>(null, spot) {
+    val airport by produceState<Pair<Boolean, Station?>?>(null, spot) {
         value = null
         val (lat, lon) = spot ?: return@produceState
         val near = queries.inBox(lat - 1, lon - 1.3, lat + 1, lon + 1.3, setOf(StationKind.Airport), lat, lon, 40)
             .map { it to distanceMiles(lat, lon, it.lat, it.lon) }.sortedBy { it.second }
-        value = near.any { it.second < 60 } to near.firstOrNull { it.second < 30 && !it.first.city.isNullOrBlank() }?.first?.city
+        value = near.any { it.second < 60 } to near.firstOrNull()?.takeIf { it.second < 30 }?.first
     }
     val radars = remember(spot, inbox) { spot?.let { (lat, lon) -> radarsNear(lat, lon, radarPictures(inbox)) }.orEmpty() }
     var radar by remember(radars) { mutableStateOf(radars.firstOrNull()) }
     val found = airport
-    val local = if (spot == null || found == null) emptyList() else weatherItems(spot.first, spot.second, found.first, radar)
+    val local = if (spot == null || found == null) emptyList() else weatherItems(spot.first, spot.second, found.first,
+        // A picked place gives nothing away, so its forecast is for right there.
+        if (other != null) spot else forecastPoint(spot.first, spot.second, found.second?.let { it.lat to it.lon }), radar)
     val national = if (spot == null || found == null) emptyList() else nationalItems(spot.first, spot.second)
     // By title, so picking another radar or place keeps the choice.
     var chosen by remember { mutableStateOf<Set<String>?>(null) }
@@ -131,8 +133,8 @@ fun WeatherPage(here: Pair<Double, Double>?, queries: StationQueries, inbox: Lis
 
     Column {
         Group {
-            GroupRow(when { spot == null -> "No location yet"; other != null -> other!!.first; else -> found?.second?.let { "Near $it" } ?: "Your location" },
-                sub = when { spot == null -> "Open the Map tab once, or pick a place"; other != null -> "Picked by you"; found?.second != null -> "Your location"; else -> null }, first = true,
+            GroupRow(when { spot == null -> "No location yet"; other != null -> other!!.first; else -> found?.second?.city?.ifBlank { null }?.let { "Near $it" } ?: "Your location" },
+                sub = when { spot == null -> "Open the Map tab once, or pick a place"; other != null -> "Picked by you"; !found?.second?.city.isNullOrBlank() -> "Your location"; else -> null }, first = true,
                 leading = { Icon(Icons.Filled.LocationOn, null, tint = HamColors.Accent, modifier = Modifier.size(22.dp)) },
                 trailing = { TextButton(onClick = { asking = true }) { Text("Change") } })
         }
@@ -140,7 +142,7 @@ fun WeatherPage(here: Pair<Double, Double>?, queries: StationQueries, inbox: Lis
             GroupLabel("For this place") { InfoButton("Weather by Winlink", "The times are for a 1200 baud radio link, not counting the time to connect. By internet it takes seconds.\n\n" +
                 "1. Pick what you want and add it to the outbox.\n\n2. Connect to send it.\n\n3. Wait a minute or two and connect again: the weather is then in your inbox.\n\n" +
                 "Forecasts come from the US National Weather Service and its computer model, through Saildocs, a free service. Using it means accepting the terms at saildocs.com. It gets your " +
-                "callsign and the place to about 7 miles. Pictures come from Winlink's own catalog.\n\n" +
+                "callsign and the nearest airport, or your place to about 7 miles. Pictures come from Winlink's own catalog, and are bigger when it rains a lot.\n\n" +
                 "If nothing ever arrives, sign in at winlink.org, open My Account and make sure no forwarding email address is set.") }
             Group { local.forEachIndexed { i, item -> row(item, i == 0) } }
         }
@@ -236,8 +238,9 @@ private fun UsForecastView(f: UsForecast) {
     HamCard {
         f.days.forEachIndexed { i, d ->
             val main = d.day ?: d.night!!
-            val rain = listOfNotNull(d.day?.rain, d.night?.rain).maxOrNull()
-            DayRow(d.name, main.short, skyIcon(main.short, d.day == null), rain?.let { "$it%" }, d.day?.degrees, d.night?.degrees, i == 0) {
+            // The number goes with the words beside it. A much wetter night is said in words.
+            val wetNight = d.night?.rain?.takeIf { d.day != null && it >= (d.day.rain ?: 0) + 20 }
+            DayRow(d.name, main.short + wetNight?.let { ". At night $it% chance" }.orEmpty(), skyIcon(main.short, d.day == null), main.rain?.let { "$it%" }, d.day?.degrees, d.night?.degrees, i == 0) {
                 listOfNotNull(d.day, d.night).forEach { p -> Column {
                     if (d.day != null && d.night != null) Text(if (p.night) "Night" else "Day", color = HamColors.Secondary, fontSize = 11.sp)
                     Text(p.words, color = HamColors.Text, fontSize = 13.sp, lineHeight = 18.sp)
