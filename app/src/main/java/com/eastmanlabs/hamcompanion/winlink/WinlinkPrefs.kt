@@ -53,5 +53,7 @@ class WinlinkPrefs(ctx: Context, private val box: SecretBox = KeystoreBox()) {
         set(v) { p.edit().putString("typedGateways", typedGatewaysText(v.take(10))).apply() }
     /** The HF modem: the one inside the app, or the separate XARA app. */
     var hfBuiltIn: Boolean get() = p.getBoolean("hfBuiltIn", true); set(v) { p.edit().putBoolean("hfBuiltIn", v).apply() }
+    /** The HF radio whose frequency the app sets when the XARA app is the modem. Null: set by hand. */
+    var hfRig: HfRig? get() = HfRig.entries.firstOrNull { it.name == p.getString("hfRig", null) }; set(v) { p.edit().putString("hfRig", v?.name).apply() }
     var hfBand: HfBand get() = HfBand.entries.firstOrNull { it.name == p.getString("hfBand", null) } ?: HfBand.M40; set(v) { p.edit().putString("hfBand", v.name).apply() }
 }
