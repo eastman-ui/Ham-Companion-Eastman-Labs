@@ -181,6 +181,29 @@ Sending by internet needs an APRS-IS passcode for your callsign. You enter it on
 Inbox, outbox and sent mail, with secure login. Connect by internet, or by radio through a 1200-baud gateway. The gateway
 list is sorted closest first. To use one that isn't listed, tap **Radio**, then **Type a station**, and enter its callsign and frequency. The app remembers it. You need a Winlink account and your password, saved in **Settings → Winlink**.
 
+### Weather by Winlink
+
+Tap **Request weather** on the Winlink page. It starts with where you are:
+
+- **7-day forecast** from the US National Weather Service, in plain words, with any warnings (US only).
+- **5-day outlook** with temperature, wind and rain every 6 hours, for anywhere in the world.
+- **Radar** and **satellite picture** for your area, plus pictures of the whole US and the surface chart.
+
+<p>
+  <img src="images/winlink-weather-request.jpg" width="230" alt="Request weather page near Denver, with the forecast and radar picked">
+  <img src="images/winlink-weather-forecast.jpg" width="230" alt="A 7-day forecast received by Winlink, shown day by day">
+  <img src="images/winlink-weather-radar.jpg" width="230" alt="A radar picture received by Winlink, with a red dot on Denver">
+</p>
+
+Each one shows how long it takes to receive at 1200 baud. Add what you want to the outbox, connect to send it, then wait a minute or two
+and connect again. Forecasts open as a day-by-day card, and a red dot marks where you are on the pictures. The dot is right to about
+2 miles on a radar picture. Tap **Change** to ask for another town or a grid square.
+
+Forecasts come through [Saildocs](http://www.saildocs.com), a free service with its own [terms](http://www.saildocs.com/terms). It gets
+your callsign and the place to about 7 miles. Pictures come from Winlink's catalog. Tried over the internet, not yet over a radio.
+
+If no reply ever arrives, sign in at [winlink.org](https://winlink.org), open **My Account** and make sure no forwarding email address is set.
+
 ### Winlink on HF with a (tr)uSDX (experimental)
 
 **Not tried with a real (tr)uSDX or on the air yet.** Only tested with simulated radios. Reports from real radios are welcome.

@@ -1,0 +1,296 @@
+package com.eastmanlabs.hamcompanion.winlink
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.SatelliteAlt
+import androidx.compose.material.icons.filled.TableRows
+import androidx.compose.material.icons.filled.Thunderstorm
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.WbCloudy
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.eastmanlabs.hamcompanion.geo.compassOf
+import com.eastmanlabs.hamcompanion.geo.distanceMiles
+import com.eastmanlabs.hamcompanion.geo.gridCenter
+import com.eastmanlabs.hamcompanion.station.Station
+import com.eastmanlabs.hamcompanion.station.StationKind
+import com.eastmanlabs.hamcompanion.station.StationQueries
+import com.eastmanlabs.hamcompanion.station.hasLocation
+import com.eastmanlabs.hamcompanion.ui.AlertCard
+import com.eastmanlabs.hamcompanion.ui.Group
+import com.eastmanlabs.hamcompanion.ui.GroupLabel
+import com.eastmanlabs.hamcompanion.ui.GroupRow
+import com.eastmanlabs.hamcompanion.ui.HamCard
+import com.eastmanlabs.hamcompanion.ui.InfoButton
+import com.eastmanlabs.hamcompanion.ui.MoreMenu
+import com.eastmanlabs.hamcompanion.ui.PrimaryButton
+import com.eastmanlabs.hamcompanion.ui.TextButton
+import com.eastmanlabs.hamcompanion.ui.theme.HamColors
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private val TOWNS = setOf(StationKind.Airport, StationKind.Repeater)
+
+private val WeatherKind.icon: ImageVector get() = when (this) {
+    WeatherKind.Forecast -> Icons.Filled.DateRange; WeatherKind.Table -> Icons.Filled.TableRows; WeatherKind.Radar -> Icons.Filled.Radar
+    WeatherKind.Satellite -> Icons.Filled.SatelliteAlt; WeatherKind.Chart -> Icons.Filled.Map
+}
+
+/** Picks weather to ask for. Starts with the forecast for where the user is. */
+@Composable
+fun WeatherPage(here: Pair<Double, Double>?, queries: StationQueries, inbox: List<WlMail>, onPicked: (List<WeatherItem>) -> Unit) {
+    var other by remember { mutableStateOf<Pair<String, Pair<Double, Double>>?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    val spot = other?.second ?: here
+    // The bundled airports are all in the US, so one nearby says the US weather service covers the place. Their towns name it too.
+    val airport by produceState<Pair<Boolean, String?>?>(null, spot) {
+        value = null
+        val (lat, lon) = spot ?: return@produceState
+        val near = queries.inBox(lat - 1, lon - 1.3, lat + 1, lon + 1.3, setOf(StationKind.Airport), lat, lon, 40)
+            .map { it to distanceMiles(lat, lon, it.lat, it.lon) }.sortedBy { it.second }
+        value = near.any { it.second < 60 } to near.firstOrNull { it.second < 30 && !it.first.city.isNullOrBlank() }?.first?.city
+    }
+    val radars = remember(spot, inbox) { spot?.let { (lat, lon) -> radarsNear(lat, lon, radarPictures(inbox)) }.orEmpty() }
+    var radar by remember(radars) { mutableStateOf(radars.firstOrNull()) }
+    val found = airport
+    val local = if (spot == null || found == null) emptyList() else weatherItems(spot.first, spot.second, found.first, radar)
+    val national = if (spot == null || found == null) emptyList() else nationalItems(spot.first, spot.second)
+    // By title, so picking another radar or place keeps the choice.
+    var chosen by remember { mutableStateOf<Set<String>?>(null) }
+    val on = chosen ?: setOfNotNull(local.firstOrNull()?.title)
+    val picked = (local + national).filter { it.title in on }
+    LaunchedEffect(picked) { onPicked(picked) }
+
+    @Composable
+    fun row(item: WeatherItem, first: Boolean) {
+        val selected = item.title in on
+        GroupRow(item.title, sub = item.sub, first = first, onClick = { chosen = if (selected) on - item.title else on + item.title },
+            leading = { Icon(item.kind.icon, null, tint = if (selected) HamColors.Accent else HamColors.Secondary, modifier = Modifier.size(22.dp)) },
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (item.kind == WeatherKind.Radar && item == radar && radars.size > 1) MoreMenu(radars.map { r -> r.sub to { radar = r; chosen = on + r.title } }, "Other radars")
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(radioTime(item.bytes), color = HamColors.Text, fontSize = 13.sp)
+                        Text(sizeText(item.bytes), color = HamColors.Secondary, fontSize = 11.sp)
+                    }
+                    Icon(if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle, if (selected) "Selected" else "Not selected",
+                        tint = if (selected) HamColors.Accent else HamColors.Secondary, modifier = Modifier.size(22.dp))
+                }
+            })
+    }
+
+    Column {
+        Group {
+            GroupRow(when { spot == null -> "No location yet"; other != null -> other!!.first; else -> found?.second?.let { "Near $it" } ?: "Your location" },
+                sub = when { spot == null -> "Open the Map tab once, or pick a place"; other != null -> "Picked by you"; found?.second != null -> "Your location"; else -> null }, first = true,
+                leading = { Icon(Icons.Filled.LocationOn, null, tint = HamColors.Accent, modifier = Modifier.size(22.dp)) },
+                trailing = { TextButton(onClick = { asking = true }) { Text("Change") } })
+        }
+        if (local.isNotEmpty()) {
+            GroupLabel("For this place") { InfoButton("Weather by Winlink", "The times are for a 1200 baud radio link, not counting the time to connect. By internet it takes seconds.\n\n" +
+                "1. Pick what you want and add it to the outbox.\n\n2. Connect to send it.\n\n3. Wait a minute or two and connect again: the weather is then in your inbox.\n\n" +
+                "Forecasts come from the US National Weather Service and its computer model, through Saildocs, a free service. Using it means accepting the terms at saildocs.com. It gets your " +
+                "callsign and the place to about 7 miles. Pictures come from Winlink's own catalog.\n\n" +
+                "If nothing ever arrives, sign in at winlink.org, open My Account and make sure no forwarding email address is set.") }
+            Group { local.forEachIndexed { i, item -> row(item, i == 0) } }
+        }
+        if (national.isNotEmpty()) {
+            GroupLabel("The whole US")
+            Group { national.forEachIndexed { i, item -> row(item, i == 0) } }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    if (asking) PlaceDialog(queries, here, onDismiss = { asking = false }, onHere = { other = null; asking = false }) { name, at -> other = name to at; asking = false }
+}
+
+/** Stays at the bottom of the page. [onAdd] puts the requests in the outbox: nothing is sent here. */
+@Composable
+fun WeatherFooter(picked: List<WeatherItem>, canAdd: Boolean, onAdd: () -> Unit) = Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+    Text(if (picked.isEmpty()) "Pick at least one" else "About ${radioTime(picked.sumOf { it.bytes })} by radio. Nothing is sent until you connect.",
+        color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+    PrimaryButton(if (picked.size > 1) "Add ${picked.size} requests to outbox" else "Add to outbox", onAdd, enabled = canAdd && picked.isNotEmpty())
+}
+
+/** Asks for a town or grid square. Looks towns up in the saved stations, so it works offline. */
+@Composable
+private fun PlaceDialog(queries: StationQueries, here: Pair<Double, Double>?, onDismiss: () -> Unit, onHere: () -> Unit, onUse: (String, Pair<Double, Double>) -> Unit) {
+    var typed by remember { mutableStateOf("") }
+    var towns by remember { mutableStateOf<List<Station>>(emptyList()) }
+    LaunchedEffect(typed) {
+        val q = typed.trim()
+        towns = if (q.length < 3) emptyList() else queries.search(q, TOWNS, here?.first ?: 39.0, here?.second ?: -98.0, 200).stations
+            .filter { it.hasLocation && it.city.orEmpty().startsWith(q, ignoreCase = true) }.distinctBy { it.city!!.lowercase() }
+            // "Moab" is the same town as "Moab, UT": the one with its state stays.
+            .let { all -> all.filter { s -> ',' in s.city!! || all.none { it.city!!.startsWith(s.city + ",", ignoreCase = true) && distanceMiles(s.lat, s.lon, it.lat, it.lon) < 40 } } }.take(4)
+    }
+    val grid = gridCenter(typed)
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Weather for another place") },
+        text = { Column {
+            OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth(), label = { Text("Town or grid square") }, singleLine = true)
+            val rows = listOfNotNull(grid?.let { "Grid ${typed.trim().uppercase()}" to it }) + towns.map { it.city!! to (it.lat to it.lon) }
+            if (rows.isNotEmpty()) Group(Modifier.padding(top = 8.dp)) { rows.forEachIndexed { i, (name, at) -> GroupRow(name, first = i == 0, onClick = { onUse(name, at) }) } }
+            else if (typed.trim().length >= 3) Text("Not found. Try the nearest bigger town.", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        } },
+        confirmButton = { if (here != null) TextButton(onClick = onHere) { Text("My location") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
+
+/** A weather reply as a card instead of raw text. */
+@Composable
+fun WeatherReplyView(reply: WeatherReply) = when (reply) {
+    is UsForecast -> UsForecastView(reply)
+    is SpotForecast -> SpotForecastView(reply)
+    is WeatherPicture -> Unit // drawn with its attachment
+}
+
+private fun skyIcon(words: String, night: Boolean): Pair<ImageVector, Color> {
+    val w = words.lowercase()
+    return when {
+        "thunder" in w -> Icons.Filled.Thunderstorm to HamColors.Purple
+        "snow" in w || "flurries" in w || "sleet" in w || "freezing rain" in w || "blizzard" in w -> Icons.Filled.AcUnit to HamColors.Blue
+        "rain" in w || "shower" in w || "drizzle" in w -> Icons.Filled.WaterDrop to HamColors.Blue
+        "fog" in w || "haze" in w || "smoke" in w -> Icons.Filled.BlurOn to HamColors.Secondary
+        "mostly cloudy" in w || w.startsWith("cloudy") || "overcast" in w -> Icons.Filled.Cloud to HamColors.Secondary
+        "partly" in w -> Icons.Filled.WbCloudy to HamColors.Secondary
+        "sunny" in w || "clear" in w -> if (night) Icons.Filled.NightsStay to HamColors.Secondary else Icons.Filled.WbSunny to HamColors.Amber
+        "wind" in w || "breezy" in w || "blustery" in w -> Icons.Filled.Air to HamColors.Secondary
+        else -> Icons.Filled.Cloud to HamColors.Secondary
+    }
+}
+
+private fun degrees(n: Int?) = n?.let { "$it°".replace('-', '−') } ?: ""
+
+/** One day: what the sky does, and its high and low. Opens for the rest. */
+@Composable
+private fun DayRow(name: String, sky: String, icon: Pair<ImageVector, Color>, rain: String?, high: Int?, low: Int?, first: Boolean, more: @Composable () -> Unit) {
+    var open by rememberSaveable(name) { mutableStateOf(false) }
+    if (!first) HorizontalDivider(color = HamColors.Border, thickness = 0.5.dp)
+    Column(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Show less" else "Show more") { open = !open }.padding(vertical = 9.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(icon.first, null, tint = icon.second, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f)) {
+                Text(name, color = HamColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(sky, color = HamColors.Secondary, fontSize = 12.sp, lineHeight = 15.sp)
+            }
+            rain?.let { Text(it, color = HamColors.Blue, fontSize = 13.sp) }
+            Text(degrees(high), color = HamColors.Text, fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.End, modifier = Modifier.width(38.dp))
+            Text(degrees(low), color = HamColors.Secondary, fontSize = 17.sp, textAlign = TextAlign.End, modifier = Modifier.width(38.dp))
+        }
+        if (open) Column(Modifier.padding(start = 32.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { more() }
+    }
+}
+
+@Composable
+private fun UsForecastView(f: UsForecast) {
+    f.warnings.forEach { AlertCard(it, color = if ("Warning" in it) HamColors.Red else HamColors.Amber) }
+    HamCard {
+        f.days.forEachIndexed { i, d ->
+            val main = d.day ?: d.night!!
+            val rain = listOfNotNull(d.day?.rain, d.night?.rain).maxOrNull()
+            DayRow(d.name, main.short, skyIcon(main.short, d.day == null), rain?.let { "$it%" }, d.day?.degrees, d.night?.degrees, i == 0) {
+                listOfNotNull(d.day, d.night).forEach { p -> Column {
+                    if (d.day != null && d.night != null) Text(if (p.night) "Night" else "Day", color = HamColors.Secondary, fontSize = 11.sp)
+                    Text(p.words, color = HamColors.Text, fontSize = 13.sp, lineHeight = 18.sp)
+                } }
+            }
+        }
+    }
+    Text("US National Weather Service" + f.updated?.let { ", $it" }.orEmpty() + ". Tap a day for more.", color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
+}
+
+private val DAY = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.US)
+private val HOUR = DateTimeFormatter.ofPattern("h a", Locale.US)
+private fun fahrenheit(c: Double) = (c * 9 / 5 + 32).roundToInt()
+private fun mph(knots: Double) = (knots * 1.15078).roundToInt()
+private fun inches(mm: Double) = if (mm < 0.25) null else String.format(Locale.US, "%.2f in", mm / 25.4)
+
+@Composable
+private fun SpotForecastView(f: SpotForecast) {
+    HamCard {
+        f.days.forEachIndexed { i, (day, rows) ->
+            val temps = rows.mapNotNull { it.celsius }; val rain = inches(rows.sumOf { it.rainMm ?: 0.0 }); val cloud = rows.mapNotNull { it.cloud }.average()
+            val sky = if (rain != null) if ((temps.maxOrNull() ?: 9.0) < 1) "Snow" else "Rain" else when { cloud.isNaN() -> "Wind"; cloud < 30 -> "Mostly clear"; cloud < 70 -> "Partly cloudy"; else -> "Cloudy" }
+            val wind = rows.mapNotNull { it.knots }.maxOrNull()?.let { "wind to ${mph(it)} mph" }
+            DayRow(day.format(DAY), listOfNotNull(sky.takeIf { it != "Wind" }, wind).joinToString(", ").replaceFirstChar { it.uppercase() }, skyIcon(sky, false), rain, temps.maxOrNull()?.let(::fahrenheit), temps.minOrNull()?.let(::fahrenheit), i == 0) {
+                rows.forEach { r -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.at.format(HOUR), color = HamColors.Secondary, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+                    Text(degrees(r.celsius?.let(::fahrenheit)), color = HamColors.Text, fontSize = 13.sp, modifier = Modifier.width(40.dp))
+                    // The arrow points where the wind blows to.
+                    r.from?.let { Icon(Icons.Filled.Navigation, null, tint = HamColors.Blue, modifier = Modifier.size(12.dp).rotate(it + 180f)) }
+                    Text(r.knots?.let { k -> " ${mph(k)} mph" + r.from?.let { " ${compassOf(it.toDouble())}" }.orEmpty() }.orEmpty(), color = HamColors.Text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(listOfNotNull(r.rainMm?.let(::inches), r.hpa?.let { "${it.roundToInt()} hPa" }).joinToString(" · "), color = HamColors.Secondary, fontSize = 13.sp)
+                } }
+            }
+        }
+    }
+    Text("${f.place}, in your local time. Made by a computer model (GFS) and not checked by a forecaster. Gusts can be 1.5 to 2 times the wind shown. Tap a day for more.",
+        color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
+}
+
+/** A received picture with the user's place marked on it, when the app knows how to. */
+@Composable
+fun MarkedPicture(bitmap: android.graphics.Bitmap, name: String, picture: WeatherPicture?, here: Pair<Double, Double>?) {
+    val known = picture?.known(bitmap.width, bitmap.height) == true
+    val spot = if (known && here != null) picture?.spot(here.first, here.second) else null
+    Box {
+        Image(bitmap.asImageBitmap(), picture?.title ?: name, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+        spot?.let { (x, y) -> Canvas(Modifier.matchParentSize()) {
+            val c = Offset((x * size.width).toFloat(), (y * size.height).toFloat())
+            // Dark and light rings, so it shows on any picture.
+            drawCircle(Color.Black, 9.dp.toPx(), c, style = Stroke(5.dp.toPx())); drawCircle(Color.White, 9.dp.toPx(), c, style = Stroke(2.5.dp.toPx()))
+            drawCircle(Color.Black, 4.dp.toPx(), c); drawCircle(Color(0xFFFF2D2D), 3.dp.toPx(), c)
+        } }
+    }
+    val words = when { !known -> null; spot != null -> "The red dot is you."; here == null -> "Open the Map tab once to see yourself on it."; else -> "You aren't on this picture." }
+    words?.let { Text(it, color = HamColors.Secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+}
