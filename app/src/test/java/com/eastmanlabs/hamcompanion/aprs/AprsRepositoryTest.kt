@@ -2,6 +2,8 @@ package com.eastmanlabs.hamcompanion.aprs
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.first
 import org.junit.After
@@ -13,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class AprsRepositoryTest {
     private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AprsDb::class.java)
@@ -50,6 +53,14 @@ class AprsRepositoryTest {
     @Test fun pathDigiTakesPacketSource() = runTest {
         repo.ingest(pkt(">x", via = Via.RF, path = listOf(Hop("N6PV-10", true))))
         dao.station("N6PV-10")!!.let { assertTrue(it.rfEver); assertFalse(it.isEver) }
+    }
+
+    @Test fun aRepeatedMessageIsReportedAgainButStoredOnce() = runTest {
+        val got = mutableListOf<Aprs.MessageTo>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.toMe.collect { got += it } }
+        repo.ingest(pkt(":N0CALL-7 :Login [527]:{33", src = "WLNK-1")); clock += 60_000
+        repo.ingest(pkt(":N0CALL-7 :Login [527]:{33", src = "WLNK-1")); repo.ingest(pkt(":W1AW     :hello{2"))
+        assertEquals(listOf("33", "33"), got.map { it.id }); assertEquals(1, dao.inbox().size)
     }
 
     @Test fun outsideWindowNotDup() = runTest {

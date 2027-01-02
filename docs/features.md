@@ -160,8 +160,10 @@ Save the [topo map](#map) for the area too, so you can see where you are.
   that arrives as an APRS message, such as from MPAD, is also spelled out. **View original** shows it as sent. Not for flight planning.
 - **One page for everything you send:** pick **Message**, **Text** (to a phone), **Winlink** or **Position** at the top.
 - **Winlink email by APRS:** email in your Winlink outbox, or still being written, shows under **Winlink**. Tap **Send**, check what goes out, and the
-  app sends it line by line, waiting for Winlink to confirm each one. If Winlink asks for a login, the app asks you first. It needs Radio or Internet
-  listening on, and can't carry attachments or long email. Not yet tried with the real Winlink server.
+  app sends it line by line, waiting for Winlink to confirm each one. If Winlink asks for a login, the app asks you first. For 10 minutes after you send something to Winlink, and only
+  while the page is open, the app also confirms each of Winlink's answers, because Winlink holds back the next one until the last is confirmed. By radio, that's a
+  short transmission each time. The email stays in the outbox until Winlink says it was sent. Winlink doesn't take email to yourself by APRS, and its catalog can't read requests sent that way. It needs Radio or Internet
+  listening on, and can't carry attachments or long email. Tried with the real Winlink server over the internet, not yet by radio.
 - **SSID:** give each phone or radio its own number in **Settings → APRS**.
 
 **With an RTL-SDR receiver:** tap **SDR** to hear APRS on 144.390 MHz without tying up a radio. The button shows when a receiver is

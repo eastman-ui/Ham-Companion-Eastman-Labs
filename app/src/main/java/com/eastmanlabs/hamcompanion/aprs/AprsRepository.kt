@@ -24,6 +24,10 @@ class AprsRepository(
 
     private val seen = LinkedHashMap<String, Long>()
 
+    private val _toMe = kotlinx.coroutines.flow.MutableSharedFlow<Aprs.MessageTo>(extraBufferCapacity = 64)
+    /** Every message to the operator as it's heard, repeats included: a repeat means its sender didn't get the confirmation. */
+    val toMe: kotlinx.coroutines.flow.SharedFlow<Aprs.MessageTo> get() = _toMe
+
     /** False when the packet repeats one seen in the last 30 s (an RF copy then only marks the station as heard on RF). */
     suspend fun ingest(p: RawPacket): Boolean {
         val t = now()
@@ -79,6 +83,7 @@ class AprsRepository(
             dao.sameMessageCount(parsed.station, parsed.text, parsed.id, since = if (parsed.id == null) t - DEDUP_MS else 0L) == 0) {
             dao.insertInbox(InboxMessage(from = parsed.station, to = parsed.addressee.uppercase(), text = parsed.text, msgId = parsed.id, at = t))
         }
+        if (parsed is Aprs.MessageTo && isForMe(parsed.addressee)) _toMe.tryEmit(parsed)
         if (parsed is Aprs.Ack && isAppCall(parsed.addressee)) dao.insertAck(AprsAck(parsed.station.uppercase(), parsed.id, t))
         if (parsed is Aprs.Rej && isAppCall(parsed.addressee)) dao.insertAck(AprsAck(parsed.station.uppercase(), parsed.id, t, rejected = true))
         return true
